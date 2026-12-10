@@ -10,7 +10,7 @@
 2. **PR সবসময় `develop`-এর দিকে খুলবে**, কখনো `main`-এর দিকে না।
 3. **শুধু নিজের অংশের ফোল্ডারে কাজ করবে।** অন্যের ফোল্ডারে বদল লাগলে সেই মানুষের লেখা "ok" PR-এর comment-এ থাকতে হবে।
 4. **কোনো secret commit করবে না।** `.env`, password, API key, database URL — কিছুই না। রিপো **public**, সবাই দেখতে পায়।
-5. **Merge করবে শুধু repo owner (BrishtyDas22)।** তোমার কাজ PR খোলা আর review-এর কথামতো ঠিক করা।
+5. **Merge করবে শুধু repo owner (BrishtyDas22)।** Approve পাওয়ার পরও merge বাটন নিজে চাপবে না — owner চাপবেন। তোমার কাজ PR খোলা আর review-এর কথামতো ঠিক করা।
 
 Merge হওয়ার শর্ত: **CI সবুজ ✅** + **owner-এর Approve ✅**। দুটোর একটাও না থাকলে GitHub merge বাটন বন্ধ রাখবে।
 
@@ -18,15 +18,17 @@ Merge হওয়ার শর্ত: **CI সবুজ ✅** + **owner-এর 
 
 ## কে কোথায় কাজ করবে
 
-| অংশ                     | Backend (NestJS)                                                                       | AI (Python)                                   | Frontend (Next.js)                              |
-| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------- |
-| Speech Analyzer         | `apps/api/src/modules/speech-analyzer`                                                 | `services/ai/app/routers/speech_analyzer.py`  | `apps/web/src/app/app/speech`, `app/report`     |
-| Role Play               | `apps/api/src/modules/roleplay`                                                        | `services/ai/app/routers/roleplay.py`         | `apps/web/src/app/app/roleplay`                 |
-| Admin: users            | `apps/api/src/modules/admin-users`                                                     | —                                             | `apps/web/src/app/admin/users`, `admin/teams`   |
-| Courses + lesson videos | `apps/api/src/modules/courses`                                                         | —                                             | `apps/web/src/app/app/courses`, `admin/courses` |
-| Voice assessment        | `apps/api/src/modules/voice-assessment`                                                | `services/ai/app/routers/voice_assessment.py` | —                                               |
-| Auth                    | `apps/api/src/modules/auth`                                                            | —                                             | `apps/web/src/app/login`, `signup`              |
-| Docker                  | সব `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/docker.yml` |                                               |                                                 |
+| অংশ                                     | কে করছে                                                              | Backend (NestJS)                                                                       | AI (Python)                                   | Frontend (Next.js)                              |
+| --------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------- |
+| Speech Analyzer (sidebar-এর ২০টা topic) | Brishty (`BrishtyDas22`), Hridrita (`Hridrita`)                      | `apps/api/src/modules/speech-analyzer`                                                 | `services/ai/app/routers/speech_analyzer.py`  | `apps/web/src/app/app/speech`, `app/report`     |
+| Course-এর শেষের voice assessment        | Shamin (`2013rahib-cell`), Shadeed (`py-cxcer`)                      | `apps/api/src/modules/voice-assessment`                                                | `services/ai/app/routers/voice_assessment.py` | —                                               |
+| Role Play                               | Bishal (`ashiqurrahmancontract-commits`), Hasibul (`hasibul-shant0`) | `apps/api/src/modules/roleplay`                                                        | `services/ai/app/routers/roleplay.py`         | `apps/web/src/app/app/roleplay`                 |
+| Admin: users, teams                     | Abrar (`Abrahan08`)                                                  | `apps/api/src/modules/admin-users`                                                     | —                                             | `apps/web/src/app/admin/users`, `admin/teams`   |
+| Course + lesson manage                  | Raian (`raianrunam`)                                                 | `apps/api/src/modules/courses`                                                         | —                                             | `apps/web/src/app/app/courses`, `admin/courses` |
+| Auth (login, signup)                    | ঠিক হয়নি                                                            | `apps/api/src/modules/auth`                                                            | —                                             | `apps/web/src/app/login`, `signup`              |
+| Docker                                  | একজন teammate (ঠিক হবে)                                              | সব `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/docker.yml` |                                               |                                                 |
+
+একই অংশে দুজন থাকলে নিজেদের মধ্যে কাজ ভাগ করে নাও, যাতে দুজন একই ফাইলে একসাথে কাজ না করো (তাহলে conflict হয়)।
 
 **Shared ফাইল** — এগুলোতে শুধু নিজের অংশের ১–২ লাইন যোগ করবে, আর PR description-এ লিখবে কেন:
 `apps/api/src/app.module.ts`, `apps/api/prisma/schema.prisma`, `services/ai/app/main.py`, `apps/web/src/components/app-shell.tsx`, `apps/web/src/lib/types.ts`, `apps/web/src/lib/mock/`, যেকোনো `package.json`, `requirements.txt`, `.github/`।
@@ -102,12 +104,27 @@ pnpm check       # CI যা চালায়, সেটাই local-এ চ�
 
 AI service-এ কাজ করলে:
 
+প্রথমবার (একবারই):
+
 ```powershell
 cd services/ai
+py -m venv .venv                     # আলাদা Python পরিবেশ বানায়
+.venv\Scripts\activate               # সামনে (.venv) দেখাবে
 pip install -r requirements-dev.txt
-ruff check . ; ruff format . ; pytest
 cd ../..
 ```
+
+প্রতিবার push-এর আগে:
+
+```powershell
+cd services/ai
+.venv\Scripts\activate
+ruff check . ; ruff format . ; pytest
+deactivate
+cd ../..
+```
+
+`.venv` ফোল্ডার কখনো commit হবে না (`.gitignore`-এ আছে)।
 
 ### ধাপ ৪ — commit আর push
 
@@ -131,7 +148,7 @@ git push -u origin feat/roleplay-start-chat
 - PR-এর নিচে check-গুলো চলবে (২–৩ মিনিট)। সব সবুজ ✅ হওয়া পর্যন্ত অপেক্ষা করো।
 - **লাল ❌ হলে:** check-এর পাশে **Details** → কী error দেখো → local-এ ঠিক করো → আবার commit + `git push`। **নতুন PR খুলবে না**, একই PR আপডেট হয়ে যাবে।
 - Owner review করবেন:
-  - **Approve** ✅ → owner merge করবেন। তোমার কাজ শেষ।
+  - **Approve** ✅ → owner merge করবেন (তুমি নিজে merge চাপবে না)। তোমার কাজ শেষ।
   - **Request changes** ✏️ → comment পড়ো, ঠিক করো, push করো, তারপর PR-এ comment দাও: "Fixed, please re-review"।
 
 ### ধাপ ৭ — merge হওয়ার পর
@@ -173,6 +190,23 @@ Title ভুল হলে **PR title** check লাল হবে। PR-এর �
 - [ ] নতুন package যোগ করলে description-এ কারণ লিখেছ।
 - [ ] Database (Prisma) বদলালে নতুন migration আছে (নিচে দেখো)।
 
+### Database সেটআপ (backend-এ কাজ করলে, একবারই)
+
+Docker এখনো তৈরি হয়নি, তাই প্রত্যেকে নিজের **ফ্রি Neon database** ব্যবহার করবে (card লাগে না):
+
+1. [neon.tech](https://neon.tech)-এ GitHub দিয়ে sign up করো → **Create project** (নাম: `speakly-dev`, region: Singapore)।
+2. Project-এর **Connect** বাটন → connection string কপি করো (শুরু হয় `postgresql://...` দিয়ে)।
+3. PowerShell-এ:
+
+   ```powershell
+   copy apps\api\.env.example apps\api\.env
+   ```
+
+4. `apps/api/.env` খুলে `DATABASE_URL=` এর পরে কপি করা লেখাটা বসাও।
+5. চালিয়ে দেখো: `pnpm --filter @speakly/api db:deploy` — "No pending migrations" বা "applied" এলে ঠিক আছে।
+
+⚠️ `.env` ফাইল **কখনো commit করবে না**, কাউকে পাঠাবেও না। এটা শুধু তোমার কম্পিউটারে থাকবে।
+
 ### Database (Prisma) বদলালে
 
 ```powershell
@@ -203,6 +237,7 @@ pnpm --filter @speakly/api db:migrate      # নাম দাও, যেমন: 
 | CI-তে **Lint** লাল                                      | `pnpm lint` চালাও, error-এর ফাইল আর লাইন দেখে ঠিক করো                                                                       |
 | CI-তে **Typecheck** লাল                                 | `pnpm typecheck` চালাও, TypeScript-এর type ভুল ঠিক করো                                                                      |
 | CI-তে **ERR_PNPM_OUTDATED_LOCKFILE**                    | package.json বদলেছ কিন্তু lockfile না। `pnpm install` চালাও, `pnpm-lock.yaml` সহ commit করো                                 |
+| `Environment variable not found: DATABASE_URL`          | উপরের "Database সেটআপ" অংশ করোনি। `apps/api/.env` বানাও আর Neon URL বসাও                                                    |
 | CI-তে **Secret scan** লাল                               | কোডে key/password আছে। মুছে দাও, আর owner-কে জানাও — key টা বদলাতে হবে                                                      |
 | `git push` → `rejected` বা `protected branch`           | তুমি `develop`/`main`-এ push করছ। নিজের branch বানাও (ধাপ ২)                                                                |
 | PR-এ **This branch has conflicts**                      | `git checkout develop; git pull; git checkout <তোমার-branch>; git merge develop` → conflict-এর ফাইল ঠিক করো → commit → push |
