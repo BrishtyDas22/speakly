@@ -9,7 +9,7 @@ apps/
   web/                Next.js frontend (TypeScript, Tailwind) — runs on mock data for now
   api/                NestJS backend + Prisma (PostgreSQL)
     src/modules/      one folder per part (auth, speech-analyzer, roleplay, ...)
-    prisma/           schema.prisma (no migration files; use db:push)
+    prisma/           schema/ (+ migrations)
 services/
   ai/                 FastAPI service for the pretrained AI models (shared by every part)
 packages/             shared code (empty for now)

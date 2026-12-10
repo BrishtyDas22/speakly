@@ -13,7 +13,13 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && turbo run lint typecheck test build"
+    "check": "pnpm format:check && turbo run lint typecheck test build",
+    "db:generate": "turbo run db:generate",
+    "db:validate": "pnpm --filter @speakly/api exec prisma validate",
+    "db:migrate": "pnpm --filter @speakly/api exec prisma migrate dev",
+    "db:deploy": "pnpm --filter @speakly/api exec prisma migrate deploy",
+    "db:status": "pnpm --filter @speakly/api exec prisma migrate status",
+    "db:studio": "pnpm --filter @speakly/api exec prisma studio"
   },
   "devDependencies": {
     "prettier": "3.8.1",

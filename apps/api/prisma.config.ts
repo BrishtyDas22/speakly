@@ -1,13 +1,18 @@
-// Prisma config. The database address comes from DATABASE_URL in apps/api/.env (never committed).
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { defineConfig } from "prisma/config";
-
-const envFile = path.join(__dirname, ".env");
-if (existsSync(envFile)) {
-  process.loadEnvFile(envFile);
-}
+// Prisma CLI configuration (Prisma 7).
+// Prisma does NOT load .env files by itself, so dotenv is imported here.
+import 'dotenv/config';
+import { defineConfig } from 'prisma/config';
 
 export default defineConfig({
-  schema: path.join("prisma", "schema.prisma"),
+  // A folder: Prisma reads every *.prisma file inside it as ONE schema
+  // (base.prisma + schema.prisma, see prisma/schema/README.md).
+  schema: 'prisma/schema',
+  migrations: {
+    path: 'prisma/migrations',
+  },
+  datasource: {
+    // CLI commands (migrate, db pull, studio) use the DIRECT (non-pooled) connection.
+    // The running app uses DATABASE_URL (pooled on Neon) via the pg adapter instead.
+    url: process.env['DIRECT_URL'] ?? process.env['DATABASE_URL'],
+  },
 });
