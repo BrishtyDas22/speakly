@@ -3,10 +3,10 @@
 All models live in **one file**: `schema.prisma`. Prisma reads every `.prisma` file in this folder
 as one schema, so the folder has only these files:
 
-| File | Contents |
-|---|---|
-| `base.prisma` | generator + datasource only. No models here. |
-| `schema.prisma` | every model and enum, one section per part |
+| File            | Contents                                     |
+| --------------- | -------------------------------------------- |
+| `base.prisma`   | generator + datasource only. No models here. |
+| `schema.prisma` | every model and enum, one section per part   |
 
 The migration history is in `../migrations`. Do not create new `.prisma` files.
 
