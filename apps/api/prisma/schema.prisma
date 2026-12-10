@@ -3,8 +3,8 @@
 //
 // Rules:
 // - Change your own part's models only; a change to another part's model needs that owner's "ok" in the PR.
-// - After changing this file, create a migration: pnpm --filter @speakly/api db:migrate
-// - Never edit a migration that is already merged.
+// - No migration files are committed. After pulling a change to this file, update your own
+//   database with: pnpm --filter @speakly/api db:push
 //
 // Parts:  Users & teams (admin) · Speech Analyzer · Courses & lessons · Course-end voice assessment
 //         (course reports) · Role Play · Reports (shared by all speaking parts)
