@@ -23,5 +23,5 @@
 - [ ] Base branch is `develop`
 - [ ] New logic has at least 1–2 unit tests
 - [ ] No secrets, `.env` files, model files or personal data
-- [ ] Prisma schema changed? The owners of the touched models said "ok" (no migration files are committed)
+- [ ] Prisma schema changed? A new migration is included, and no old migration was edited
 - [ ] PR is small (under ~500 changed lines) and about one thing

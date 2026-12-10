@@ -3,20 +3,12 @@
 //
 // Rules:
 // - Change your own part's models only; a change to another part's model needs that owner's "ok" in the PR.
-// - No migration files are committed. After pulling a change to this file, update your own
-//   database with: pnpm --filter @speakly/api db:push
+// - Create a migration with: pnpm db:migrate --name <reason> --create-only (read the SQL, then apply it).
+//   At most one new migration per PR. Never edit a migration that is already merged.
+//   The generator and datasource are in base.prisma. Put no models there.
 //
 // Parts:  Users & teams (admin) · Speech Analyzer · Courses & lessons · Course-end voice assessment
 //         (course reports) · Role Play · Reports (shared by all speaking parts)
-
-generator client {
-  provider = "prisma-client-js"
-}
-
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
 
 // ─────────────────────────────── enums ───────────────────────────────
 
