@@ -6,7 +6,7 @@
 
 ## ৫টা নিয়ম (এগুলো কখনো ভাঙবে না)
 
-1. **`main` বা `develop`-এ সরাসরি push করবে না।** সবসময় নিজের branch বানিয়ে PR খুলবে।
+1. **`main` বা `develop`-এ সরাসরি push করবে না।** সবসময় নিজের branch বানিয়ে PR খুলবে। ⚠️ `develop`-এ GitHub নিজেই push আটকায়, কিন্তু **`main`-এ আটকায় না** — ভুল করে `main`-এ push করলে সেটা চলে যাবে। তাই push-এর আগে `git branch` দিয়ে দেখে নাও তুমি কোন branch-এ আছ।
 2. **PR সবসময় `develop`-এর দিকে খুলবে**, কখনো `main`-এর দিকে না।
 3. **শুধু নিজের অংশের ফোল্ডারে কাজ করবে।** অন্যের ফোল্ডারে বদল লাগলে সেই মানুষের লেখা "ok" PR-এর comment-এ থাকতে হবে।
 4. **কোনো secret commit করবে না।** `.env`, password, API key, database URL — কিছুই না। রিপো **public**, সবাই দেখতে পায়।
@@ -239,7 +239,8 @@ pnpm --filter @speakly/api db:migrate      # নাম দাও, যেমন: 
 | CI-তে **ERR_PNPM_OUTDATED_LOCKFILE**                    | package.json বদলেছ কিন্তু lockfile না। `pnpm install` চালাও, `pnpm-lock.yaml` সহ commit করো                                 |
 | `Environment variable not found: DATABASE_URL`          | উপরের "Database সেটআপ" অংশ করোনি। `apps/api/.env` বানাও আর Neon URL বসাও                                                    |
 | CI-তে **Secret scan** লাল                               | কোডে key/password আছে। মুছে দাও, আর owner-কে জানাও — key টা বদলাতে হবে                                                      |
-| `git push` → `rejected` বা `protected branch`           | তুমি `develop`/`main`-এ push করছ। নিজের branch বানাও (ধাপ ২)                                                                |
+| `git push` → `rejected` বা `protected branch`           | তুমি `develop`-এ push করছ। নিজের branch বানাও (ধাপ ২)                                                                       |
+| ভুল করে `main`-এ push করে ফেলেছ                         | GitHub আটকাবে না। সাথে সাথে owner-কে জানাও, নিজে কিছু ঠিক করতে যেও না                                                       |
 | PR-এ **This branch has conflicts**                      | `git checkout develop; git pull; git checkout <তোমার-branch>; git merge develop` → conflict-এর ফাইল ঠিক করো → commit → push |
 | ভুল branch-এ কাজ করে ফেলেছ (commit করোনি)               | `git checkout -b feat/<নতুন-নাম>` — পরিবর্তনগুলো নতুন branch-এ চলে যাবে                                                     |
 
