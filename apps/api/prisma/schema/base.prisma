@@ -1,0 +1,12 @@
+// Shared generator and datasource only. Do not put models here.
+// The database address is not here: it comes from prisma.config.ts (DIRECT_URL or DATABASE_URL in .env).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
