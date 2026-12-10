@@ -1,0 +1,119 @@
+# Runs on every PR into develop or main, and after every merge.
+# Required check for merging: "CI OK" (it fails if any job below fails).
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      ai: ${{ steps.filter.outputs.ai }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ai:
+              - 'services/ai/**'
+              - '.github/workflows/ci.yml'
+
+  js:
+    name: "Web + API: format, lint, typecheck, test, build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # On a PR, turbo runs tasks only for the apps the PR changed.
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+      TURBO_SCM_HEAD: ${{ github.sha }}
+      AFFECTED: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Format check (Prettier)
+        run: pnpm format:check
+      - name: Prisma schema check
+        run: pnpm --filter @speakly/api db:validate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      - name: Lint
+        run: pnpm turbo run lint $AFFECTED
+      - name: Typecheck
+        run: pnpm turbo run typecheck $AFFECTED
+      - name: Unit tests
+        run: pnpm turbo run test $AFFECTED
+      - name: Build
+        run: pnpm turbo run build $AFFECTED
+
+  ai:
+    name: "AI service: ruff, pytest"
+    needs: changes
+    if: needs.changes.outputs.ai == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/ai/requirements*.txt
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Format check (ruff)
+        run: ruff format --check .
+      - name: Unit tests (pytest)
+        run: pytest -q
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [js, ai, secrets]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All required jobs passed (skipped is fine)
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A CI job failed. Open the failed job above to see why."
+            exit 1
+          fi

@@ -1,0 +1,14 @@
+# Placeholder: the Docker setup is not written yet.
+# It only runs by hand (Actions -> Docker -> Run workflow), so it never blocks a PR.
+# Whoever writes the Docker setup replaces this file with the real build + smoke test.
+name: Docker
+
+on:
+  workflow_dispatch:
+
+jobs:
+  placeholder:
+    name: Docker (not set up yet)
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Docker setup is not written yet."

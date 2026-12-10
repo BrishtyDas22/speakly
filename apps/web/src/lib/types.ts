@@ -1,0 +1,207 @@
+// Shared data shapes. These double as the future backend API contract.
+
+export type Role = "user" | "admin";
+export type Cefr = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+export type SessionType = "speech" | "roleplay" | "course";
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  teamId: string | null;
+  joinedAt: string; // ISO date
+  avatarColor: string; // hex
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface IeltsCriteria {
+  fluency: number; // Fluency & Coherence (0–9)
+  lexical: number; // Lexical Resource
+  grammar: number; // Grammatical Range & Accuracy
+  pronunciation: number; // Pronunciation
+}
+
+export type SkillKey =
+  | "tune"
+  | "fluency"
+  | "relevance"
+  | "pronunciation"
+  | "grammar"
+  | "vocabulary"
+  | "politeness"
+  | "confidence";
+
+export interface SkillScore {
+  score: number; // 0–100
+  reason: string;
+}
+
+/** One word (or phrase) of a transcript. Plain words have no `kind`. */
+export interface Token {
+  text: string;
+  kind?: "pron" | "grammar";
+  ipa?: string; // pron: correct pronunciation
+  said?: string; // pron: what the user said
+  correction?: string; // grammar: corrected sentence / phrase
+}
+
+export interface QuestionResult {
+  question: string;
+  answered: boolean;
+  audioUrl: string | null;
+  durationSec: number;
+  transcript: Token[];
+  sampleAnswer?: string; // Role Play only
+}
+
+export interface Report {
+  id: string;
+  userId: string;
+  type: SessionType;
+  topic: string;
+  date: string; // ISO
+  durationSec: number;
+  xp: number;
+  /** Speech Analyzer / Course: one recording that answers every question. Role Play: undefined (one clip per question). */
+  audio?: { url: string | null; durationSec: number } | null;
+  /** null when nothing was answered (Role Play ended early) */
+  level: Cefr | null;
+  ielts: number | null;
+  toefl: number | null;
+  criteria: IeltsCriteria | null;
+  skills: Record<SkillKey, SkillScore> | null;
+  questions: QuestionResult[];
+  tips: string[];
+  /** TOEFL Speaking (new 1–6 scale) split into its three rubric areas */
+  toeflDetail?: ToeflDetail | null;
+  /** CEFR level for each aspect of spoken language */
+  cefrDetail?: CefrDetail | null;
+  /** Concrete things to fix, taken from the transcript */
+  fixes?: Fixes | null;
+  /** Overall feedback, a few points of 2–3 lines each */
+  feedback?: FeedbackPoint[] | null;
+  courseId?: string;
+  topicId?: string;
+}
+
+export interface Topic {
+  id: string;
+  title: string;
+  questions: string[];
+}
+
+export interface Lesson {
+  id: string;
+  title: string;
+  topics: Topic[];
+}
+
+export interface Course {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  builtWith: "ai" | "composed";
+  lessons: Lesson[];
+  assignedUserIds: string[];
+  assignedTeamIds: string[];
+}
+
+export interface ChatMessage {
+  id: string;
+  from: "ai" | "user";
+  text?: string;
+  audioUrl?: string | null;
+  durationSec?: number;
+  transcript?: string;
+  questionIndex?: number;
+}
+
+export interface RoleplayChat {
+  id: string;
+  userId: string;
+  scenario: string;
+  createdAt: string;
+  questions: string[];
+  sampleAnswers: string[];
+  /** index of the question the user is currently answering */
+  answeredCount: number;
+  messages: ChatMessage[];
+  ended: boolean;
+  reportId?: string;
+}
+
+export interface Db {
+  users: User[];
+  teams: Team[];
+  courses: Course[];
+  reports: Report[];
+  chats: RoleplayChat[];
+}
+
+/** A finished recording handed from the MicRecorder to a page. */
+export interface Recording {
+  url: string | null; // null = demo recording without real audio
+  durationSec: number;
+}
+
+export interface ToeflDetail {
+  delivery: number; // 1–6
+  languageUse: number;
+  topicDevelopment: number;
+}
+
+export interface CefrDetail {
+  range: Cefr;
+  accuracy: Cefr;
+  fluency: Cefr;
+  coherence: Cefr;
+  phonology: Cefr;
+}
+
+export interface PronFix {
+  word: string;
+  ipa: string;
+  said: string;
+  sound: string; // expected sound, e.g. "/θ/"
+  heard: string; // what we heard, e.g. "/t/"
+  tip: string;
+}
+
+export interface GrammarFix {
+  said: string;
+  correct: string;
+  why: string;
+}
+
+export interface VocabFix {
+  word: string;
+  count: number;
+  better: string[];
+}
+
+export interface FluencyStats {
+  wpm: number;
+  longPauses: number; // pauses over 0.7 s
+  fillers: number; // um, uh, like…
+  linkers: string[]; // linking words used
+}
+
+export interface Fixes {
+  pronunciation: PronFix[];
+  grammar: GrammarFix[];
+  vocabulary: VocabFix[];
+  fluency: FluencyStats;
+}
+
+export interface FeedbackPoint {
+  title: string;
+  tone: "good" | "work";
+  text: string;
+}

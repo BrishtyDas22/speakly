@@ -1,0 +1,345 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  LuArrowLeft,
+  LuArrowRight,
+  LuCircleAlert,
+  LuInfo,
+  LuLayoutGrid,
+  LuMic,
+  LuRefreshCw,
+  LuRotateCcw,
+  LuSearch,
+  LuSend,
+  LuShuffle,
+  LuSquare,
+} from "react-icons/lu";
+import { AnalyzingLoader } from "@/components/analyzing-loader";
+import { AudioPlayer } from "@/components/audio-player";
+import { MicHelp, RecDot, useRecorder, Waveform } from "@/components/mic-recorder";
+import { TopicImage } from "@/components/topic-image";
+import { Button, inputClass, PageHeader, Spinner } from "@/components/ui/primitives";
+import { ErrorState, Skeleton } from "@/components/ui/states";
+import { useCurrentUser } from "@/lib/auth";
+import { useQuery, useSearchParam } from "@/lib/hooks";
+import { cn } from "@/lib/cn";
+import { formatClock } from "@/lib/level";
+import { speechApi } from "@/lib/mock/api";
+import type { Recording } from "@/lib/types";
+
+interface ActiveTopic {
+  topic: string;
+  questions: string[];
+  courseName?: string;
+  courseId?: string;
+  topicId?: string;
+}
+
+type Phase = "pick" | "loading" | "topic" | "analyzing" | "failed" | "loadError";
+
+export default function SpeechAnalyzerPage() {
+  const user = useCurrentUser();
+  const router = useRouter();
+  const courseId = useSearchParam("course");
+  const topicId = useSearchParam("topic");
+
+  const [phase, setPhase] = useState<Phase>("pick");
+  const [active, setActive] = useState<ActiveTopic | null>(null);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const fromCourse = !!(courseId && topicId);
+
+  /** course topic → that topic; picked id → that topic; otherwise a random one */
+  const loadTopic = async (pickedId?: string) => {
+    setPhase("loading");
+    setError(null);
+    setRecording(null);
+    try {
+      const t =
+        courseId && topicId
+          ? { ...(await speechApi.courseTopic(courseId, topicId)), courseId, topicId }
+          : pickedId
+            ? await speechApi.topic(pickedId)
+            : await speechApi.randomTopic(active?.topic);
+      setActive(t);
+      setPhase("topic");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load a topic.");
+      setPhase("loadError");
+    }
+  };
+
+  // Opened from a course topic → skip the start screen.
+  useEffect(() => {
+    if (courseId && topicId) loadTopic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courseId, topicId]);
+
+  const submit = async () => {
+    if (!active || !recording) return;
+    setPhase("analyzing");
+    try {
+      const report = await speechApi.submit({
+        userId: user.id,
+        topic: active.topic,
+        questions: active.questions,
+        recording,
+        courseId: active.courseId,
+        topicId: active.topicId,
+      });
+      router.push(`/app/report/${report.id}?new=1`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Analysis failed.");
+      setPhase("failed");
+    }
+  };
+
+  if (courseId === undefined) return null; // reading URL params
+  if (phase === "pick" && !fromCourse)
+    return <TopicPicker onPick={(id) => loadTopic(id)} onRandom={() => loadTopic()} />;
+  if (phase === "loading" || (phase === "pick" && fromCourse)) return <TopicSkeleton />;
+  if (phase === "loadError")
+    return <ErrorState message={error ?? ""} onRetry={() => (fromCourse ? loadTopic() : setPhase("pick"))} />;
+  if (!active) return null;
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <AnalyzingLoader open={phase === "analyzing"} />
+
+      <div className="mb-4 flex items-end justify-between gap-4">
+        <div>
+          {active.courseName ? (
+            <Link
+              href={`/app/courses/${active.courseId}`}
+              className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-ink-soft hover:text-ink"
+            >
+              <LuArrowLeft className="size-3.5" /> {active.courseName}
+            </Link>
+          ) : (
+            <div className="mb-1 text-[11px] font-semibold tracking-wider text-ink-faint uppercase">
+              Speech Analyzer · Topic
+            </div>
+          )}
+          <h1 className="text-xl font-semibold tracking-tight">{active.topic}</h1>
+        </div>
+        {!fromCourse && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setRecording(null);
+              setPhase("pick");
+            }}
+            disabled={phase === "analyzing"}
+          >
+            <LuLayoutGrid className="size-3.5" /> All topics
+          </Button>
+        )}
+      </div>
+
+      {phase === "failed" && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3">
+          <LuCircleAlert className="size-4 shrink-0 text-rose-500" />
+          <p className="flex-1 text-[13px] text-rose-800">
+            <b className="font-semibold">Analysis failed.</b> {error} Your recording is still here.
+          </p>
+          <Button variant="secondary" size="sm" onClick={submit}>
+            <LuRefreshCw className="size-3.5" /> Try again
+          </Button>
+        </div>
+      )}
+
+      {/* All questions together */}
+      <section className="card animate-rise p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[13px] font-semibold">Questions</h2>
+          <span className="text-xs text-ink-faint">{active.questions.length} questions</span>
+        </div>
+        <ol className="space-y-2.5">
+          {active.questions.map((q, i) => (
+            <li key={`${active.topic}-${i}`} className="flex gap-3">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-50 text-xs font-semibold text-brand-700">
+                {i + 1}
+              </span>
+              <p className="pt-0.5 text-sm text-ink">{q}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-canvas px-3 py-2.5 text-xs text-ink-soft">
+          <LuInfo className="mt-px size-3.5 shrink-0" />
+          Answer all the questions in one recording, in order. About 30–60 seconds per question is enough.
+        </div>
+      </section>
+
+      {/* One recorder for the whole topic */}
+      <section className="card animate-rise mt-4 p-5">
+        <SessionRecorder value={recording} onChange={setRecording} disabled={phase === "analyzing"} />
+      </section>
+
+      <div className="mt-4 flex items-center justify-end gap-3">
+        {!recording && <span className="text-xs text-ink-faint">Record your answer to submit</span>}
+        <Button size="lg" disabled={!recording || phase === "analyzing"} onClick={submit}>
+          Submit <LuSend className="size-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** One big recorder for the whole session. */
+function SessionRecorder({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Recording | null;
+  onChange: (r: Recording) => void;
+  disabled?: boolean;
+}) {
+  const r = useRecorder(onChange);
+
+  if (r.status === "denied" || r.status === "unsupported") return <MicHelp status={r.status} onSimulate={r.simulate} />;
+
+  if (r.status === "recording") {
+    return (
+      <div className="flex flex-col items-center gap-4 py-2">
+        <div className="flex items-center gap-2 text-sm font-medium text-rose-600">
+          <RecDot /> Recording <span className="tabular-nums">{formatClock(r.elapsed)}</span>
+        </div>
+        <Waveform analyser={r.analyser} color="#087c91" className="h-12 max-w-md" />
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={r.cancel}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={r.stop}>
+            <LuSquare className="size-3 fill-current" /> Stop recording
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (value) {
+    return (
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="mb-2 text-[13px] font-semibold">Your recording</div>
+          <AudioPlayer url={value.url} durationSec={value.durationSec} />
+        </div>
+        <Button variant="secondary" onClick={r.start} disabled={disabled} loading={r.status === "requesting"}>
+          {r.status !== "requesting" && <LuRotateCcw className="size-3.5" />} Re-record
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center py-3 text-center">
+      <button
+        onClick={r.start}
+        disabled={disabled || r.status === "requesting"}
+        className="group relative flex size-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-brand transition hover:scale-105 hover:bg-brand-700 disabled:opacity-50"
+        aria-label="Start recording"
+      >
+        {r.status !== "requesting" && (
+          <span className="animate-pulse-ring absolute inset-0 rounded-full bg-brand-300" />
+        )}
+        {r.status === "requesting" ? <Spinner className="relative size-5" /> : <LuMic className="relative size-6" />}
+      </button>
+      <p className="mt-3 text-[13px] font-medium">
+        {r.status === "requesting" ? "Waiting for microphone permission…" : "Tap to start recording"}
+      </p>
+      <p className="text-xs text-ink-faint">Answer every question above in one go</p>
+      {r.tooShort && (
+        <p className="mt-2 text-xs font-medium text-amber-700">
+          Too short — please answer the questions (at least a few seconds).
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** ~20 topic cards (photo + name + description). Clicking one starts that topic. */
+function TopicPicker({ onPick, onRandom }: { onPick: (id: string) => void; onRandom: () => void }) {
+  const { data, loading, error, reload } = useQuery(() => speechApi.topics(), []);
+  const [q, setQ] = useState("");
+  const list = (data ?? []).filter((t) =>
+    (t.topic + " " + t.description).toLowerCase().includes(q.trim().toLowerCase()),
+  );
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Speech Analyzer"
+        title="Choose a topic"
+        subtitle="Pick a topic, answer all its questions in one recording and get your IELTS-style report."
+        actions={
+          <Button variant="secondary" size="sm" onClick={onRandom}>
+            <LuShuffle className="size-3.5" /> Random topic
+          </Button>
+        }
+      />
+      <div className="relative mb-5 max-w-sm">
+        <LuSearch className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
+        <input
+          className={cn(inputClass, "pl-9")}
+          placeholder="Search topics"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+
+      {loading && (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-40 rounded-2xl" />
+          ))}
+        </div>
+      )}
+      {error && <ErrorState message={error} onRetry={reload} />}
+      {data && list.length === 0 && (
+        <p className="py-12 text-center text-[13px] text-ink-soft">No topics match “{q}”.</p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {list.map((t, i) => (
+          <button
+            key={t.id}
+            onClick={() => onPick(t.id)}
+            className="group card animate-rise flex gap-4 p-4 text-left transition duration-300 hover:-translate-y-1 hover:border-brand-400 hover:bg-brand-50/60 hover:shadow-lift"
+            style={{ animationDelay: `${Math.min(i, 12) * 45}ms` }}
+          >
+            <TopicImage id={t.id} index={i} alt={t.topic} className="h-28 w-32 shrink-0 sm:w-36" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <h3 className="text-[15px] font-semibold text-ink">{t.topic}</h3>
+              <p className="mt-1 line-clamp-3 text-[13px] leading-snug text-ink-soft">{t.description}</p>
+              <div className="mt-auto flex items-center justify-between pt-2">
+                <span className="text-[11px] text-ink-faint">{t.count} questions</span>
+                <span className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-600">
+                  Get started <LuArrowRight className="size-3.5 transition group-hover:translate-x-1" />
+                </span>
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TopicSkeleton() {
+  return (
+    <div className="mx-auto max-w-3xl" aria-busy aria-label="Loading topic">
+      <div className="mb-4 flex items-center gap-2 text-[13px] text-ink-soft">
+        <Spinner className="size-4" /> Loading your topic…
+      </div>
+      <Skeleton className="mb-4 h-7 w-64" />
+      <Skeleton className="mb-4 h-52 rounded-2xl" />
+      <Skeleton className="h-36 rounded-2xl" />
+    </div>
+  );
+}

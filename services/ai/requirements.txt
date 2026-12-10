@@ -1,0 +1,4 @@
+# Runtime dependencies of the AI service. Pin versions; add model libraries in the PR that needs them.
+fastapi==0.118.0
+uvicorn[standard]==0.37.0
+python-multipart==0.0.20

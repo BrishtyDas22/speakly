@@ -1,0 +1,11 @@
+# Keep LF line endings on every OS (Windows too), so Prettier and Docker scripts don't break.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.mp3 binary
+*.wav binary
+*.webm binary

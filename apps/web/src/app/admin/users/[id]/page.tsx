@@ -1,0 +1,207 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import {
+  LuArrowLeft,
+  LuBookOpen,
+  LuCalendar,
+  LuClipboardList,
+  LuMail,
+  LuTrendingUp,
+  LuUsers,
+  LuZap,
+} from "react-icons/lu";
+import { ProgressLineChart, RadarChart } from "@/components/charts";
+import { LevelBadge } from "@/components/level-badge";
+import { SessionRow } from "@/components/session-row";
+import { Avatar, ProgressBar } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/states";
+import { cn } from "@/lib/cn";
+import { useQuery } from "@/lib/hooks";
+import { CRITERIA_LABELS, CRITERIA_ORDER, formatDate, formatShortDate, SKILL_LABELS, SKILL_ORDER } from "@/lib/level";
+import { adminApi } from "@/lib/mock/api";
+
+const CRITERIA_COLORS = ["#087c91", "#ffb547", "#17323b", "#29cfca"];
+
+export default function AdminUserDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { data, loading, error, reload } = useQuery(() => adminApi.userDetail(id), [id]);
+  const [split, setSplit] = useState(false);
+
+  if (loading) return <PageSkeleton />;
+  if (error || !data) return <ErrorState message={error ?? ""} onRetry={reload} />;
+
+  const { user, team, scored, reports, courses } = data;
+  const first = scored[0];
+  const latest = scored[scored.length - 1];
+  const labels = scored.map((r) => formatShortDate(r.date));
+
+  return (
+    <div className="space-y-6">
+      <Link
+        href="/admin/users"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink"
+      >
+        <LuArrowLeft className="size-4" /> All users
+      </Link>
+
+      <section className="card animate-rise flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
+        <Avatar name={user.name} color={user.avatarColor} size={72} className="ring-4" />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{user.name}</h1>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ink-soft">
+            <span className="inline-flex items-center gap-1.5">
+              <LuMail className="size-4" /> {user.email}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <LuUsers className="size-4" /> {team?.name ?? "No team"}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <LuCalendar className="size-4" /> Joined {formatDate(user.joinedAt)}
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <MiniStat label="Current" value={<LevelBadge level={latest?.level ?? null} size="md" />} />
+          <MiniStat label="Sessions" value={reports.length} />
+          <MiniStat
+            label="XP"
+            value={
+              <span className="inline-flex items-center gap-1 text-ink">
+                <LuZap className="size-4 fill-current" />
+                {data.xp}
+              </span>
+            }
+          />
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section className="card p-6 lg:col-span-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-semibold">Progress</h2>
+              <p className="text-sm text-ink-soft">IELTS band over time</p>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-soft">
+              <span>Show 4 criteria</span>
+              <button
+                role="switch"
+                aria-checked={split}
+                onClick={() => setSplit((s) => !s)}
+                className={cn("relative h-6 w-11 rounded-full transition", split ? "bg-brand-600" : "bg-ink/15")}
+              >
+                <span
+                  className={cn(
+                    "absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition",
+                    split && "translate-x-5",
+                  )}
+                />
+              </button>
+            </label>
+          </div>
+          {scored.length >= 2 ? (
+            <ProgressLineChart
+              className="mt-4"
+              labels={labels}
+              min={2}
+              max={9}
+              series={
+                split
+                  ? CRITERIA_ORDER.map((k, i) => ({
+                      label: CRITERIA_LABELS[k],
+                      color: CRITERIA_COLORS[i],
+                      values: scored.map((r) => r.criteria![k]),
+                    }))
+                  : [{ label: "IELTS band", color: "#087c91", values: scored.map((r) => r.ielts!) }]
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={LuTrendingUp}
+              title="Not enough sessions"
+              description="The graph appears after two scored sessions."
+              className="py-10"
+            />
+          )}
+        </section>
+
+        <section className="card p-6 lg:col-span-2">
+          <h2 className="font-display text-lg font-semibold">8 skills</h2>
+          <p className="text-sm text-ink-soft">First session vs latest session</p>
+          {first?.skills && latest?.skills ? (
+            <RadarChart
+              className="mt-2"
+              axes={SKILL_ORDER.map((k) => SKILL_LABELS[k])}
+              series={[
+                {
+                  label: `First · ${formatShortDate(first.date)}`,
+                  color: "#94a3b8",
+                  values: SKILL_ORDER.map((k) => first.skills![k].score),
+                },
+                {
+                  label: `Latest · ${formatShortDate(latest.date)}`,
+                  color: "#087c91",
+                  values: SKILL_ORDER.map((k) => latest.skills![k].score),
+                },
+              ]}
+            />
+          ) : (
+            <EmptyState icon={LuTrendingUp} title="No skill data yet" className="py-10" />
+          )}
+        </section>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section className="card p-5 sm:p-6 lg:col-span-3">
+          <h2 className="mb-3 font-display text-lg font-semibold">Sessions</h2>
+          {reports.length ? (
+            <div className="-mx-3 max-h-[520px] overflow-y-auto">
+              {reports.map((r, i) => (
+                <SessionRow key={r.id} index={i} report={r} href={`/admin/users/${user.id}/reports/${r.id}`} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon={LuClipboardList} title="No sessions yet" className="py-8" />
+          )}
+        </section>
+        <section className="card p-5 sm:p-6 lg:col-span-2">
+          <h2 className="mb-3 font-display text-lg font-semibold">Assigned courses</h2>
+          {courses.length ? (
+            <div className="space-y-4">
+              {courses.map((c) => (
+                <div key={c.id} className="rounded-2xl bg-canvas p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                      <LuBookOpen className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold">{c.name}</div>
+                      <div className="text-xs text-ink-faint">
+                        {c.done} / {c.total} topics done
+                      </div>
+                    </div>
+                  </div>
+                  <ProgressBar className="mt-3" value={c.total ? (c.done / c.total) * 100 : 0} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon={LuBookOpen} title="No courses assigned" className="py-8" />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-canvas px-4 py-3">
+      <div className="flex h-8 items-center justify-center font-display text-lg font-semibold">{value}</div>
+      <div className="text-xs font-semibold text-ink-faint">{label}</div>
+    </div>
+  );
+}
