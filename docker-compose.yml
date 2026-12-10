@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: speakly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-speakly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-speakly_local_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-speakly_dev}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql # Postgres 18+ path
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-speakly} -d ${POSTGRES_DB:-speakly_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  languagetool:
+    image: erikvl87/languagetool:latest
+    container_name: speakly-languagetool
+    profiles: ["languagetool"]
+    restart: unless-stopped
+    ports:
+      - "${LANGUAGETOOL_PORT:-8010}:8010"
+    environment:
+      Java_Xms: 512m
+      Java_Xmx: 1g
+
+volumes:
+  pgdata:
