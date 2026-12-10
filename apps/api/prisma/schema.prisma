@@ -1,6 +1,13 @@
 // Prisma schema for Speakly.
-// Each part owner adds their own models in their own PR, then runs `pnpm --filter @speakly/api db:migrate`
-// to create a migration. Never edit a migration that is already merged.
+// Built from the frontend data contract (apps/web/src/lib/types.ts), so the API can return the same shapes.
+//
+// Rules:
+// - Change your own part's models only; a change to another part's model needs that owner's "ok" in the PR.
+// - After changing this file, create a migration: pnpm --filter @speakly/api db:migrate
+// - Never edit a migration that is already merged.
+//
+// Parts:  Users & teams (admin) · Speech Analyzer · Courses & lessons · Course-end voice assessment
+//         (course reports) · Role Play · Reports (shared by all speaking parts)
 
 generator client {
   provider = "prisma-client-js"
@@ -11,18 +18,266 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ─────────────────────────────── enums ───────────────────────────────
+
 /// The app has exactly two roles.
 enum Role {
   admin
   user
 }
 
-/// Base user table shared by every part. Auth owner extends it.
+enum Cefr {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+/// Where a report came from: the sidebar Speech Analyzer, Role Play, or a course topic.
+enum SessionType {
+  speech
+  roleplay
+  course
+}
+
+/// How an admin made the course: with the AI course builder, or composed from existing lessons.
+enum CourseSource {
+  ai
+  composed
+}
+
+enum ChatSender {
+  ai
+  user
+}
+
+// ───────────────────────── users & teams (Admin) ─────────────────────────
+
 model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(user)
+  /// Hex colour for the avatar circle, e.g. "#087c91"
+  avatarColor  String   @default("#087c91")
+  teamId       String?
+  createdAt    DateTime @default(now()) // "joinedAt" in the frontend
+  updatedAt    DateTime @updatedAt
+
+  team              Team?                  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  reports           Report[]
+  roleplayChats     RoleplayChat[]
+  courseAssignments CourseUserAssignment[]
+  coursesCreated    Course[]               @relation("CourseCreatedBy")
+
+  @@index([teamId])
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  /// Deleting a team only unassigns its users (User.teamId becomes null).
+  users             User[]
+  courseAssignments CourseTeamAssignment[]
+}
+
+// ─────────────────────── Speech Analyzer (sidebar) ───────────────────────
+
+/// The fixed topics of the sidebar Speech Analyzer (20 for v1). Seeded, not made by admins.
+model SpeechTopic {
+  /// Slug, e.g. "hometown". Also the picture name in apps/web/public/topics/<id>.jpg
+  id            String   @id
+  title         String
+  description   String
+  /// Keywords for the placeholder picture
+  imageKeywords String   @default("")
+  /// All questions of the topic; the user answers them together in one recording.
+  questions     String[]
+  position      Int      @default(0)
+  isActive      Boolean  @default(true)
+
+  reports Report[]
+}
+
+// ───────────────────────── Courses & lessons ─────────────────────────
+
+model Course {
+  id          String       @id @default(cuid())
+  name        String
+  description String       @default("")
+  source      CourseSource // "builtWith" in the frontend
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  createdBy       User?                  @relation("CourseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  lessons         Lesson[]
+  userAssignments CourseUserAssignment[]
+  teamAssignments CourseTeamAssignment[]
+  reports         Report[]
+}
+
+model Lesson {
+  id       String  @id @default(cuid())
+  courseId String
+  position Int
+  title    String
+  /// Lesson video (optional). Store a URL, never the video file in the database.
+  videoUrl String?
+
+  course Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  topics LessonTopic[]
+
+  @@unique([courseId, position])
+}
+
+/// A speaking topic inside a lesson. The user answers its questions in one recording (a "course" report).
+model LessonTopic {
   id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  role      Role     @default(user)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  lessonId  String
+  position  Int
+  title     String
+  questions String[]
+
+  lesson  Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  reports Report[]
+
+  @@unique([lessonId, position])
+}
+
+/// A course given to one user.
+model CourseUserAssignment {
+  courseId   String
+  userId     String
+  assignedAt DateTime @default(now())
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+/// A course given to every member of a team.
+model CourseTeamAssignment {
+  courseId   String
+  teamId     String
+  assignedAt DateTime @default(now())
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, teamId])
+  @@index([teamId])
+}
+
+// ──────────────────── Reports (shared by all speaking parts) ────────────────────
+
+/// One finished speaking session and its AI feedback.
+/// Speech Analyzer and course topics: one recording for all questions (audioUrl).
+/// Role Play: one clip per question (ReportQuestion.audioUrl), no report-level audio.
+/// XP of a user = sum of Report.xp (not stored on User).
+model Report {
+  id     String      @id @default(cuid())
+  userId String
+  type   SessionType
+
+  /// Topic or scenario title at the time of the session (kept even if the topic is renamed later)
+  topicTitle    String
+  speechTopicId String? // type = speech
+  courseId      String? // type = course
+  lessonTopicId String? // type = course
+
+  createdAt        DateTime @default(now()) // "date" in the frontend
+  durationSec      Int
+  xp               Int      @default(0)
+  audioUrl         String?
+  audioDurationSec Int?
+
+  /// null when nothing was answered (e.g. Role Play ended early)
+  level Cefr?
+  ielts Float?
+  toefl Float?
+
+  // AI feedback, stored as JSON in the exact shapes of apps/web/src/lib/types.ts
+  criteria    Json? // IeltsCriteria
+  skills      Json? // Record<SkillKey, SkillScore>
+  toeflDetail Json? // ToeflDetail
+  cefrDetail  Json? // CefrDetail
+  fixes       Json? // Fixes
+  feedback    Json? // FeedbackPoint[]
+  tips        String[]
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  speechTopic  SpeechTopic?     @relation(fields: [speechTopicId], references: [id], onDelete: SetNull)
+  course       Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  lessonTopic  LessonTopic?     @relation(fields: [lessonTopicId], references: [id], onDelete: SetNull)
+  questions    ReportQuestion[]
+  roleplayChat RoleplayChat?
+
+  @@index([userId, createdAt])
+  @@index([courseId, userId])
+}
+
+/// One question of a report, with what the user said.
+model ReportQuestion {
+  id           String  @id @default(cuid())
+  reportId     String
+  position     Int
+  question     String
+  answered     Boolean @default(false)
+  audioUrl     String? // Role Play only (one clip per question)
+  durationSec  Int     @default(0)
+  /// Token[] from types.ts (words with pronunciation / grammar marks)
+  transcript   Json    @default("[]")
+  sampleAnswer String? // Role Play only
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, position])
+}
+
+// ─────────────────────────────── Role Play ───────────────────────────────
+
+model RoleplayChat {
+  id            String   @id @default(cuid())
+  userId        String
+  scenario      String
+  questions     String[]
+  sampleAnswers String[]
+  /// Index of the question the user is answering now
+  answeredCount Int      @default(0)
+  ended         Boolean  @default(false)
+  reportId      String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  report   Report?       @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+
+  @@index([userId, createdAt])
+}
+
+model ChatMessage {
+  id            String     @id @default(cuid())
+  chatId        String
+  sender        ChatSender // "from" in the frontend
+  text          String?
+  audioUrl      String?
+  durationSec   Int?
+  transcript    String?
+  questionIndex Int?
+  createdAt     DateTime   @default(now())
+
+  chat RoleplayChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
 }
