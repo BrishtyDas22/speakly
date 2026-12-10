@@ -10,7 +10,7 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "jest --passWithNoTests",
     "db:migrate": "prisma migrate dev",
-"db:deploy": "prisma migrate deploy",
+    "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate --no-hints",
     "db:validate": "prisma validate"
   },
