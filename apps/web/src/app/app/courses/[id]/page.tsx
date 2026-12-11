@@ -12,6 +12,7 @@ import { useCurrentUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { courseApi } from "@/lib/mock/api";
+import { LessonVideo } from "../_components/lesson-video";
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -102,6 +103,7 @@ export default function CourseDetailPage() {
               </button>
               {isOpen && (
                 <div className="border-t border-line bg-canvas/40 px-3 py-2 sm:px-5">
+                  {lesson.video && <LessonVideo userId={user.id} lessonId={lesson.id} video={lesson.video} />}
                   {lesson.topics.map((t) => {
                     const status = data.topicStatus[t.id];
                     return (
