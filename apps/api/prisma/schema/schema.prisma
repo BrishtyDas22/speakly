@@ -45,6 +45,12 @@ enum ChatSender {
   user
 }
 
+/// A lesson video the learner started. No progress row means "not started".
+enum VideoWatchStatus {
+  in_progress
+  completed
+}
+
 // ───────────────────────── users & teams (Admin) ─────────────────────────
 
 model User {
@@ -64,6 +70,7 @@ model User {
   roleplayChats     RoleplayChat[]
   courseAssignments CourseUserAssignment[]
   coursesCreated    Course[]               @relation("CourseCreatedBy")
+  videoProgress     LessonVideoProgress[]
 
   @@index([teamId])
 }
@@ -117,17 +124,43 @@ model Course {
 }
 
 model Lesson {
-  id       String  @id @default(cuid())
-  courseId String
-  position Int
-  title    String
+  id         String  @id @default(cuid())
+  courseId   String
+  position   Int
+  title      String
   /// Lesson video (optional). Store a URL, never the video file in the database.
-  videoUrl String?
+  videoUrl   String?
+  /// Title shown above the video ("Watch first: ..."). Empty means the lesson title is used.
+  videoTitle String?
 
-  course Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  topics LessonTopic[]
+  course        Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  topics        LessonTopic[]
+  videoProgress LessonVideoProgress[]
 
   @@unique([courseId, position])
+}
+
+/// How far a learner watched a lesson video. One row per user, lesson and video,
+/// so when an admin replaces a lesson's video, the learner starts the new one fresh.
+model LessonVideoProgress {
+  userId        String
+  lessonId      String
+  /// The 11-character YouTube id of the video that was watched
+  youtubeId     String
+  status        VideoWatchStatus @default(in_progress)
+  /// Resume position in seconds
+  watchedSec    Int              @default(0)
+  /// Furthest point reached, 0-100. Never goes down.
+  percent       Int              @default(0)
+  /// Times the video was played to the end
+  watchCount    Int              @default(0)
+  lastWatchedAt DateTime         @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lessonId, youtubeId])
+  @@index([lessonId])
 }
 
 /// A speaking topic inside a lesson. The user answers its questions in one recording (a "course" report).
