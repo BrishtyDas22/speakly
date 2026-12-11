@@ -168,7 +168,12 @@ export class CoursesService {
     await tx.lessonTopic.updateMany({ where: { lesson: { courseId } }, data: { position: { increment: MOVE_ASIDE } } });
 
     for (const [position, l] of input.lessons.entries()) {
-      const data = { position, title: l.title, videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null };
+      const data = {
+        position,
+        title: l.title,
+        videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null,
+        videoTitle: l.video?.title || null,
+      };
       const lessonId = keepLesson(l.id)
         ? (await tx.lesson.update({ where: { id: l.id }, data })).id
         : (await tx.lesson.create({ data: { ...data, courseId } })).id;

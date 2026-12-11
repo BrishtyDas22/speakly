@@ -5,24 +5,29 @@
 Courses and lessons that the admin creates; lesson videos. The responses use the same shapes as
 `Course`, `Lesson` and `Topic` in `apps/web/src/lib/types.ts`.
 
-| Method | Path                               | What it does                                                            |
-| ------ | ---------------------------------- | ----------------------------------------------------------------------- |
-| GET    | `/admin/courses`                   | All courses, each with how many learners it reaches                     |
-| GET    | `/admin/courses/lessons`           | Every lesson of every course (to compose a new course)                  |
-| GET    | `/admin/courses/:id`               | One course                                                              |
-| POST   | `/admin/courses`                   | Create a course (`name`, `description`, `builtWith`, `lessons`)         |
-| PUT    | `/admin/courses/:id`               | Save a course; lessons/topics that keep their id stay linked to reports |
-| DELETE | `/admin/courses/:id`               | Delete a course                                                         |
-| POST   | `/admin/courses/:id/assign`        | Add `userIds` / `teamIds`; returns `{ reached }`                        |
-| GET    | `/users/:userId/courses`           | Courses given to a learner (directly or via team), with progress        |
-| GET    | `/users/:userId/courses/:courseId` | One of those courses                                                    |
+| Method | Path                                              | What it does                                                                                    |
+| ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| GET    | `/admin/courses`                                  | All courses, each with how many learners it reaches                                             |
+| GET    | `/admin/courses/lessons`                          | Every lesson of every course (to compose a new course)                                          |
+| GET    | `/admin/courses/:id`                              | One course                                                                                      |
+| POST   | `/admin/courses`                                  | Create a course (`name`, `description`, `builtWith`, `lessons`)                                 |
+| PUT    | `/admin/courses/:id`                              | Save a course; lessons/topics that keep their id stay linked to reports                         |
+| DELETE | `/admin/courses/:id`                              | Delete a course                                                                                 |
+| POST   | `/admin/courses/:id/assign`                       | Add `userIds` / `teamIds`; returns `{ reached }`                                                |
+| GET    | `/users/:userId/courses`                          | Courses given to a learner (directly or via team), with progress                                |
+| GET    | `/users/:userId/courses/:courseId`                | One of those courses                                                                            |
+| GET    | `/users/:userId/lessons/:lessonId/video-progress` | How far the learner watched the lesson's current video                                          |
+| POST   | `/users/:userId/lessons/:lessonId/video-progress` | Save a player report `{ youtubeId, positionSec, durationSec, ended }`; returns the new progress |
 
 Notes:
 
 - **No login yet.** When the auth part is merged, `admin/*` gets the admin guard and the learner id
   comes from the session instead of the URL.
 - A lesson video is saved in `Lesson.videoUrl` as a YouTube URL; the API returns `video.youtubeId`.
-  The schema has no video title yet, so the lesson title is returned as the video title.
+  Its title is in `Lesson.videoTitle`; when empty, the lesson title is returned.
+- Video progress uses the same rules as the web player (`video-progress.ts`): watched at 90%, the
+  furthest point never goes down. It is kept per user, lesson and video, so a replaced video starts
+  fresh. Reporting an old video id returns 409, so the player knows to reload the lesson.
 - `prisma.service.ts` is this module's database client. It can move to a shared folder later.
 
 Changing files in another part's folder needs a written "ok" from that owner in the PR.
