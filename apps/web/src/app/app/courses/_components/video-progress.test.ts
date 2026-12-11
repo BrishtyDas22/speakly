@@ -41,8 +41,10 @@ describe("applyTick", () => {
 });
 
 describe("progressKey", () => {
-  it("keeps users and lessons apart", () => {
-    expect(progressKey("u1", "c1l1")).not.toBe(progressKey("u2", "c1l1"));
-    expect(progressKey("u1", "c1l1")).not.toBe(progressKey("u1", "c1l2"));
+  it("keeps users, lessons and videos apart", () => {
+    expect(progressKey("u1", "c1l1", "v1")).not.toBe(progressKey("u2", "c1l1", "v1"));
+    expect(progressKey("u1", "c1l1", "v1")).not.toBe(progressKey("u1", "c1l2", "v1"));
+    // a replaced video starts fresh
+    expect(progressKey("u1", "c1l1", "v1")).not.toBe(progressKey("u1", "c1l1", "v2"));
   });
 });

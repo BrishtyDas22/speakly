@@ -9,17 +9,17 @@ import { YouTubePlayer } from "./youtube-player";
 
 /** The lesson's video with the learner's watch progress. Client-only (reads localStorage). */
 export function LessonVideo({ userId, lessonId, video }: { userId: string; lessonId: string; video: LessonVideoData }) {
-  const [progress, setProgress] = useState<VideoProgress>(() => loadProgress(userId, lessonId));
+  const [progress, setProgress] = useState<VideoProgress>(() => loadProgress(userId, lessonId, video.youtubeId));
   const latest = useRef(progress);
 
   const onProgress = useCallback(
     (positionSec: number, durationSec: number, ended: boolean) => {
       const next = applyTick(latest.current, positionSec, durationSec, ended);
       latest.current = next;
-      saveProgress(userId, lessonId, next);
+      saveProgress(userId, lessonId, video.youtubeId, next);
       setProgress(next);
     },
-    [userId, lessonId],
+    [userId, lessonId, video.youtubeId],
   );
 
   return (

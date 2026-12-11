@@ -103,7 +103,14 @@ export default function CourseDetailPage() {
               </button>
               {isOpen && (
                 <div className="border-t border-line bg-canvas/40 px-3 py-2 sm:px-5">
-                  {lesson.video && <LessonVideo userId={user.id} lessonId={lesson.id} video={lesson.video} />}
+                  {lesson.video && (
+                    <LessonVideo
+                      key={lesson.video.youtubeId}
+                      userId={user.id}
+                      lessonId={lesson.id}
+                      video={lesson.video}
+                    />
+                  )}
                   {lesson.topics.map((t) => {
                     const status = data.topicStatus[t.id];
                     return (

@@ -1,4 +1,5 @@
-// Watch progress for lesson videos, one entry per user and lesson.
+// Watch progress for lesson videos, one entry per user, lesson and video
+// (when an admin replaces a lesson's video, the learner starts the new one fresh).
 // Stored in localStorage for now; the backend (courses module) will replace
 // load/save later without changing the rules in applyTick.
 
@@ -20,7 +21,7 @@ const KEY = "speakly.lessonVideos.v1";
 /** A video counts as watched at this percent, so skipping the outro is fine. */
 export const COMPLETE_AT = 90;
 
-export const progressKey = (userId: string, lessonId: string) => `${userId}:${lessonId}`;
+export const progressKey = (userId: string, lessonId: string, videoId: string) => `${userId}:${lessonId}:${videoId}`;
 
 export function emptyProgress(): VideoProgress {
   return { status: "not_started", watchedSec: 0, percent: 0, watchCount: 0, lastWatchedAt: "" };
@@ -56,12 +57,12 @@ function readAll(): Record<string, VideoProgress> {
   }
 }
 
-export function loadProgress(userId: string, lessonId: string): VideoProgress {
-  return readAll()[progressKey(userId, lessonId)] ?? emptyProgress();
+export function loadProgress(userId: string, lessonId: string, videoId: string): VideoProgress {
+  return readAll()[progressKey(userId, lessonId, videoId)] ?? emptyProgress();
 }
 
-export function saveProgress(userId: string, lessonId: string, p: VideoProgress) {
+export function saveProgress(userId: string, lessonId: string, videoId: string, p: VideoProgress) {
   const all = readAll();
-  all[progressKey(userId, lessonId)] = p;
+  all[progressKey(userId, lessonId, videoId)] = p;
   window.localStorage.setItem(KEY, JSON.stringify(all));
 }
