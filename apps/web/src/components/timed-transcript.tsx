@@ -16,6 +16,8 @@ export function groupIntoLines(words: TimedWord[]): Line[] {
   const lines: Line[] = [];
   let current: Line | null = null;
   let previousEnd: number | null = null;
+  // The last word ended with . ? or !, so the next word opens a new line.
+  let breakAfterPrevious = false;
 
   for (const word of words) {
     const text = word.word.trim();
@@ -24,12 +26,13 @@ export function groupIntoLines(words: TimedWord[]): Line[] {
       continue;
     }
     const gap = previousEnd === null ? 0 : word.start - previousEnd;
-    const startsNewLine = current === null || gap > GAP_SECONDS || /[.?!]$/.test(text);
+    const startsNewLine = current === null || gap > GAP_SECONDS || breakAfterPrevious;
     if (startsNewLine || !current) {
       current = { start: word.start, text: "" };
       lines.push(current);
     }
     current.text = current.text ? `${current.text} ${text}` : text;
+    breakAfterPrevious = /[.?!]$/.test(text);
     previousEnd = word.end;
   }
 
