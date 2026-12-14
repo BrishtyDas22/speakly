@@ -1,0 +1,32 @@
+from fastapi.testclient import TestClient
+
+from app.core.audio import AudioConversionError
+from app.core.transcribe import Transcript, Word
+from app.main import app
+from app.routers import speech_analyzer
+
+# No "with" block: startup does not run, so no model is downloaded.
+client = TestClient(app)
+FILES = {"file": ("clip.webm", b"fake audio", "audio/webm")}
+
+
+def test_transcribe_returns_words(monkeypatch):
+    result = Transcript(text="Um, hi.", words=[Word("Um,", 0.0, 0.4, 0.5)], duration=1.0)
+    monkeypatch.setattr(speech_analyzer, "to_wav_16k_mono", lambda source, target: target)
+    monkeypatch.setattr(speech_analyzer, "transcribe", lambda wav, vad_filter: result)
+
+    response = client.post("/speech/transcribe", files=FILES)
+
+    assert response.status_code == 200
+    assert response.json()["words"][0]["word"] == "Um,"
+
+
+def test_transcribe_rejects_bad_audio(monkeypatch):
+    def fail(source, target):
+        raise AudioConversionError("Could not read the audio file.")
+
+    monkeypatch.setattr(speech_analyzer, "to_wav_16k_mono", fail)
+
+    response = client.post("/speech/transcribe", files=FILES)
+
+    assert response.status_code == 400
