@@ -12,11 +12,35 @@ export type RecorderStatus = "idle" | "requesting" | "recording" | "denied" | "u
 
 const MIN_SECONDS = 2;
 
+type SpeechRec = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult:
+    | ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void)
+    | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+};
+
+/** Browser speech-to-text (Chrome/Edge). Returns null when unsupported. */
+function createSpeechRecognition(): SpeechRec | null {
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRec;
+    webkitSpeechRecognition?: new () => SpeechRec;
+  };
+  const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  return Ctor ? new Ctor() : null;
+}
+
 /**
  * Core recording hook: mic permission, MediaRecorder, live analyser for the
  * waveform, timer, too-short check. `onComplete` fires with the finished clip.
+ * With `transcribe`, the browser speech-to-text is attached to the clip.
  */
-export function useRecorder(onComplete: (r: Recording) => void) {
+export function useRecorder(onComplete: (r: Recording) => void, options: { transcribe?: boolean } = {}) {
   const [status, setStatus] = useState<RecorderStatus>("idle");
   const [elapsed, setElapsed] = useState(0);
   const [tooShort, setTooShort] = useState(false);
@@ -29,6 +53,9 @@ export function useRecorder(onComplete: (r: Recording) => void) {
   const startedAt = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const cancelled = useRef(false);
+  const speech = useRef<SpeechRec | null>(null);
+  const speechText = useRef("");
+  const transcribe = options.transcribe ?? false;
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -89,21 +116,60 @@ export function useRecorder(onComplete: (r: Recording) => void) {
       const dur = (Date.now() - startedAt.current) / 1000;
       cleanup();
       setStatus("idle");
+      const sr = speech.current;
+      speech.current = null;
+      sr?.stop();
       if (cancelled.current) return;
       if (dur < MIN_SECONDS) {
         setTooShort(true);
         return;
       }
       const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
-      onCompleteRef.current({ url: URL.createObjectURL(blob), durationSec: dur });
+      const url = URL.createObjectURL(blob);
+      // Give the speech recogniser a moment to deliver its last words after stop().
+      setTimeout(
+        () =>
+          onCompleteRef.current({
+            url,
+            durationSec: dur,
+            ...(transcribe ? { transcript: speechText.current.trim() } : {}),
+          }),
+        transcribe ? 800 : 0,
+      );
     };
     rec.current = mr;
+    speechText.current = "";
+    if (transcribe) {
+      const sr = createSpeechRecognition();
+      if (sr) {
+        sr.lang = "en-US";
+        sr.continuous = true;
+        sr.interimResults = true;
+        let finals = "";
+        sr.onresult = (e) => {
+          let interim = "";
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            if (e.results[i].isFinal) finals += `${e.results[i][0].transcript} `;
+            else interim += e.results[i][0].transcript;
+          }
+          speechText.current = `${finals}${interim}`;
+        };
+        sr.onend = () => {};
+        sr.onerror = () => {};
+        try {
+          sr.start();
+          speech.current = sr;
+        } catch {
+          /* typed answers still work */
+        }
+      }
+    }
     mr.start();
     startedAt.current = Date.now();
     setElapsed(0);
     setStatus("recording");
     timer.current = setInterval(() => setElapsed((Date.now() - startedAt.current) / 1000), 100);
-  }, [cleanup]);
+  }, [cleanup, transcribe]);
 
   const stop = useCallback(() => {
     if (rec.current?.state === "recording") rec.current.stop();
@@ -111,6 +177,7 @@ export function useRecorder(onComplete: (r: Recording) => void) {
 
   const cancel = useCallback(() => {
     cancelled.current = true;
+    speech.current?.stop();
     if (rec.current?.state === "recording") rec.current.stop();
   }, []);
 
