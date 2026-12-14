@@ -11,32 +11,55 @@ import {
   LuMail,
   LuTrendingUp,
   LuUsers,
+  LuUserX,
   LuZap,
 } from "react-icons/lu";
 import { ProgressLineChart, RadarChart } from "@/components/charts";
 import { LevelBadge } from "@/components/level-badge";
 import { SessionRow } from "@/components/session-row";
-import { Avatar, ProgressBar } from "@/components/ui/primitives";
+import { Avatar, Button, ButtonLink, ProgressBar } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/states";
+import { useChangeTeam } from "@/components/user-actions";
+import { getUserDetailAction } from "@/lib/admin-api";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { CRITERIA_LABELS, CRITERIA_ORDER, formatDate, formatShortDate, SKILL_LABELS, SKILL_ORDER } from "@/lib/level";
-import { adminApi } from "@/lib/mock/api";
 
 const CRITERIA_COLORS = ["#087c91", "#ffb547", "#17323b", "#29cfca"];
 
 export default function AdminUserDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { data, loading, error, reload } = useQuery(() => adminApi.userDetail(id), [id]);
+  // Wrapped in an object so "no such user" (null) is not mistaken for "still loading".
+  const { data, loading, error, reload } = useQuery(() => getUserDetailAction(id).then((detail) => ({ detail })), [id]);
   const [split, setSplit] = useState(false);
+  const changeTeam = useChangeTeam(data?.detail?.teams ?? [], reload);
 
-  if (loading) return <PageSkeleton />;
+  if (loading && !data) return <PageSkeleton />;
   if (error || !data) return <ErrorState message={error ?? ""} onRetry={reload} />;
+  if (!data.detail) {
+    return (
+      <EmptyState
+        icon={LuUserX}
+        title="User not found"
+        action={
+          <ButtonLink href="/admin/users" variant="secondary">
+            Back to Users
+          </ButtonLink>
+        }
+      />
+    );
+  }
 
-  const { user, team, scored, reports, courses } = data;
-  const first = scored[0];
-  const latest = scored[scored.length - 1];
-  const labels = scored.map((r) => formatShortDate(r.date));
+  const { user, reports, courses } = data.detail;
+  const name = user.name ?? user.email;
+  const scored = reports.filter((r) => r.ielts !== null);
+  const latest = scored.at(-1);
+  // A report may carry a score without the breakdown, so each chart uses only those that have it.
+  const charted = split ? scored.filter((r) => r.criteria) : scored;
+  const withSkills = reports.filter((r) => r.skills);
+  const first = withSkills[0];
+  const last = withSkills.at(-1);
+  const labels = charted.map((r) => formatShortDate(r.date));
 
   return (
     <div className="space-y-6">
@@ -48,33 +71,38 @@ export default function AdminUserDetailPage() {
       </Link>
 
       <section className="card animate-rise flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
-        <Avatar name={user.name} color={user.avatarColor} size={72} className="ring-4" />
+        <Avatar name={name} color={user.avatarColor} size={72} className="ring-4" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight">{user.name}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{name}</h1>
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ink-soft">
             <span className="inline-flex items-center gap-1.5">
               <LuMail className="size-4" /> {user.email}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <LuUsers className="size-4" /> {team?.name ?? "No team"}
+              <LuUsers className="size-4" /> {user.team?.name ?? "No team"}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <LuCalendar className="size-4" /> Joined {formatDate(user.joinedAt)}
             </span>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <MiniStat label="Current" value={<LevelBadge level={latest?.level ?? null} size="md" />} />
-          <MiniStat label="Sessions" value={reports.length} />
-          <MiniStat
-            label="XP"
-            value={
-              <span className="inline-flex items-center gap-1 text-ink">
-                <LuZap className="size-4 fill-current" />
-                {data.xp}
-              </span>
-            }
-          />
+        <div className="flex flex-col gap-3 sm:items-end">
+          <Button size="sm" variant="secondary" onClick={() => changeTeam.open(user)}>
+            Change team
+          </Button>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <MiniStat label="Current" value={<LevelBadge level={latest?.level ?? null} size="md" />} />
+            <MiniStat label="Sessions" value={reports.length} />
+            <MiniStat
+              label="XP"
+              value={
+                <span className="inline-flex items-center gap-1 text-ink">
+                  <LuZap className="size-4 fill-current" />
+                  {user.xp}
+                </span>
+              }
+            />
+          </div>
         </div>
       </section>
 
@@ -102,7 +130,7 @@ export default function AdminUserDetailPage() {
               </button>
             </label>
           </div>
-          {scored.length >= 2 ? (
+          {charted.length >= 2 ? (
             <ProgressLineChart
               className="mt-4"
               labels={labels}
@@ -113,9 +141,9 @@ export default function AdminUserDetailPage() {
                   ? CRITERIA_ORDER.map((k, i) => ({
                       label: CRITERIA_LABELS[k],
                       color: CRITERIA_COLORS[i],
-                      values: scored.map((r) => r.criteria![k]),
+                      values: charted.map((r) => r.criteria![k]),
                     }))
-                  : [{ label: "IELTS band", color: "#087c91", values: scored.map((r) => r.ielts!) }]
+                  : [{ label: "IELTS band", color: "#087c91", values: charted.map((r) => r.ielts!) }]
               }
             />
           ) : (
@@ -131,7 +159,7 @@ export default function AdminUserDetailPage() {
         <section className="card p-6 lg:col-span-2">
           <h2 className="font-display text-lg font-semibold">8 skills</h2>
           <p className="text-sm text-ink-soft">First session vs latest session</p>
-          {first?.skills && latest?.skills ? (
+          {first?.skills && last?.skills ? (
             <RadarChart
               className="mt-2"
               axes={SKILL_ORDER.map((k) => SKILL_LABELS[k])}
@@ -142,9 +170,9 @@ export default function AdminUserDetailPage() {
                   values: SKILL_ORDER.map((k) => first.skills![k].score),
                 },
                 {
-                  label: `Latest · ${formatShortDate(latest.date)}`,
+                  label: `Latest · ${formatShortDate(last.date)}`,
                   color: "#087c91",
-                  values: SKILL_ORDER.map((k) => latest.skills![k].score),
+                  values: SKILL_ORDER.map((k) => last.skills![k].score),
                 },
               ]}
             />
@@ -159,7 +187,7 @@ export default function AdminUserDetailPage() {
           <h2 className="mb-3 font-display text-lg font-semibold">Sessions</h2>
           {reports.length ? (
             <div className="-mx-3 max-h-[520px] overflow-y-auto">
-              {reports.map((r, i) => (
+              {[...reports].reverse().map((r, i) => (
                 <SessionRow key={r.id} index={i} report={r} href={`/admin/users/${user.id}/reports/${r.id}`} />
               ))}
             </div>
@@ -193,6 +221,7 @@ export default function AdminUserDetailPage() {
           )}
         </section>
       </div>
+      {changeTeam.dialogs}
     </div>
   );
 }
