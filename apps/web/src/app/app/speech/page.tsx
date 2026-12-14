@@ -202,7 +202,7 @@ function SessionRecorder({
 }) {
   const r = useRecorder(onChange);
 
-  if (r.status === "denied" || r.status === "unsupported") return <MicHelp status={r.status} onSimulate={r.simulate} />;
+  if (r.status === "denied" || r.status === "unsupported") return <MicHelp status={r.status} />;
 
   if (r.status === "recording") {
     return (

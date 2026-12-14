@@ -60,6 +60,14 @@ export interface QuestionResult {
   sampleAnswer?: string; // Role Play only
 }
 
+/** One word of a real transcript, with the time it was spoken. */
+export interface TimedWord {
+  word: string;
+  start: number; // seconds from the start of the recording
+  end: number; // seconds
+  prob: number; // 0–1 confidence
+}
+
 export interface Report {
   id: string;
   userId: string;
@@ -86,6 +94,8 @@ export interface Report {
   fixes?: Fixes | null;
   /** Overall feedback, a few points of 2–3 lines each */
   feedback?: FeedbackPoint[] | null;
+  /** Real transcript with per-word timings (Speech Analyzer). */
+  timedWords?: TimedWord[] | null;
   courseId?: string;
   topicId?: string;
 }
