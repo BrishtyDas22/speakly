@@ -126,16 +126,13 @@ export function useRecorder(onComplete: (r: Recording) => void, options: { trans
       }
       const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
       const url = URL.createObjectURL(blob);
+      if (!transcribe) {
+        // Unchanged behaviour for callers that do not ask for a transcript (Speech Analyzer).
+        onCompleteRef.current({ url, durationSec: dur });
+        return;
+      }
       // Give the speech recogniser a moment to deliver its last words after stop().
-      setTimeout(
-        () =>
-          onCompleteRef.current({
-            url,
-            durationSec: dur,
-            ...(transcribe ? { transcript: speechText.current.trim() } : {}),
-          }),
-        transcribe ? 800 : 0,
-      );
+      setTimeout(() => onCompleteRef.current({ url, durationSec: dur, transcript: speechText.current.trim() }), 800);
     };
     rec.current = mr;
     speechText.current = "";
