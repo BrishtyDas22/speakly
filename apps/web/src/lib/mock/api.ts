@@ -7,10 +7,9 @@
  *   - "Reset demo data" in the sidebar footer restores the seed
  */
 import { ieltsToCefr, roundBand } from "../level";
-import type { Cefr, Course, Lesson, Recording, Report, RoleplayChat, Team, User } from "../types";
+import type { Cefr, Course, Lesson, Recording, Report, RoleplayChat, Team, TimedWord, User } from "../types";
 import {
   AI_ACKS,
-  ALL_ANSWER_TEMPLATES,
   genericScenario,
   ROLEPLAY_SCENARIOS,
   SPEECH_TOPICS,
@@ -209,37 +208,82 @@ export const speechApi = {
       if (!c || !t) throw new Error("This course topic could not be found.");
       return { topic: t.title, questions: t.questions, courseName: c.name };
     }),
-  submit: (input: {
+  submit: async (input: {
     userId: string;
     topic: string;
     questions: string[];
     recording: Recording;
     courseId?: string;
     topicId?: string;
-  }) =>
-    call(() => {
-      const db = getDb();
-      const templates = SPEECH_TOPICS.find((t) => t.topic === input.topic)?.answers ?? ALL_ANSWER_TEMPLATES;
-      const report = makeReport({
-        rng: Math.random,
-        id: uid("r"),
-        userId: input.userId,
-        type: input.courseId ? "course" : "speech",
-        topic: input.topic,
-        date: new Date().toISOString(),
-        band: Math.min(8.5, currentBand(input.userId) + 0.25),
-        questions: input.questions,
-        answered: input.questions.map(() => true),
-        templates,
-        fullAudio: input.recording,
-        courseId: input.courseId,
-        topicId: input.topicId,
-      });
-      db.reports.push(report);
-      saveDb();
-      return report;
-    }, 3600),
+  }) => {
+    const transcript = await transcribeRecording(input.recording);
+    const db = getDb();
+    const report: Report = {
+      id: uid("r"),
+      userId: input.userId,
+      type: input.courseId ? "course" : "speech",
+      topic: input.topic,
+      date: new Date().toISOString(),
+      durationSec: transcript.duration,
+      xp: 0,
+      audio: { url: input.recording.url, durationSec: transcript.duration },
+      level: null,
+      ielts: null,
+      toefl: null,
+      criteria: null,
+      skills: null,
+      questions: input.questions.map((q) => ({
+        question: q,
+        answered: true,
+        audioUrl: null,
+        durationSec: 0,
+        transcript: [],
+      })),
+      tips: [],
+      timedWords: transcript.words,
+      toeflDetail: null,
+      cefrDetail: null,
+      fixes: null,
+      feedback: null,
+      courseId: input.courseId,
+      topicId: input.topicId,
+    };
+    db.reports.push(report);
+    saveDb();
+    return report;
+  },
 };
+
+/** Upload a recording to the AI service and get back the real transcript. */
+async function transcribeRecording(recording: Recording): Promise<{ words: TimedWord[]; duration: number }> {
+  const baseUrl = process.env.NEXT_PUBLIC_AI_URL;
+  if (!baseUrl) throw new Error("The AI service URL is not set (NEXT_PUBLIC_AI_URL).");
+  if (!recording.url) throw new Error("There's no audio to analyse. Please record your answer first.");
+
+  let blob: Blob;
+  try {
+    blob = await fetch(recording.url).then((r) => r.blob());
+  } catch {
+    throw new Error("We couldn't read your recording. Please record it again.");
+  }
+
+  let response: Response;
+  try {
+    const form = new FormData();
+    form.append("file", blob, "recording.webm");
+    response = await fetch(`${baseUrl.replace(/\/$/, "")}/speech/transcribe`, { method: "POST", body: form });
+  } catch {
+    throw new Error("We couldn't reach the AI service. Please try again.");
+  }
+
+  if (!response.ok) throw new Error("The AI service could not analyse your recording. Please try again.");
+
+  const data = (await response.json()) as { words?: TimedWord[]; duration?: number };
+  const words = data.words ?? [];
+  if (words.length === 0) throw new Error("We couldn't hear any speech in your recording. Please try again.");
+
+  return { words, duration: data.duration ?? recording.durationSec };
+}
 
 // ---------- role play ----------
 

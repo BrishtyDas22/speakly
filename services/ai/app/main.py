@@ -5,12 +5,22 @@ Shared by every part of the project. Each part adds its own router in
 Models are pretrained only (no training in v1) and are loaded from MODEL_CACHE_DIR.
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.transcribe import get_model
 from app.routers import speech_analyzer
+
+DEFAULT_CORS_ORIGINS = "http://localhost:3000"
+
+
+def cors_origins() -> list[str]:
+    """Browsers allowed to call this service (AI_CORS_ORIGINS, comma separated)."""
+    raw = os.getenv("AI_CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
 @asynccontextmanager
@@ -20,6 +30,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Speakly AI service", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins(),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(speech_analyzer.router)
 
 

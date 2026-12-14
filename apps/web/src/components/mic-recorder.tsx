@@ -197,7 +197,7 @@ export function RecDot() {
   );
 }
 
-export function MicHelp({ status, onSimulate }: { status: "denied" | "unsupported"; onSimulate: () => void }) {
+export function MicHelp({ status, onSimulate }: { status: "denied" | "unsupported"; onSimulate?: () => void }) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-rose-50 p-4 text-sm ring-1 ring-rose-100 sm:flex-row sm:items-start">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-rose-500">
@@ -213,9 +213,11 @@ export function MicHelp({ status, onSimulate }: { status: "denied" | "unsupporte
             : "Use a recent Chrome, Edge, Firefox or Safari over HTTPS (or localhost)."}
         </p>
       </div>
-      <Button size="sm" variant="secondary" onClick={onSimulate} className="self-start">
-        Use demo recording
-      </Button>
+      {onSimulate && (
+        <Button size="sm" variant="secondary" onClick={onSimulate} className="self-start">
+          Use demo recording
+        </Button>
+      )}
     </div>
   );
 }
