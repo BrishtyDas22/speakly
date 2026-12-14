@@ -1,9 +1,84 @@
-# Role Play
+# Role Play backend (NestJS)
 
-**Owner:** TBD (2 people)
+**Owner:** Role Play team (the placeholder README that was here is replaced by this one).
 
-Role-play chats: scenarios, turns, report.
+Role Play = a chatbot that asks 5 questions about a topic and checks that answers are deep enough.
+Grammar / fluency / scores come from the **assessment model** (not part of this module) through ONE plug-in point.
 
-This folder is empty on purpose. The owner adds the NestJS module here (`roleplay.module.ts`, controller, service, DTOs, `*.spec.ts` tests) in a PR, and registers it in `src/app.module.ts`.
+```
+Frontend → this module (sessions, turns, nudges, DB) → Conversation Engine (services/ai, port 8000)
+                         └→ AssessmentQueue (one job at a time) → AssessmentClient → your model
+```
 
-Changing files in another part's folder needs a written "ok" from that owner in the PR.
+## Run it locally
+
+Three terminals, from the repo root (first time: `pnpm install`).
+
+First time only, set up the database:
+
+```bash
+docker compose up -d postgres
+cp apps/api/.env.example apps/api/.env
+pnpm db:deploy
+```
+
+`apps/api/.env.example` sets `ALLOW_DEV_AUTH=1`, the local stand-in for login (without it every Role Play route answers 401).
+
+Then start the parts:
+
+```bash
+# 1. backend (:4000); loads the 210 topics into the database on start
+pnpm --filter @speakly/api dev
+
+# 2. conversation engine (:8000). First time: in services/ai create a venv, install requirements.txt and copy .env.example to .env
+cd services/ai && .venv/Scripts/python -m uvicorn app.main:app --port 8000     # Linux/Mac: .venv/bin/python
+
+# 3. (optional) frontend (:3000)
+pnpm --filter @speakly/web dev
+```
+
+- No `GEMINI_API_KEY` in `services/ai/.env`: Surprise Me still works with fixed questions; Create My Own needs a key.
+- `ASSESSMENT_MODE=mock` (default) gives fake scores. To use the real model see "Attach the assessment model" below.
+- **The Role Play page does not call this API yet.** The frontend wiring (with an Assessment panel for the scores) comes in a separate PR; until it is merged, test with the curl commands below.
+
+## Try the API with curl
+
+```bash
+H='-H x-dev-user-email:me@test.dev -H Content-Type:application/json'
+curl $H -X POST localhost:4000/roleplay/sessions -d '{"mode":"surprise"}'          # or {"mode":"custom","topic":"ordering coffee"}
+curl $H -X POST localhost:4000/roleplay/sessions/<id>/answers -d '{"position":1,"attempt":1,"transcript":"...","durationMs":8000}'
+curl $H localhost:4000/roleplay/sessions/<id>/result                               # PENDING -> READY / PARTIAL
+```
+
+Audio: send `multipart/form-data` with the same fields plus a file field `audio` (webm/ogg/mp4, max 5 MB).
+
+## Attach the assessment model
+
+**Full step-by-step guide (for the assessment owner and their Claude): [INTEGRATION.md](./INTEGRATION.md).** Short version:
+
+Everything is in `assessment/`:
+
+| File                        | Purpose                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `assessment.types.ts`       | **The interface.** `AssessmentClient.assess(input) → { transcribe, turn }`     |
+| `mock-assessment.client.ts` | Fake deterministic scores (default, `ASSESSMENT_MODE=mock`)                    |
+| `http-assessment.client.ts` | Calls the real service: `POST /api/transcribe` (raw WAV) then `POST /api/turn` |
+| `assessment.queue.ts`       | DB-backed, one job at a time, retries 2× on `RetryableAssessmentError`         |
+
+1. Install **ffmpeg** (answers are converted webm → WAV 16 kHz mono) and start the assessment service on `127.0.0.1:8770`.
+2. Set `ASSESSMENT_MODE=http` (and `ASSESSMENT_URL`) in `apps/api/.env`.
+3. If your JSON field names differ, edit `AssessmentTurn` in `assessment.types.ts` and the mapping in `report.service.ts` (`computeReport`). Both have `TODO(assessment)` notes. Nothing else changes.
+
+Results are stored per turn in `RoleplayAssessmentJob.turnResult` and combined in `RoleplaySession.report`.
+Overall score = weighted average of available categories (`REPORT_WEIGHTS`, default grammar 0.4, relevance 0.4, politeness 0.2); the weights are not approved by the PM yet.
+
+## Rules the backend enforces (not the LLM)
+
+5 questions = 2 warm-up, 2 explanation (≥ 25 s + a reason), 1 ending · max 2 nudges per question, then it moves on ·
+each learner cycles through all topics before any repeats · if the engine is down, simple local rules keep the session going ·
+learner text is never logged.
+
+## Not final
+
+- `dev-auth.guard.ts` is a stand-in for login. It fails closed: without `ALLOW_DEV_AUTH=1` in `apps/api/.env` every Role Play route answers 401 (`.env.example` sets it for local use; never set it on a server; it is always off in production). Replace it with the real auth guard when it exists.
+- Tests: `pnpm --filter @speakly/api test`.
