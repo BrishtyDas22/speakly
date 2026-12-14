@@ -1,10 +1,10 @@
-# PRD: Role Play Backend and Conversation Engine
+# PRD: Role Play (Surprise Me and Create My Own)
 
-**Scope:** everything behind the Role Play feature ("Surprise Me" and "Create My Own") except the frontend and the assessment models: the NestJS backend and the FastAPI Conversation Engine that writes the questions and makes sure the learner gives proper, explained answers.
+**Scope:** the whole Role Play feature ("Surprise Me" and "Create My Own") except the assessment models: the NestJS backend, the FastAPI Conversation Engine that writes the questions and makes sure the learner gives proper, explained answers, the six database tables, and the connection of the Role Play page to the backend. The assessment models (grammar, fluency, relevance, politeness) belong to the assessment team and plug in at one defined point.
 
 **Companion document:** `roleplay-SRS.md` (functional and non-functional requirements, system behavior, technical specifications).
 
-**Version:** 0.3. Updated to match the assessment service README (per-answer assessment, WAV audio, `listener` and `hint` inputs) and to add the answer-depth rule.
+**Version:** 1.0 (as built, 2026-12-14). Everything in sections 1 to 5 is implemented and merged into `develop` (PRs #25 to #31) unless marked otherwise. Section 1.11 lists what is built and what is still open.
 
 ---
 
@@ -35,7 +35,8 @@ The learner holds a spoken English conversation with an AI partner. After each s
 - Grammar correction by the chatbot. The chatbot only checks that the answer is long and explained enough.
 - Text-to-speech (AI questions are text only).
 - Languages other than English.
-- Frontend implementation (maintained by the overall team).
+- The rest of the frontend. Only the Role Play page is connected here; other pages are owned by other parts.
+- Login. The auth module has no owner yet; Role Play uses a development-only stand-in (see Limitations).
 
 ### 1.5 Users
 
@@ -44,12 +45,12 @@ The learner holds a spoken English conversation with an AI partner. After each s
 
 ### 1.6 Ownership
 
-| Component                                      | Owner                   | Responsibility                                                                                                                                                   |
-| ---------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend (Next.js)                             | Overall team (existing) | Recording, browser Web Speech transcript, chat UI                                                                                                                |
-| **Backend (NestJS, PostgreSQL, Prisma)**       | **This part**           | Auth, session and turn state, turn counting, nudge limits, audio storage and WAV conversion, assessment queue, report builder, limits                            |
-| **Conversation Engine (FastAPI)**              | **This part**           | Topic validation, scenario, next question, question type, hint, listener, answer-depth check; stateless                                                          |
-| Assessment service (FastAPI, `127.0.0.1:8770`) | Assessment team         | Transcription, grammar, relevance, wording (politeness), fluency hints. Pronunciation, vocabulary and tone for conversations are their work, not yet implemented |
+| Component                                      | Owner                                     | Responsibility                                                                                                                                                   |
+| ---------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend (Next.js), Role Play page only        | **This part** (other pages: overall team) | Recording, browser Web Speech transcript, chat UI, Assessment panel; behind a flag, the demo mock stays the default                                              |
+| **Backend (NestJS, PostgreSQL, Prisma)**       | **This part**                             | Auth, session and turn state, turn counting, nudge limits, audio storage and WAV conversion, assessment queue, report builder, limits                            |
+| **Conversation Engine (FastAPI)**              | **This part**                             | Topic validation, scenario, next question, question type, hint, listener, answer-depth check; stateless                                                          |
+| Assessment service (FastAPI, `127.0.0.1:8770`) | Assessment team                           | Transcription, grammar, relevance, wording (politeness), fluency hints. Pronunciation, vocabulary and tone for conversations are their work, not yet implemented |
 
 ### 1.7 High-level flow
 
@@ -67,7 +68,7 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 - "Total turns" counts **main questions**. Nudges (follow-up requests for a better answer) do not count as turns.
 - The backend host has `ffmpeg` installed, and runs on the **same machine** as the assessment service (it only accepts local calls for now).
 - The learner profile can provide a proficiency level (CEFR); the engine uses B1 if it does not. The assessment service does not use the level today.
-- Each developer has a free Gemini key and a free Groq key in a local `.env`.
+- Each developer who wants LLM-written questions has a free Gemini key and, optionally, a Groq key in `services/ai/.env`. Without any key, Surprise Me still works with fixed questions; Create My Own needs a key.
 - The assessment service needs Python 3.13 and about 3 GB RAM (about 8 GB machine recommended).
 
 ### 1.9 Success metrics
@@ -88,9 +89,25 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 ### 1.10 Collaboration model
 
 - **Contract first.** The API contracts in the SRS are agreed before coding; changes go through a pull request that edits the SRS.
-- **Mocks.** A mock engine and a mock assessment service (built from the assessment team's sample JSON files) let each team work without waiting.
-- **Local first.** Work is done locally until the shared Git environment exists; then only this part is pushed (not the assessment models, not secrets).
+- **Mocks.** A mock assessment client (`ASSESSMENT_MODE=mock`, the default) gives fake scores so the whole flow works without the assessment model; the frontend flag keeps the old demo mock for everyone else.
+- **Small reviewed PRs.** Work is merged through pull requests into `develop` (about 500 lines each), reviewed by the repository owner. Never the assessment models, never secrets.
 - **Secrets.** Each developer uses their own free LLM key in a local `.env`. Only `.env.example` is committed.
+
+### 1.11 Status (as built, 2026-12-14)
+
+| Area                                                                                                                                                                                                              | Status                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Six database tables and one migration (RoleplaySession, RoleplayTurn, RoleplayAttempt, RoleplayAssessmentJob, RoleplayTopicSeed, RoleplayTopicHistory); the old RoleplayChat and ChatMessage tables are untouched | Merged (#25). The migration still has to be run on the central database (`pnpm db:deploy`)                                                      |
+| Conversation Engine: start, next-question, health; Gemini, then Groq, then static fallback; 210 topics                                                                                                            | Merged (#26)                                                                                                                                    |
+| Backend: sessions API, flow limits, idempotent answers, rate limits, audio storage, assessment queue, report builder                                                                                              | Merged (#28, #29, #30)                                                                                                                          |
+| Role Play page connected to the backend, Assessment panel, browser transcript                                                                                                                                     | Merged (#31), behind `NEXT_PUBLIC_ROLEPLAY_API=real` (default off)                                                                              |
+| Assessment model                                                                                                                                                                                                  | Not part of this work. The plug-in point and the guide `apps/api/src/modules/roleplay/INTEGRATION.md` are ready; the mock client is the default |
+| Login                                                                                                                                                                                                             | Development-only stand-in (`ALLOW_DEV_AUTH=1`); to be replaced by the auth module                                                               |
+| Pronunciation, vocabulary, tone in the report                                                                                                                                                                     | Shown as "not available"                                                                                                                        |
+| Key-less "offline mode" for Create My Own                                                                                                                                                                         | Idea only, not built                                                                                                                            |
+| Admin tool for the topic pool (F16)                                                                                                                                                                               | Later                                                                                                                                           |
+
+Tests: 46 engine tests (pytest), 32 backend tests (jest), 25 frontend tests (vitest); a full session was also run by hand in Chrome against the real engine and database.
 
 ---
 
@@ -260,18 +277,23 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 - **English only; text-only AI questions; no TTS.**
 - **Fixed number of main questions per mode;** not configurable by the learner.
 - **One active session per learner.**
-- **Topic pool** is loaded from a seed file; no admin tool at launch.
-- **Frontend API names are proposed,** not yet checked against the existing frontend.
+- **Topic pool** is loaded from a file into the database when the backend starts; no admin tool at launch.
+- **Create My Own needs an LLM key.** Without any key the engine cannot judge or understand a free topic; Surprise Me falls back to fixed questions.
+- **Login is a development-only stand-in.** The learner is named in the `x-dev-user-email` header and the guard refuses unless `ALLOW_DEV_AUTH=1` (and always in production). Until the auth module exists, Role Play cannot run on a public server.
+- **Assessment is a mock by default.** Scores are fake until the assessment model is connected with `ASSESSMENT_MODE=http`; the report says `mock: true`.
+- **The frontend connection is optional** (flag off by default) so other parts of the app are not affected; a small mapping layer adapts the backend to the page's existing chat model.
 
 ---
 
 ## 7. Open questions
 
-1. **Overall score:** which formula and weights does the PM want? (Proposal in the SRS: simple weighted average, weights configurable.)
-2. Does the learner profile provide a proficiency level?
-3. Audio storage (local disk in development, S3-compatible in production) and retention period for audio, transcripts and results?
-4. Deployment: can the assessment service be changed to accept calls from other machines, and add authentication?
-5. When will pronunciation, vocabulary and tone for conversations be available from the assessment team?
-6. Does the frontend need to change (nudge message display, sending `attempt`), and who does it?
-7. Privacy, retention and content-policy rules?
-8. Is Chrome/Edge-only voice input acceptable?
+1. **Overall score:** which formula and weights does the PM approve? (Implemented: weighted average, default grammar 0.4, relevance 0.4, politeness 0.2, configurable with `REPORT_WEIGHTS`.)
+2. **Assessment field names:** confirm the real JSON of the assessment service against `AssessmentTurn` (marked `TODO(assessment)`).
+3. **Login:** who owns the auth module, and when does the dev stand-in get replaced?
+4. **Audio storage and retention:** local disk today (`storage/roleplay-audio`); S3-compatible in production? Retention of audio, transcripts and results?
+5. **Deployment:** can the assessment service accept calls from other machines and add authentication? (Today backend and assessment run on the same machine; ffmpeg is needed on the host.)
+6. **Central database:** who runs `pnpm db:deploy` for the new migration, and which database does staging use?
+7. **Shared LLM key** for the team and for staging, so Create My Own does not depend on one developer's free key.
+8. **Pronunciation, vocabulary and tone:** when will the assessment team provide them for conversation answers?
+9. **Privacy:** retention, content policy and free-tier data-use review before real learner data.
+10. **Key-less mode for Create My Own:** do we want an offline mode (templates and topic matching) so anyone can run the whole app without a key?

@@ -1,10 +1,10 @@
-# SRS: Role Play Backend and Conversation Engine
+# SRS: Role Play (Backend, Conversation Engine and Page Connection)
 
-**Scope:** the NestJS backend (frontend API, session logic, persistence, audio conversion, assessment queue, report builder) and the FastAPI Conversation Engine (question generation and answer-depth check), plus their contracts with the frontend and the assessment service. The assessment models themselves are out of scope.
+**Scope:** the NestJS backend (frontend API, session logic, persistence, audio conversion, assessment queue, report builder), the FastAPI Conversation Engine (question generation and answer-depth check), the connection of the Role Play page to the backend, and their contracts with the assessment service. The assessment models themselves are out of scope.
 
 **Companion document:** `roleplay-PRD.md` (product requirements, features, epics, user stories, acceptance criteria).
 
-**Version:** 0.3. Aligned with the assessment service README (per-answer calls, WAV audio, `listener` and `hint`). Field names of the assessment responses beyond those in the README must be confirmed against the sample JSON files.
+**Version:** 1.0, as built (2026-12-14). The requirements below are implemented and merged into `develop` (PRs #25 to #31). Where a requirement is not built it is marked **(not built)**. Field names of the assessment responses beyond those in the assessment README are still to be confirmed against the real service (`TODO(assessment)` in the code).
 
 **Definitions**
 
@@ -29,7 +29,7 @@
 ### 1.2 Surprise Me topics
 
 - **FR-2.1:** Keep a **large pool** of topic seeds (210 at launch, across 20 categories; there is no fixed upper limit, so the pool can grow whenever repetition becomes a concern) across at least 8 categories and mixed difficulty, loaded into the database by the backend when it starts. Each seed carries a `listener` (`client`, `manager`, `colleague` or `friend`).
-- **FR-2.2:** Topics run in **cycles per learner**: pick a random active seed that the learner has not used in the current cycle. When every active seed has been used once, the cycle restarts and the learner's exclusion list is empty again. A topic never repeats inside one cycle. The backend sends the current cycle's used topic ids as `exclude_topic_ids`.
+- **FR-2.2:** Topics run in **cycles per learner**: pick a random active seed that the learner has not used in the current cycle. When every active seed has been used once, the cycle restarts and the learner's exclusion list is empty again. A topic never repeats inside one cycle. The backend chooses the topic itself (random active seed not used in the current cycle) and sends the whole seed to the engine in `seed`; the engine does not choose Surprise Me topics for the backend.
 - **FR-2.5:** The topic list lives in one file, `services/ai/app/roleplay/topics.json`. The backend loads an identical copy (`apps/api/prisma/seed-data/roleplay-topics.json`) into `RoleplayTopicSeed` when it starts, and a unit test fails if the two files differ, so the table and the engine never drift apart. The backend picks the seed from the table (using `RoleplayTopicHistory` and its `cycle` number) and sends the whole seed to the engine in `seed`, so the engine does not need its own copy.
 - **FR-2.6:** For variety, the engine adds a random angle to the opening-question prompt (a recent experience, a small problem, a plan, a preference, a memory, something done differently, advice for a friend). The same topic therefore gives a different conversation each time it comes back around.
 - **FR-2.3:** Record the chosen topic in the learner's topic history when the session starts.
@@ -107,6 +107,8 @@
   1. `POST /api/transcribe` with the raw WAV bytes as the request body (not multipart) → `text`.
   2. `POST /api/turn` with JSON `{ question, answer, listener, hint }`, where `answer` is the `text` from step 1 (not the browser transcript), `question` is the AI question the final attempt answered (at most 500 characters), `answer` at most 2000 characters.
 - **FR-10.3:** Jobs run **one at a time** (the assessment service handles one model call at a time), in order of creation.
+- **FR-10.9:** The queue has **no timer**: it reads the database when the backend starts (to resume unfinished jobs) and when a job is created, so an idle backend does not keep a serverless database awake.
+- **FR-10.10:** The assessment model is behind one interface (`AssessmentClient`). `ASSESSMENT_MODE=mock` (default) gives fake deterministic scores and marks the report `mock: true`; `ASSESSMENT_MODE=http` calls the real service. See `apps/api/src/modules/roleplay/INTEGRATION.md`.
 - **FR-10.4:** Timeout per call 600 seconds; up to 2 retries with backoff on network errors or HTTP 500. HTTP 400 is not retried; the job is marked failed with the reason.
 - **FR-10.5:** Store both responses on the job. Accept both error formats: `{ "error": "message" }` and `{ "error": { "code", "message" } }`.
 - **FR-10.6:** Only final attempts are assessed. Earlier attempts are stored but not assessed.
@@ -123,29 +125,31 @@
 
 ### 1.12 Limits
 
-- **FR-12.1:** Per learner: 10 sessions per day and 30 answer submissions per minute.
+- **FR-12.1:** Per learner: sessions per day (default 10 in production, 200 in development; `SESSIONS_PER_DAY`) and 30 answer submissions per minute (`ANSWERS_PER_MINUTE`). Over the limit the backend answers `RATE_LIMITED` (429) before calling the engine.
 - **FR-12.2:** The engine is reachable only from the backend (service key), not from browsers.
+- **FR-12.3:** The upload size limit (5 MB, one file) is set in the controller from the configuration.
+- **FR-12.4:** Authentication stand-in: until the auth module exists, every Role Play route requires the header `x-dev-user-email` and the setting `ALLOW_DEV_AUTH=1`; otherwise it answers `UNAUTHORIZED` and creates no user. It is always refused when `NODE_ENV=production`. Replace it with the JWT guard when auth exists.
 
 ---
 
 ## 2. Non-Functional Requirements
 
-| ID     | Category              | Requirement                                                                                                                                                                       |
-| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NFR-1  | Performance           | Answer endpoint p95 of 3 s or less (dominated by the LLM call); assessment never blocks it                                                                                        |
-| NFR-2  | Assessment latency    | Result ready within 3 minutes after the last answer (p95), because jobs run in the background after each final attempt                                                            |
-| NFR-3  | Availability          | The learner always receives a next AI message; static and local fallbacks guarantee this when providers fail                                                                      |
-| NFR-4  | Capacity (LLM)        | About 100–300 sessions per day on free tiers; roughly 7–12 LLM calls per session depending on nudges                                                                              |
-| NFR-5  | Capacity (assessment) | One assessment worker handles roughly 20 sessions per hour (about 3 minutes per 5-answer session); the queue absorbs bursts                                                       |
-| NFR-6  | Token budget          | At most 1,500 input and 450 output tokens per engine call                                                                                                                         |
-| NFR-7  | Reliability           | Schema-valid engine responses of 99% or more after retry; idempotent submissions; jobs survive a backend restart (state in the database)                                          |
-| NFR-8  | Security              | JWT on learner endpoints, ownership checks, HTTPS, service-to-service key for the engine, secrets only in environment variables; the assessment service is reachable only locally |
-| NFR-9  | Privacy               | No transcript text or audio in logs; retention per product policy; free-tier data use reviewed before real learner data                                                           |
-| NFR-10 | Observability         | Structured logs with session id, provider used, fallback flag, nudge counts, job status and durations                                                                             |
-| NFR-11 | Maintainability       | Provider abstraction, versioned prompts, all thresholds in configuration                                                                                                          |
-| NFR-12 | Testability           | Mock provider, mock assessment service built from the sample JSON files, evaluation set for relevance and depth                                                                   |
-| NFR-13 | Cost                  | Zero paid LLM spend in development                                                                                                                                                |
-| NFR-14 | Compatibility         | Voice input in Chrome and Edge; backend host has `ffmpeg` and runs on the same machine as the assessment service; assessment needs Python 3.13 and about 3 GB RAM                 |
+| ID     | Category              | Requirement                                                                                                                                                                                                                                                                       |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR-1  | Performance           | Answer endpoint p95 of 3 s or less (dominated by the LLM call); assessment never blocks it                                                                                                                                                                                        |
+| NFR-2  | Assessment latency    | Result ready within 3 minutes after the last answer (p95), because jobs run in the background after each final attempt                                                                                                                                                            |
+| NFR-3  | Availability          | The learner always receives a next AI message; static and local fallbacks guarantee this when providers fail                                                                                                                                                                      |
+| NFR-4  | Capacity (LLM)        | About 100–300 sessions per day on free tiers; roughly 7–12 LLM calls per session depending on nudges                                                                                                                                                                              |
+| NFR-5  | Capacity (assessment) | One assessment worker handles roughly 20 sessions per hour (about 3 minutes per 5-answer session); the queue absorbs bursts                                                                                                                                                       |
+| NFR-6  | Token budget          | At most 1,500 input and 450 output tokens per engine call                                                                                                                                                                                                                         |
+| NFR-7  | Reliability           | Schema-valid engine responses of 99% or more after retry; idempotent submissions; jobs survive a backend restart (state in the database)                                                                                                                                          |
+| NFR-8  | Security              | Ownership checks on every route (a learner sees only their own sessions and audio), fail-closed dev login now and JWT later, HTTPS, service-to-service key for the engine, secrets only in environment variables (never committed), the assessment service reachable only locally |
+| NFR-9  | Privacy               | No transcript text or audio in logs; retention per product policy; free-tier data use reviewed before real learner data                                                                                                                                                           |
+| NFR-10 | Observability         | Structured logs with session id, provider used, fallback flag, nudge counts, job status and durations                                                                                                                                                                             |
+| NFR-11 | Maintainability       | Provider abstraction, versioned prompts, all thresholds in configuration                                                                                                                                                                                                          |
+| NFR-12 | Testability           | Mock provider, mock assessment service built from the sample JSON files, evaluation set for relevance and depth                                                                                                                                                                   |
+| NFR-13 | Cost                  | Zero paid LLM spend in development                                                                                                                                                                                                                                                |
+| NFR-14 | Compatibility         | Voice input in Chrome and Edge; backend host has `ffmpeg` and runs on the same machine as the assessment service; assessment needs Python 3.13 and about 3 GB RAM                                                                                                                 |
 
 ---
 
@@ -253,81 +257,92 @@ N is 5 in both modes: warm_up, warm_up, explanation, explanation, ending. From q
 - Assessment: existing FastAPI service at `http://127.0.0.1:8770` (Python 3.13, `/docs` lists endpoints)
 - STT in the chat: browser Web Speech API; raw audio via `MediaRecorder`
 
-### 4.2 Backend modules
+### 4.2 Backend modules (`apps/api/src/modules/roleplay/`)
 
-| Module               | Responsibility                                              |
-| -------------------- | ----------------------------------------------------------- |
-| `RoleplayController` | REST endpoints for the frontend                             |
-| `RoleplayService`    | Session lifecycle, turn and attempt counting, orchestration |
-| `TopicService`       | Topic seeds, per-learner history, exclusion list            |
-| `AiClient`           | HTTP client for the engine (timeout, retry, local fallback) |
-| `AudioService`       | Validate, store, measure duration, convert to WAV           |
-| `AssessmentQueue`    | One-at-a-time job queue, retries, state in the database     |
-| `AssessmentClient`   | HTTP client for `/api/transcribe` and `/api/turn`           |
-| `ReportService`      | Build and store the session report                          |
+| Module / file            | Responsibility                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `roleplay.controller.ts` | REST endpoints for the frontend; upload limit; error filter                              |
+| `roleplay.service.ts`    | Session lifecycle, turn and attempt counting, limits, idempotent answers, fallback       |
+| `flow.ts`                | Pure rules: stage and type by position, nudge cap, local fallback decision, topic cycle  |
+| `topic.service.ts`       | Loads the topic file into `RoleplayTopicSeed` on start; picks the next topic per learner |
+| `engine.client.ts`       | HTTP client for the engine (timeout, one retry, service key)                             |
+| `audio.service.ts`       | Validate, store, measure duration (ffprobe), convert to WAV (ffmpeg)                     |
+| `assessment/`            | The plug-in point: `AssessmentClient` interface, mock client, HTTP client, job queue     |
+| `report.service.ts`      | Build and store the session report (pure `computeReport` plus the database part)         |
+| `dev-auth.guard.ts`      | Development-only login stand-in (fail closed)                                            |
+| `roleplay.errors.ts`     | Error codes and a filter that gives every error the same shape                           |
+| `roleplay.config.ts`     | All settings, read from the environment                                                  |
 
-### 4.3 Frontend ↔ Backend API (REST, JSON, JWT)
+### 4.3 Frontend ↔ Backend API (as built; REST, JSON)
 
-Names are a proposal; align them with the frontend's existing calls if any. The new fields compared with a simple chat are `attempt`, `decision`, `nudge`, `nudgesLeft` and `minSeconds`.
+All routes are under `/roleplay`. Every request carries `x-dev-user-email` (see FR-12.4). Errors: `{ "error": { "code", "message" } }`.
+
+| Route                                 | Purpose                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST /roleplay/sessions`             | Start a session                                                                                               |
+| `GET /roleplay/sessions`              | The learner's last 20 sessions (id, mode, topicTitle, status, turnsCompleted, totalTurns, overall, createdAt) |
+| `GET /roleplay/sessions/:id`          | Session view: scenario, status, the current question, the whole chat as `messages`                            |
+| `POST /roleplay/sessions/:id/answers` | Send an answer (JSON, or `multipart/form-data` with an `audio` file)                                          |
+| `POST /roleplay/sessions/:id/abandon` | Mark the session abandoned                                                                                    |
+| `GET /roleplay/sessions/:id/result`   | Assessment result                                                                                             |
+| `GET /roleplay/attempts/:id/audio`    | The learner's own recording                                                                                   |
 
 **POST /roleplay/sessions**
 
 ```json
 // request
 { "mode": "surprise" }
-{ "mode": "custom", "topic": "Planning a trip with friends" }
+{ "mode": "custom", "topic": "asking my landlord to fix the heater" }
 
 // 201 accepted
-{ "sessionId": "s_123", "status": "ACTIVE", "mode": "custom", "totalTurns": 5,
-  "scenario": { "setting": "...", "aiRole": "...", "goal": "..." },
-  "question": { "position": 1, "attempt": 1, "text": "Where would you like to go?",
-                "type": "short", "minSeconds": null } }
+{ "status": "ACCEPTED",
+  "session": { "id": "...", "mode": "custom", "topicTitle": "...", "scenario": { "setting": "...", "ai_role": "...", "user_role": "...", "goal": "...", "level": "B1", "listener": "friend" },
+               "status": "active", "turnsCompleted": 0, "totalTurns": 5,
+               "question": { "position": 1, "attempt": 1, "text": "...", "type": "short", "minSeconds": null },
+               "messages": [ { "role": "ai", "text": "..." } ] } }
 
-// 200 topic not accepted (no session created)
+// 201, no session created
 { "status": "NEEDS_CLARIFICATION", "message": "...", "suggestions": ["...", "..."] }
-{ "status": "REJECTED", "message": "Let's choose a different topic." }
+{ "status": "REJECTED", "reasonCode": "UNSAFE_TOPIC", "message": "Let's choose a different topic." }
 ```
 
-**POST /roleplay/sessions/:id/answers** (`multipart/form-data`: `position`, `attempt`, `transcript`, `audio`, `durationMs`)
+Starting a session abandons the learner's other active session. If the engine is down, Surprise Me still starts (static scenario and first question); Create My Own answers `ENGINE_UNAVAILABLE` (503).
+
+**POST /roleplay/sessions/:id/answers** (fields: `position`, `attempt`, `transcript`, `durationMs`, optional file `audio`: webm, ogg or mp4, at most 5 MB)
 
 ```json
 // nudge: same position, next attempt
-{ "status": "ACTIVE", "decision": "NUDGE", "turnsCompleted": 2, "nudgesLeft": 1,
-  "question": { "position": 3, "attempt": 2, "text": "Why do you prefer villages?",
-                "type": "explain", "minSeconds": 25 } }
+{ "status": "ACTIVE", "decision": "NUDGE", "turnsCompleted": 2, "nudgesLeft": 1, "reaction": "That's nice.",
+  "question": { "position": 3, "attempt": 2, "text": "Why do you prefer villages?", "type": "explain", "minSeconds": 25 },
+  "debug": { "quality": "no_reason", "durationOk": false, "hasReason": false, "provider": "gemini", "fallback": false, "durationS": 3.1 } }
 
 // next main question
-{ "status": "ACTIVE", "decision": "NEXT", "turnsCompleted": 3,
-  "question": { "position": 4, "attempt": 1, "text": "...", "type": "explain", "minSeconds": 25 } }
+{ "status": "ACTIVE", "decision": "NEXT", "turnsCompleted": 3, "reaction": "...", "question": { "position": 4, "attempt": 1, "text": "...", "type": "explain", "minSeconds": 25 }, "debug": { } }
 
 // last main question accepted
-{ "status": "COMPLETED", "decision": "COMPLETE", "turnsCompleted": 5 }
+{ "status": "COMPLETED", "decision": "COMPLETE", "turnsCompleted": 5, "reaction": "...", "debug": { } }
 ```
 
-**Other endpoints**
+`debug` is for development; the page shows it only outside production. Sending the same `position` and `attempt` again returns the stored response.
 
-- `GET /roleplay/sessions/:id`: state and ordered turns with attempts (text only).
-- `POST /roleplay/sessions/:id/abandon`: mark the session abandoned.
-- `GET /roleplay/sessions/:id/result`:
+**GET /roleplay/sessions/:id/result**
 
 ```json
-{ "status": "PENDING", "turns": [ { "position": 1, "assessment": "DONE" }, { "position": 2, "assessment": "SCORING" } ] }
-{ "status": "READY", "report": {
-    "overall": 74,
-    "grammar": { "average": 78 }, "relevance": { "average": 81, "labels": { "on_topic": 6, "partly": 1 } },
-    "politeness": { "average": 70 }, "fluency": { "paceWpm": 118, "hints": 3 },
+{ "status": "NOT_FINISHED" | "PENDING", "sessionStatus": "active", "progress": { "finished": 2, "total": 5 } }
+{ "status": "READY" | "PARTIAL", "sessionStatus": "report_ready", "progress": { }, "report": {
+    "overall": 74, "grammar": { "average": 78 }, "relevance": { "average": 81, "labels": { "on_topic": 4 } },
+    "politeness": { "average": 70 }, "fluency": { "paceWpm": 118, "hints": 3, "hintList": ["..."] },
     "pronunciation": "NOT_AVAILABLE", "vocabulary": "NOT_AVAILABLE", "tone": "NOT_AVAILABLE",
-    "corrections": [ { "said": "...", "corrected": "..." } ],
-    "turns": [ { "position": 1, "grammar": 80, "relevance": 85 } ],
-    "failedTurns": [], "notAssessedTurns": [] } }
-{ "status": "FAILED" }
+    "corrections": [ { "position": 2, "said": "...", "corrected": "..." } ],
+    "directCommands": [], "informalWords": [], "turns": [ ], "failedTurns": [], "notAssessedTurns": [],
+    "mock": true, "generatedAt": "..." } }
 ```
 
-**Errors:** `{ "error": { "code": "...", "message": "..." } }` with `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `INVALID_REQUEST` 400, `WRONG_POSITION` 409, `WRONG_ATTEMPT` 409, `SESSION_NOT_ACTIVE` 409, `AUDIO_TOO_LARGE` 413, `RATE_LIMITED` 429.
+**Error codes:** `INVALID_REQUEST` 400, `UNAUTHORIZED` 401, `NOT_FOUND` 404 (also for another learner's session), `WRONG_POSITION`, `WRONG_ATTEMPT`, `SESSION_NOT_ACTIVE`, `CONFLICT` 409, `AUDIO_TOO_LARGE` 413, `RATE_LIMITED` 429, `ENGINE_UNAVAILABLE` and `NO_TOPICS` 503, `INTERNAL` 500.
 
 ### 4.4 Backend ↔ Engine API (FastAPI, JSON, header `X-Service-Key`)
 
-**POST /v1/roleplay/start**
+**POST /v1/roleplay/start** (the backend sends the whole `seed` for Surprise Me; `seed_id` and `exclude_topic_ids` are optional and not used by the backend)
 
 ```json
 // request
@@ -414,128 +429,48 @@ Prompts are versioned in the repository and covered by evaluation tests.
 - **Question design:** return `type`, `hint` (English, one short sentence), `listener` from the fixed list.
 - **Token budget:** at most 1,500 input and 450 output tokens per call.
 
-### 4.7 Data model (Prisma, indicative)
+### 4.7 Data model (as built; source of truth: `apps/api/prisma/schema/schema.prisma`)
 
-```prisma
-model RoleplaySession {
-  id             String   @id @default(cuid())
-  userId         String
-  mode           String               // surprise | custom
-  topicId        String?
-  customTopic    String?
-  scenario       Json
-  level          String?
-  totalTurns     Int
-  turnsCompleted Int      @default(0)
-  status         String               // ACTIVE | COMPLETED | ASSESSING | REPORT_READY | REPORT_PARTIAL | ABANDONED
-  report         Json?
-  createdAt      DateTime @default(now())
-  completedAt    DateTime?
-  turns          RoleplayTurn[]
-  @@index([userId, createdAt])
-}
+Six tables and their enums, in one migration. Enum values are lowercase; the old `RoleplayChat` and `ChatMessage` tables are untouched. The `User` model has two back-relations (`roleplaySessions`, `roleplayTopicUses`).
 
-model RoleplayTurn {
-  id            String   @id @default(cuid())
-  sessionId     String
-  position      Int
-  stage         String
-  questionType  String               // explain | short
-  minSeconds    Int?
-  status        String               // OPEN | DONE
-  finalAttemptId String?
-  session       RoleplaySession @relation(fields: [sessionId], references: [id])
-  attempts      RoleplayAttempt[]
-  job           AssessmentJob?
-  @@unique([sessionId, position])
-}
+| Table                   | Purpose                                      | Key columns                                                                                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoleplaySession`       | One conversation                             | userId, mode (`surprise`/`custom`), topicId?, customTopic?, topicTitle, scenario (json), level (default B1), totalTurns (5), turnsCompleted, status (`active`, `completed`, `assessing`, `report_ready`, `report_partial`, `abandoned`), report (json)?, completedAt? |
+| `RoleplayTurn`          | One main question                            | sessionId, position (unique with session), stage (`warm_up`/`explanation`/`ending`), questionType (`explain`/`short`), question, hint?, listener?, minSeconds?, nudgesUsed, currentPrompt, currentHint?, status (`open`/`done`), finalAttemptId?                      |
+| `RoleplayAttempt`       | One learner answer                           | turnId, attemptNo (unique with turn), aiQuestion, hint?, listener?, transcript, audioKey?, wavKey?, durationS (server-measured), clientDurationMs, answerQuality, hasReason, decision, fallback, responseSnapshot (json, for idempotent resend)                       |
+| `RoleplayAssessmentJob` | One assessment job per turn                  | turnId (unique), attemptId, status (`pending`, `converting`, `transcribing`, `scoring`, `done`, `failed`, `not_assessed`), retries, transcribeResult?, turnResult?, error?, finishedAt?                                                                               |
+| `RoleplayTopicSeed`     | The Surprise Me topics (210)                 | id such as `t_07`, title, category, aiRole, userRole, listener, situation, difficulty, active                                                                                                                                                                         |
+| `RoleplayTopicHistory`  | Which topic a learner got and in which cycle | userId, topicId, cycle, usedAt                                                                                                                                                                                                                                        |
 
-model RoleplayAttempt {
-  id               String   @id @default(cuid())
-  turnId           String
-  attemptNo        Int
-  aiQuestion       String               // the question this attempt answers
-  hint             String?
-  listener         String?
-  transcript       String?              // browser transcript
-  audioKey         String?
-  wavKey           String?
-  durationS        Float?               // measured on the server
-  clientDurationMs Int?
-  answerQuality    String?
-  hasReason        Boolean?
-  decision         String?              // NUDGE | NEXT | COMPLETE
-  fallback         Boolean  @default(false)
-  responseSnapshot Json?                // returned again on idempotent resend
-  createdAt        DateTime @default(now())
-  turn             RoleplayTurn @relation(fields: [turnId], references: [id])
-  @@unique([turnId, attemptNo])
-}
-
-model AssessmentJob {
-  id               String   @id @default(cuid())
-  turnId           String   @unique
-  attemptId        String
-  status           String   // PENDING | CONVERTING | TRANSCRIBING | SCORING | DONE | FAILED | NOT_ASSESSED
-  retries          Int      @default(0)
-  transcribeResult Json?
-  turnResult       Json?
-  error            String?
-  createdAt        DateTime @default(now())
-  finishedAt       DateTime?
-  turn             RoleplayTurn @relation(fields: [turnId], references: [id])
-  @@index([status, createdAt])
-}
-
-model TopicSeed {
-  id         String  @id
-  title      String
-  category   String
-  aiRole     String
-  userRole   String
-  listener   String             // client | manager | colleague | friend
-  situation  String
-  difficulty String
-  keywords   String[]
-  active     Boolean @default(true)
-}
-
-model UserTopicHistory {
-  id      String   @id @default(cuid())
-  userId  String
-  topicId String
-  usedAt  DateTime @default(now())
-  @@index([userId, usedAt])
-}
-```
+Audio files are stored on disk (`AUDIO_STORAGE_DIR`, default `storage/roleplay-audio`); the database keeps only keys. Deleting a user deletes their sessions (cascade).
 
 ### 4.8 Configuration (environment variables)
 
-| Variable                                                            | Used by         | Purpose / default                          |
-| ------------------------------------------------------------------- | --------------- | ------------------------------------------ |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`                                    | Engine          | LLM access (never committed)               |
-| `LLM_PROVIDER_ORDER`, `LLM_TIMEOUT_MS`                              | Engine          | `gemini,groq`; 8000                        |
-| `ENGINE_SERVICE_KEY`                                                | Engine, backend | Service-to-service authentication          |
-| `MIN_EXPLAIN_SECONDS`                                               | Engine, backend | 25                                         |
-| `MAX_NUDGES_PER_QUESTION`                                           | Backend, Engine | 2                                          |
-| `ENGINE_URL`, `ENGINE_TIMEOUT_MS`                                   | Backend         | Engine address; 10000                      |
-| `DATABASE_URL`                                                      | Backend         | PostgreSQL connection                      |
-| `AUDIO_STORAGE_*`, `AUDIO_MAX_SECONDS`                              | Backend         | Storage location; 90                       |
-| `FFMPEG_PATH`                                                       | Backend         | Path to `ffmpeg` and `ffprobe`             |
-| `ASSESSMENT_URL`, `ASSESSMENT_TIMEOUT_MS`, `ASSESSMENT_CONCURRENCY` | Backend         | `http://127.0.0.1:8770`; 600000; 1         |
-| `REPORT_WEIGHTS`                                                    | Backend         | `grammar=0.4,relevance=0.4,politeness=0.2` |
-| `SESSIONS_PER_DAY`, `ANSWERS_PER_MINUTE`                            | Backend         | 10; 30                                     |
+| Variable                                                                  | Used by            | Purpose / default                                                                                                                     |
+| ------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`                                          | Engine             | LLM access, only in `services/ai/.env` (git-ignored, never committed)                                                                 |
+| `LLM_PROVIDER_ORDER`, `GEMINI_MODEL`, `GROQ_MODEL`, `LLM_TIMEOUT_SECONDS` | Engine             | `gemini,groq`; `gemini-3.5-flash-lite`; `llama-3.3-70b-versatile`; 8                                                                  |
+| `ENGINE_SERVICE_KEY`                                                      | Engine and backend | Shared secret; empty = no auth (development only)                                                                                     |
+| `MIN_EXPLAIN_SECONDS`, `MAX_NUDGES_PER_QUESTION`                          | Engine and backend | 25; 2                                                                                                                                 |
+| `ENGINE_URL`, `ENGINE_TIMEOUT_MS`                                         | Backend            | `http://localhost:8000`; 15000                                                                                                        |
+| `DATABASE_URL`, `DIRECT_URL`                                              | Backend            | PostgreSQL                                                                                                                            |
+| `ALLOW_DEV_AUTH`                                                          | Backend            | `1` only on a developer machine (see FR-12.4)                                                                                         |
+| `AUDIO_STORAGE_DIR`, `AUDIO_MAX_SECONDS`                                  | Backend            | `storage/roleplay-audio`; 90                                                                                                          |
+| `FFMPEG_PATH`, `FFPROBE_PATH`                                             | Backend            | `ffmpeg`, `ffprobe`; needed for `ASSESSMENT_MODE=http` and to measure audio length                                                    |
+| `ASSESSMENT_MODE`, `ASSESSMENT_URL`, `ASSESSMENT_TIMEOUT_MS`              | Backend            | `mock`; `http://127.0.0.1:8770`; 600000                                                                                               |
+| `REPORT_WEIGHTS`                                                          | Backend            | `grammar=0.4,relevance=0.4,politeness=0.2`                                                                                            |
+| `SESSIONS_PER_DAY`, `ANSWERS_PER_MINUTE`                                  | Backend            | 10 (production) or 200; 30                                                                                                            |
+| `NEXT_PUBLIC_ROLEPLAY_API`, `ROLEPLAY_API_URL`                            | Frontend           | `real` turns the connection on (commented out by default); where the dev proxy forwards `/rp-api/*` (default `http://127.0.0.1:4000`) |
 
 ### 4.9 Testing
 
-- **Unit:** stage mapping, turn and attempt counters, nudge cap and forced advance, duration rule, topic selection and exclusion, schema validation, report math.
-- **Contract:** request and response schemas for each API in sections 4.3 to 4.5.
-- **Depth evaluation:** scripted answers: "I like villages" (3 s), a full 30-second answer with a reason, a 30-second answer without a reason, a reason in 10 seconds, long silent padding, "I don't know", off-topic, empty transcript, injection attempt. Check the decision and the nudge wording.
-- **LLM relevance evaluation:** about 30 scripted exchanges with automatic checks (schema, length, no repetition) and manual relevance review of a sample.
-- **Failure injection:** provider timeout, 429, invalid JSON, all providers down, engine down, `ffmpeg` missing, assessment down, assessment 400.
-- **Concurrency:** double submission of the same attempt; two sessions queuing assessment jobs.
-- **Assessment integration:** mock service built from the sample files (`answer_sample.wav`, `1_transcribe_response.json`, `2_turn_request.json`, `2_turn_response.json`, `4_error_responses.json`), then the real service.
-- **Manual:** real spoken sessions in Chrome and Edge, including a deliberately short answer.
+As built:
+
+- **Engine (pytest, 46 tests):** stage and type mapping, nudge cap and forced advance, depth rule, topic pool and cycle, schema validation, null-tolerant LLM output, provider fallback, full session flow. No real LLM calls (a fake provider is used).
+- **Backend (jest, 32 tests):** flow rules, topic cycle, report maths (missing categories, re-normalised weights), topic-file sync with the engine file, fail-closed dev login, "do not trust the LLM" limits (early `complete`, third nudge, `next` on the last question), rate limits.
+- **Frontend (vitest, 25 tests):** the existing suites; the Role Play mapping layer is tested by hand (a small test is a follow-up).
+- **End to end (manual):** real engine with Gemini, real Postgres and the page in Chrome: a full spoken session, a nudge, Create My Own, an unsafe topic, abandon, report; rows checked in every table.
+- **Still to do:** depth evaluation set with scripted answers on the real LLM, failure injection for the real assessment service, and a run against the real assessment model.
 
 ---
 
@@ -550,30 +485,45 @@ model UserTopicHistory {
 - **Only the final attempt of each question is assessed;** earlier nudged attempts are stored but not scored.
 - **Assessment input limits:** question 500 characters, answer 2000 characters, audio 0.6–120 s, 8 MB; nearly silent audio rejected.
 - **Assessment is oriented to workplace listeners;** politeness only applies when the answer contains a request.
-- **Depth check is probabilistic:** the reason check uses an LLM and the browser transcript, which may be wrong. The speaking-time rule is exact but includes pauses, so a learner could pad with silence; the content check and the 3-nudge cap limit the impact.
-- **Nudge cap is 3 per question;** after that the learner is moved on even if the answer is still short.
+- **Depth check is probabilistic:** the reason check uses an LLM and the browser transcript, which may be wrong. The speaking-time rule is exact but includes pauses, so a learner could pad with silence; the content check and the 2-nudge cap limit the impact.
+- **Nudge cap is 2 per question;** after that the learner is moved on even if the answer is still short.
 - **Free-tier LLM limits** are approximate and change without notice; nudges add extra calls. Re-verify before launch.
 - **Free-tier data use:** some providers may use submitted data for training; not suitable for real learner data until reviewed.
 - **Browser STT:** works mainly in Chrome and Edge, needs internet, may auto-correct speech. It is used for the chat and the depth check; the assessment uses its own transcription of the audio, so the two transcripts may differ slightly.
 - **Response field names** of the assessment service beyond the README are unconfirmed until checked against the sample JSON files.
 - **English only; text-only AI questions; no TTS.**
 - **One active session per learner;** fixed number of main questions per mode.
-- **Frontend API names and the `attempt`/`nudge` fields are proposed,** not yet agreed with the frontend team.
+- **Login is a development-only stand-in** (FR-12.4); the learner is identified by a header until the auth module exists.
+- **The assessment is a mock by default** (`ASSESSMENT_MODE=mock`) until the real model is connected.
+- **The frontend connection is behind a flag** (`NEXT_PUBLIC_ROLEPLAY_API`), off by default.
 - **Topic pool** is loaded from a seed file; no admin tool at launch.
 
 ---
 
-## 6. Merge Checklist (against the overall SRS)
+## 6. Frontend integration (as built)
 
-- [ ] Endpoint names, auth, error format and rate limits match existing conventions and the frontend's calls
-- [ ] Frontend agrees to send `attempt` and to display nudges
-- [ ] Session, turn and attempt tables fit the overall schema
-- [ ] Number of main questions per mode matches the product definition
+- **FR-13.1:** With `NEXT_PUBLIC_ROLEPLAY_API=real` the Role Play page creates sessions and sends answers through the backend; without it the demo mock runs unchanged, so other parts of the app are not affected.
+- **FR-13.2:** The browser calls the backend through a same-origin proxy (`/rp-api/*` forwards to `/roleplay/*`), so no CORS or API address is needed in the browser.
+- **FR-13.3:** `apps/web/src/lib/roleplay-api.ts` maps the backend answers onto the page's existing chat model; the backend is the source of truth for questions, nudges and the number of turns.
+- **FR-13.4:** Each answer is sent with `position`, `attempt`, the browser transcript, the duration and the recording.
+- **FR-13.5:** After the last answer an **Assessment** panel polls `/result` until it is `READY` or `PARTIAL`, then shows overall, grammar, relevance, politeness, pace, fluency hints and corrections, and a "MOCK scores" label while the mock is used.
+- **FR-13.6:** The recorder can attach the browser's speech-to-text only when asked (Role Play); other callers (Speech Analyzer) get the clip exactly as before.
+- **FR-13.7:** In development only, the page shows small debug lines (decision, quality, provider) under AI messages and a "type an answer instead" box.
+
+---
+
+## 7. Merge Checklist (against the overall SRS)
+
+- [x] Endpoint names, error format and rate limits documented (section 4.3); the frontend calls them
+- [x] Frontend sends `attempt` and shows nudges (behind the flag)
+- [x] Session, turn and attempt tables merged (#25); central database still needs `pnpm db:deploy`
+- [x] Number of main questions per mode (5) matches the product definition
 - [ ] Overall score formula approved by the PM
 - [ ] Assessment team's plan for pronunciation, vocabulary and tone is known
 - [ ] Assessment service can be reached by the deployed backend (same machine or network change)
-- [ ] Sample JSON field names confirmed
+- [ ] Sample JSON field names confirmed against the real service
 - [ ] Audio storage, format and retention agreed
 - [ ] Proficiency level source defined
 - [ ] Privacy and free-tier data-use policy approved
+- [ ] Real login in place of the dev stand-in
 - [ ] Secret management and deployment agreed (including `ffmpeg` on the host)
