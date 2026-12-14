@@ -19,6 +19,7 @@ import { AnalyzingLoader } from "@/components/analyzing-loader";
 import { Confetti } from "@/components/confetti";
 import { AudioPlayer } from "@/components/audio-player";
 import { AiBubble, ChatLayout, TypingIndicator, UserBubble } from "@/components/chat-layout";
+import { AssessmentPanel } from "@/components/assessment-panel";
 import { FeedbackReport } from "@/components/feedback-report";
 import { MicHelp, RecDot, useRecorder, Waveform } from "@/components/mic-recorder";
 import { ConfirmDialog } from "@/components/ui/modal";
@@ -30,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { useQuery, useSearchParam } from "@/lib/hooks";
 import { formatClock, formatShortDate } from "@/lib/level";
 import { roleplayApi, userApi } from "@/lib/mock/api";
+import { ROLEPLAY_REAL } from "@/lib/roleplay-api";
 import type { Recording, Report, RoleplayChat } from "@/lib/types";
 
 const EXAMPLES = [
@@ -296,7 +298,14 @@ export default function RolePlayPage() {
           <div className="mx-auto max-w-3xl space-y-5">
             {chat.messages.map((m) =>
               m.from === "ai" ? (
-                <AiBubble key={m.id}>{m.text}</AiBubble>
+                <AiBubble key={m.id}>
+                  {m.text}
+                  {m.debug && process.env.NODE_ENV !== "production" && (
+                    <span className="mt-1.5 block text-[11px] leading-snug whitespace-pre-line text-ink-faint">
+                      {m.debug}
+                    </span>
+                  )}
+                </AiBubble>
               ) : (
                 <UserBubble key={m.id}>
                   <AudioPlayer url={m.audioUrl} durationSec={m.durationSec ?? 0} tone="onBrand" className="-mx-1" />
@@ -312,6 +321,7 @@ export default function RolePlayPage() {
               ),
             )}
             {typing && <TypingIndicator />}
+            {chat.ended && ROLEPLAY_REAL && <AssessmentPanel chatId={chat.id} />}
             {report && (
               <div ref={reportRef} className="scroll-mt-4 pt-6">
                 <div className="mb-6 flex items-center gap-3 text-sm font-semibold text-ink-faint">
@@ -420,7 +430,10 @@ function StartScreen({
 
 /** Mic input bar (replaces the text box): timer + waveform, Stop and Cancel. */
 function RecorderBar({ disabled, onSend }: { disabled: boolean; onSend: (r: Recording) => void }) {
-  const r = useRecorder(onSend);
+  const r = useRecorder(onSend, { transcribe: true });
+  // Dev helper: type an answer instead of speaking (to try the depth rule quickly).
+  const [typed, setTyped] = useState("");
+  const [typedSecs, setTypedSecs] = useState(30);
 
   if (r.status === "denied" || r.status === "unsupported") return <MicHelp status={r.status} onSimulate={r.simulate} />;
 
@@ -455,6 +468,38 @@ function RecorderBar({ disabled, onSend }: { disabled: boolean; onSend: (r: Reco
         )}
         {r.status === "requesting" ? <Spinner className="size-6" /> : <LuMic className="relative size-7" />}
       </button>
+      {process.env.NODE_ENV !== "production" && (
+        <details className="mt-1 w-full max-w-md text-xs text-ink-faint">
+          <summary className="cursor-pointer text-center">Testing: type an answer instead</summary>
+          <div className="mt-2 flex gap-2">
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="Type your answer"
+              className="min-w-0 flex-1 rounded-lg border border-ink/10 px-2 py-1.5 text-sm"
+            />
+            <input
+              type="number"
+              min={0}
+              value={typedSecs}
+              onChange={(e) => setTypedSecs(Number(e.target.value))}
+              className="w-16 rounded-lg border border-ink/10 px-2 py-1.5 text-sm"
+              aria-label="Seconds spoken"
+            />
+            <Button
+              size="sm"
+              disabled={disabled || !typed.trim()}
+              onClick={() => {
+                onSend({ url: null, durationSec: typedSecs, transcript: typed.trim() });
+                setTyped("");
+              }}
+            >
+              Send
+            </Button>
+          </div>
+          <p className="mt-1 text-center">Seconds spoken: explanation questions need 25+ and a reason.</p>
+        </details>
+      )}
       <span className="text-xs font-medium text-ink-faint">
         {r.tooShort ? (
           <span className="font-semibold text-amber-700">Please say a bit more (at least 2 seconds)</span>

@@ -33,13 +33,15 @@ pnpm --filter @speakly/api dev
 # 2. conversation engine (:8000). First time: in services/ai create a venv, install requirements.txt and copy .env.example to .env
 cd services/ai && .venv/Scripts/python -m uvicorn app.main:app --port 8000     # Linux/Mac: .venv/bin/python
 
-# 3. (optional) frontend (:3000)
+# 3. frontend (:3000). First time: cp apps/web/.env.example apps/web/.env.local, then remove the # before NEXT_PUBLIC_ROLEPLAY_API=real in .env.local
 pnpm --filter @speakly/web dev
 ```
 
 - No `GEMINI_API_KEY` in `services/ai/.env`: Surprise Me still works with fixed questions; Create My Own needs a key.
 - `ASSESSMENT_MODE=mock` (default) gives fake scores. To use the real model see "Attach the assessment model" below.
-- **The Role Play page does not call this API yet.** The frontend wiring (with an Assessment panel for the scores) comes in a separate PR; until it is merged, test with the curl commands below.
+- Open http://localhost:3000 in Chrome (the mic and speech-to-text need it), log in with `user@demo.com` / `demo1234` and go to **Role Play**.
+  The page shows small grey debug lines under AI messages and a "type an answer instead" box (development only), and an **Assessment** panel after the last question.
+- Without `NEXT_PUBLIC_ROLEPLAY_API=real` the page uses the old demo mock (the default), so the other parts of the app are not affected.
 
 ## Try the API with curl
 

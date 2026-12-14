@@ -131,6 +131,8 @@ export interface ChatMessage {
   durationSec?: number;
   transcript?: string;
   questionIndex?: number;
+  /** Dev only: what the engine decided (shown under AI bubbles while testing). */
+  debug?: string;
 }
 
 export interface RoleplayChat {
@@ -159,6 +161,8 @@ export interface Db {
 export interface Recording {
   url: string | null; // null = demo recording without real audio
   durationSec: number;
+  /** Live speech-to-text (browser Web Speech API), when the recorder was asked to transcribe. */
+  transcript?: string;
 }
 
 export interface ToeflDetail {

@@ -80,7 +80,7 @@ that question is shown as "not scored"), any other error fails that question onl
    start a session and send each answer as `multipart/form-data` with the fields `position`, `attempt`, `transcript`, `durationMs`
    and a file `audio` (see the curl examples in [README.md](./README.md)). When the session is complete, `GET /roleplay/sessions/<id>/result`
    goes from `PENDING` to `READY` and shows your numbers. `report.mock` is `true` for the fake scores and `false` for the real ones.
-   (Once the frontend PR is merged, the Role Play page shows the same result in an Assessment panel.)
+   In Chrome (http://localhost:3000, Role Play) the same result appears in the **Assessment** panel under the chat; answer with the mic, not the typed box (the typed box sends no audio).
 7. Run `pnpm --filter @speakly/api test` and `pnpm --filter @speakly/api typecheck`.
 
 ## 4. Quick checks when something is wrong
