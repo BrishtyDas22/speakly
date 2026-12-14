@@ -171,7 +171,7 @@ export default function SpeechAnalyzerPage() {
         </ol>
         <div className="mt-4 flex items-start gap-2 rounded-lg bg-canvas px-3 py-2.5 text-xs text-ink-soft">
           <LuInfo className="mt-px size-3.5 shrink-0" />
-          Answer all the questions in one recording, in order. About 30–60 seconds per question is enough.
+          Answer all the questions in one recording, in order. About 10–20 seconds per question is enough.
         </div>
       </section>
 
