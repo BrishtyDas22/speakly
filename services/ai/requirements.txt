@@ -4,3 +4,6 @@ uvicorn[standard]==0.37.0
 python-multipart==0.0.20
 faster-whisper==1.2.1
 av==18.1.1
+# Role Play engine: calls the Gemini / Groq HTTP APIs, reads .env
+httpx==0.28.1
+python-dotenv==1.1.1
