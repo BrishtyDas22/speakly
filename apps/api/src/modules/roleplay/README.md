@@ -17,7 +17,7 @@ Four terminals, from the repo root (first time: `pnpm install`):
 ```bash
 # 1. database
 docker compose up -d postgres
-cd apps/api && cp .env.example .env && npx prisma migrate deploy      # first time only: creates the tables
+cd apps/api && cp .env.example .env   # (sets ALLOW_DEV_AUTH=1 for local use) && npx prisma migrate deploy      # first time only: creates the tables
 
 # 2. backend (:4000) - loads the 210 topics on start
 pnpm --filter @speakly/api dev
@@ -75,5 +75,5 @@ learner text is never logged.
 
 ## Not final
 
-- `dev-auth.guard.ts` is a stand-in for login (refuses to run in production). Replace it with the real auth guard when it exists.
+- `dev-auth.guard.ts` is a stand-in for login. It fails closed: without `ALLOW_DEV_AUTH=1` in `apps/api/.env` every Role Play route answers 401 (`.env.example` sets it for local use; never set it on a server; it is always off in production). Replace it with the real auth guard when it exists.
 - Tests: `pnpm --filter @speakly/api test`.

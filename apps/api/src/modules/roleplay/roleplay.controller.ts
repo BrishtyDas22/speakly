@@ -18,6 +18,7 @@ import { createReadStream } from "node:fs";
 import type { Response } from "express";
 import type { UploadedAudio } from "./audio.service";
 import { CurrentUser, DevAuthGuard } from "./dev-auth.guard";
+import { roleplayConfig } from "./roleplay.config";
 import { RoleplayErrorFilter, RoleplayException } from "./roleplay.errors";
 import { RoleplayService, type StartBody } from "./roleplay.service";
 import type { CurrentUserInfo } from "./roleplay.types";
@@ -54,7 +55,7 @@ export class RoleplayController {
 
   @Post("sessions/:id/answers")
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: 5 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: roleplayConfig().audioMaxBytes, files: 1 } }))
   answer(
     @CurrentUser() user: CurrentUserInfo,
     @Param("id") id: string,
