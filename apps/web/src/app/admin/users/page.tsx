@@ -12,6 +12,7 @@ import {
   LuUsers,
 } from "react-icons/lu";
 import { LevelBadge } from "@/components/level-badge";
+import { RowMenu, useChangeTeam } from "@/components/user-actions";
 import { Avatar, Chip, inputClass, PageHeader } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/ui/states";
 import { cn } from "@/lib/cn";
@@ -37,6 +38,7 @@ export default function AdminUsersPage() {
   const [filters, setFilters] = useState<UserFilters>({ q: "", team: "all", status: "all" });
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [page, setPage] = useState(0);
+  const changeTeam = useChangeTeam(data?.teams ?? [], reload);
 
   const rows = useMemo(() => (data ? filterAndSort(data.users, filters, sort) : []), [data, filters, sort]);
 
@@ -139,6 +141,9 @@ export default function AdminUsersPage() {
                           </th>
                         );
                       })}
+                      <th className="px-4 py-3">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -189,6 +194,9 @@ export default function AdminUsersPage() {
                         <td className="px-4 py-3 whitespace-nowrap">
                           {r.lastActive ? formatDate(r.lastActive) : <Dash />}
                         </td>
+                        <td className="px-4 py-3 text-right">
+                          <RowMenu user={r} onChangeTeam={() => changeTeam.open(r)} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -233,6 +241,7 @@ export default function AdminUsersPage() {
           )}
         </div>
       )}
+      {changeTeam.dialogs}
     </div>
   );
 }
