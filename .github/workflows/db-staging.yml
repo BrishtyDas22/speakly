@@ -1,0 +1,33 @@
+name: DB migrate (staging)
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "apps/api/prisma/migrations/**"
+      - ".github/workflows/db-staging.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: db-migrate-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api db:deploy
