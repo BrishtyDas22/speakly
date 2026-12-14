@@ -1,7 +1,17 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { LuPencil, LuPlus, LuSearch, LuTrash2, LuUserPlus, LuUsersRound, LuZap } from "react-icons/lu";
+import {
+  LuCheck,
+  LuPencil,
+  LuPlus,
+  LuSearch,
+  LuTrash2,
+  LuUserMinus,
+  LuUserPlus,
+  LuUsersRound,
+  LuZap,
+} from "react-icons/lu";
 import { LevelBadge } from "@/components/level-badge";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
 import { Avatar, Button, inputClass, PageHeader } from "@/components/ui/primitives";
@@ -10,8 +20,16 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { searchAndSortTeams, teamCards, type Team, type TeamCard, type TeamSort } from "@/lib/team-list";
+import { type UserListRow } from "@/lib/user-list";
 import { teamDescriptionError, teamNameError } from "@/lib/validate";
-import { createTeamAction, deleteTeamAction, listTeamsAction, updateTeamAction } from "@/lib/admin-api";
+import {
+  addMembersAction,
+  createTeamAction,
+  deleteTeamAction,
+  listTeamsAction,
+  setTeamAction,
+  updateTeamAction,
+} from "@/lib/admin-api";
 
 const members = (n: number) => `${n} member${n === 1 ? "" : "s"}`;
 
@@ -23,11 +41,21 @@ export default function TeamsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ team?: Team } | null>(null);
   const [deleting, setDeleting] = useState<TeamCard | null>(null);
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const cards = useMemo(() => (data ? teamCards(data.teams, data.users) : []), [data]);
   const visible = searchAndSortTeams(cards, q, sort);
   const selected = visible.find((t) => t.id === selectedId) ?? visible[0] ?? null;
+
+  const removeMember = async (u: UserListRow, team: Team) => {
+    setBusy(true);
+    const r = await setTeamAction(u.id, null);
+    setBusy(false);
+    if (r.ok) toast(`${u.name ?? u.email} removed from ${team.name}`);
+    else toast(r.error, "error");
+    reload();
+  };
 
   const confirmDelete = async (team: TeamCard) => {
     setBusy(true);
@@ -106,7 +134,7 @@ export default function TeamsPage() {
           <EmptyState
             icon={LuUsersRound}
             title="No teams yet"
-            description="Create your first team."
+            description="Create your first team, then add members to it."
             action={createButton}
           />
         </div>
@@ -196,13 +224,16 @@ export default function TeamsPage() {
                   </button>
                 </div>
               </div>
+              <Button className="mt-4 w-full" variant="secondary" onClick={() => setAdding(true)}>
+                <LuUserPlus className="size-4" /> Add members
+              </Button>
             </div>
             <div className="max-h-[460px] overflow-y-auto p-2">
               {selected.members.length === 0 ? (
                 <EmptyState
                   icon={LuUserPlus}
                   title="No members yet"
-                  description="This team has no members."
+                  description="Add users to this team."
                   className="py-8"
                 />
               ) : (
@@ -215,6 +246,16 @@ export default function TeamsPage() {
                       </div>
                       {m.name && <div className="truncate text-xs text-ink-faint">{m.email}</div>}
                     </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => removeMember(m, selected)}
+                      aria-label={`Remove ${m.name ?? m.email}`}
+                      className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <LuUserMinus className="size-3.5" /> Remove
+                    </Button>
                   </div>
                 ))
               )}
@@ -249,6 +290,14 @@ export default function TeamsPage() {
         onConfirm={() => deleting && confirmDelete(deleting)}
         onCancel={() => setDeleting(null)}
       />
+      {adding && selected && (
+        <AddMembersModal
+          team={selected}
+          users={data?.users ?? []}
+          onClose={() => setAdding(false)}
+          onChanged={reload}
+        />
+      )}
     </div>
   );
 }
@@ -333,5 +382,143 @@ function TeamEditor({ team, onClose, onSaved }: { team?: Team; onClose: () => vo
         </div>
       </form>
     </Modal>
+  );
+}
+
+function AddMembersModal({
+  team,
+  users,
+  onClose,
+  onChanged,
+}: {
+  team: TeamCard;
+  users: UserListRow[];
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const term = q.trim().toLowerCase();
+  const others = users.filter((u) => u.team?.id !== team.id);
+  const candidates = others.filter((u) => u.name?.toLowerCase().includes(term) || u.email.toLowerCase().includes(term));
+  const chosen = others.filter((u) => picked.has(u.id));
+  const moving = chosen.filter((u) => u.team);
+
+  const toggle = (id: string) => {
+    const s = new Set(picked);
+    if (s.has(id)) s.delete(id);
+    else s.add(id);
+    setPicked(s);
+  };
+
+  const apply = async () => {
+    setSaving(true);
+    const r = await addMembersAction(
+      chosen.map((u) => u.id),
+      team.id,
+    );
+    setSaving(false);
+    setConfirm(false);
+    onChanged();
+    if (!r.ok) return toast(r.error, "error"); // the list stays open to retry
+    toast(`Added ${members(chosen.length)} to ${team.name}`);
+    onClose();
+  };
+
+  const moveMessage =
+    moving.length === 1
+      ? `This user is currently in ${moving[0].team!.name}. Move them here?`
+      : `${moving.length} users are currently in other teams (${[...new Set(moving.map((u) => u.team!.name))].join(", ")}). Move them here?`;
+
+  return (
+    <>
+      <Modal
+        open={!confirm}
+        onClose={onClose}
+        title={`Add members to ${team.name}`}
+        description="Select one or more users."
+        footer={
+          <>
+            <span className="mr-auto self-center text-sm text-ink-soft">{chosen.length} selected</span>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!chosen.length}
+              loading={saving}
+              onClick={() => (moving.length ? setConfirm(true) : apply())}
+            >
+              Add {chosen.length || ""}
+            </Button>
+          </>
+        }
+      >
+        <label className="mb-3 block text-xs font-semibold text-ink-soft">
+          Search users
+          <span className="relative mt-1 block">
+            <LuSearch className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-faint" aria-hidden />
+            <input
+              type="search"
+              className={cn(inputClass, "pl-10 font-normal")}
+              placeholder="Name or email…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </span>
+        </label>
+        <div className="max-h-80 space-y-1 overflow-y-auto pb-2">
+          {candidates.length === 0 && <p className="py-8 text-center text-sm text-ink-soft">No users to add.</p>}
+          {candidates.map((u) => {
+            const on = picked.has(u.id);
+            return (
+              <button
+                key={u.id}
+                onClick={() => toggle(u.id)}
+                aria-pressed={on}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition",
+                  on ? "bg-brand-50" : "hover:bg-ink/[0.03]",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-md ring-1",
+                    on ? "bg-brand-600 text-white ring-brand-600" : "bg-white ring-ink/20",
+                  )}
+                >
+                  {on && <LuCheck className="size-3.5" />}
+                </span>
+                <Avatar name={u.name ?? u.email} color={u.avatarColor} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{u.name ?? u.email}</span>
+                  {u.name && <span className="block truncate text-xs text-ink-faint">{u.email}</span>}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] font-semibold",
+                    u.team ? "text-ink-soft" : "text-ink-faint",
+                  )}
+                >
+                  {u.team?.name ?? "No team"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+      <ConfirmDialog
+        open={confirm}
+        title="Move to this team?"
+        message={moveMessage}
+        confirmLabel="Move here"
+        loading={saving}
+        onConfirm={apply}
+        onCancel={() => setConfirm(false)}
+      />
+    </>
   );
 }

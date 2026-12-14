@@ -54,3 +54,16 @@ export async function deleteTeamAction(id: string) {
   const r = await write("DELETE", `/admin/teams/${id}`);
   return r.ok ? { ok: true as const } : r;
 }
+
+async function saveMembers(userIds: string[], teamId: string | null) {
+  const r = await write("PUT", "/admin/users/team", { userIds, teamId });
+  return r.ok ? { ok: true as const } : r;
+}
+
+export function setTeamAction(id: string, teamId: string | null) {
+  return saveMembers([id], teamId);
+}
+
+export function addMembersAction(userIds: string[], teamId: string) {
+  return saveMembers(userIds, teamId);
+}
