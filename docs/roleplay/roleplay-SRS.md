@@ -28,9 +28,9 @@
 
 ### 1.2 Surprise Me topics
 
-- **FR-2.1:** Keep a **large pool** of topic seeds (210 at launch, across 20 categories; there is no fixed upper limit, so the pool can grow whenever repetition becomes a concern) across at least 8 categories and mixed difficulty, loaded by a Prisma seed script. Each seed carries a `listener` (`client`, `manager`, `colleague` or `friend`).
+- **FR-2.1:** Keep a **large pool** of topic seeds (210 at launch, across 20 categories; there is no fixed upper limit, so the pool can grow whenever repetition becomes a concern) across at least 8 categories and mixed difficulty, loaded into the database by the backend when it starts. Each seed carries a `listener` (`client`, `manager`, `colleague` or `friend`).
 - **FR-2.2:** Topics run in **cycles per learner**: pick a random active seed that the learner has not used in the current cycle. When every active seed has been used once, the cycle restarts and the learner's exclusion list is empty again. A topic never repeats inside one cycle. The backend sends the current cycle's used topic ids as `exclude_topic_ids`.
-- **FR-2.5:** The topic list lives in one file, `services/ai/app/roleplay/topics.json`. The Prisma seed script loads that same file into `RoleplayTopicSeed`, so the table and the engine never drift apart. The backend picks the seed from the table (using `RoleplayTopicHistory` and its `cycle` number) and sends the whole seed to the engine in `seed`, so the engine does not need its own copy.
+- **FR-2.5:** The topic list lives in one file, `services/ai/app/roleplay/topics.json`. The backend loads an identical copy (`apps/api/prisma/seed-data/roleplay-topics.json`) into `RoleplayTopicSeed` when it starts, and a unit test fails if the two files differ, so the table and the engine never drift apart. The backend picks the seed from the table (using `RoleplayTopicHistory` and its `cycle` number) and sends the whole seed to the engine in `seed`, so the engine does not need its own copy.
 - **FR-2.6:** For variety, the engine adds a random angle to the opening-question prompt (a recent experience, a small problem, a plan, a preference, a memory, something done differently, advice for a friend). The same topic therefore gives a different conversation each time it comes back around.
 - **FR-2.3:** Record the chosen topic in the learner's topic history when the session starts.
 - **FR-2.4:** The engine generates the scenario text and first question from the seed.
@@ -384,7 +384,7 @@ Names are a proposal; align them with the frontend's existing calls if any. The 
 
 Rules: the engine applies the time rule in code from `answer.duration_s` and `min_seconds`; the LLM decides `has_reason` and the answer quality class.
 
-**Other:** `GET /v1/health` for service and provider status. Errors: `{ "error": { "code": "INVALID_REQUEST", "message": "..." } }`. If providers are down, a static fallback is still returned with HTTP 200.
+**Other:** `GET /v1/roleplay/health` for service and provider status. Errors: `{ "error": { "code": "INVALID_REQUEST", "message": "..." } }`. If providers are down, a static fallback is still returned with HTTP 200.
 
 ### 4.5 Backend ↔ Assessment service (existing README)
 

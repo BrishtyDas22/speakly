@@ -460,7 +460,7 @@ model RoleplayAssessmentJob {
   @@index([status, createdAt])
 }
 
-/// The 60 topics of Surprise Me. Seeded, not made by admins.
+/// The topics of Surprise Me (210 at launch, the pool can grow). Loaded from a file on backend start, not made by admins.
 model RoleplayTopicSeed {
   /// Stable id such as "t_07", the same id the engine uses.
   id         String           @id
