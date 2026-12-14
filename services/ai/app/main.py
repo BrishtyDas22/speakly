@@ -26,8 +26,3 @@ app.include_router(speech_analyzer.router)
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-# Register part routers here, for example:
-# from app.routers import speech_analyzer
-# app.include_router(speech_analyzer.router, prefix="/speech", tags=["speech-analyzer"])
