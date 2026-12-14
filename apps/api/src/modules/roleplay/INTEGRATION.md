@@ -16,7 +16,7 @@ The conversation part ends at ONE clean plug-in point. Everything around it alre
 so you only have to make your model reachable and match the field names.
 
 ```
-Chrome (apps/web)  ──►  NestJS :4000 (this module)  ──►  Conversation Engine :8000 (Gemini/Groq, optional)
+Frontend (apps/web, separate PR)  ──►  NestJS :4000 (this module)  ──►  Conversation Engine :8000 (Gemini/Groq, optional)
                               │
                               └─ after each question is finished: a DB job
                                        │  AssessmentQueue (one job at a time, survives restarts)
@@ -26,7 +26,7 @@ Chrome (apps/web)  ──►  NestJS :4000 (this module)  ──►  Conversatio
                                        ▼
                     ReportService builds RoleplaySession.report  ──►  GET /roleplay/sessions/:id/result
                                        ▼
-                    Chrome "Assessment" panel (polls /result until READY)
+                    Frontend (separate PR) polls /result until READY and shows the scores
 ```
 
 ## 2. The plug-in point (the only code you must touch)
@@ -70,26 +70,28 @@ that question is shown as "not scored"), any other error fails that question onl
 
 ## 3. Steps to connect (about 15 minutes)
 
-1. Pull the branch and follow the run steps in [README.md](./README.md) (database, API, engine, frontend).
+1. Pull the branch and follow the run steps in [README.md](./README.md) (database, API, engine).
 2. Install **ffmpeg** (and ffprobe) and make sure `ffmpeg -version` works. Otherwise set `FFMPEG_PATH` / `FFPROBE_PATH` in `apps/api/.env`.
 3. Start your assessment service on `127.0.0.1:8770` (same machine as the API: it has no authentication).
 4. In `apps/api/.env` set `ASSESSMENT_MODE=http` and `ASSESSMENT_URL=http://127.0.0.1:8770`, restart the API.
 5. Check the field names against a real response of your service and fix `assessment.types.ts`, `http-assessment.client.ts`
    and `computeReport` in `report.service.ts` (search the code for `TODO(assessment)`).
-6. In Chrome (http://localhost:3000, `user@demo.com` / `demo1234`, Role Play): finish a session by SPEAKING (the mic, not the typed box:
-   the typed box sends no audio, so the real model has nothing to score). The **Assessment** panel under the chat should switch
-   from "Scoring…" to your numbers. The "MOCK scores" label disappears when `mock` is not set on the turn.
+6. Send a session with SPOKEN answers (a recording, not only text: without audio the real model has nothing to score):
+   start a session and send each answer as `multipart/form-data` with the fields `position`, `attempt`, `transcript`, `durationMs`
+   and a file `audio` (see the curl examples in [README.md](./README.md)). When the session is complete, `GET /roleplay/sessions/<id>/result`
+   goes from `PENDING` to `READY` and shows your numbers. `report.mock` is `true` for the fake scores and `false` for the real ones.
+   (Once the frontend PR is merged, the Role Play page shows the same result in an Assessment panel.)
 7. Run `pnpm --filter @speakly/api test` and `pnpm --filter @speakly/api typecheck`.
 
 ## 4. Quick checks when something is wrong
 
 | Symptom                                                | Cause                                                                                         |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Panel says "MOCK scores"                               | `ASSESSMENT_MODE` is not `http` (restart the API after changing `.env`)                       |
-| "ffmpeg is not installed" in the panel                 | install ffmpeg or set `FFMPEG_PATH`                                                           |
+| `report.mock` is `true` (fake scores)                  | `ASSESSMENT_MODE` is not `http` (restart the API after changing `.env`)                       |
+| "ffmpeg is not installed" in `failedTurns`             | install ffmpeg or set `FFMPEG_PATH`                                                           |
 | Questions shown as "not scored: no audio"              | the answer was typed, not spoken                                                              |
 | All questions failed, "assessment service unreachable" | service not running on `ASSESSMENT_URL`                                                       |
-| Numbers show "–"                                       | your JSON field names differ from `AssessmentTurn` (step 5)                                   |
+| Scores are `null`                                      | your JSON field names differ from `AssessmentTurn` (step 5)                                   |
 | See what happened to each answer                       | tables `RoleplayAssessmentJob` (`status`, `error`, `turnResult`) and `RoleplaySession.report` |
 
 ## 5. Open decisions (need an answer from the owners)
