@@ -1,9 +1,79 @@
-# Role Play
+# Role Play backend (NestJS)
 
-**Owner:** TBD (2 people)
+**Owner:** Role Play team (the placeholder README that was here is replaced by this one).
 
-Role-play chats: scenarios, turns, report.
+Role Play = a chatbot that asks 5 questions about a topic and checks that answers are deep enough.
+Grammar / fluency / scores come from the **assessment model** (not part of this module) through ONE plug-in point.
 
-This folder is empty on purpose. The owner adds the NestJS module here (`roleplay.module.ts`, controller, service, DTOs, `*.spec.ts` tests) in a PR, and registers it in `src/app.module.ts`.
+```
+Frontend → this module (sessions, turns, nudges, DB) → Conversation Engine (services/ai, port 8000)
+                         └→ AssessmentQueue (one job at a time) → AssessmentClient → your model
+```
 
-Changing files in another part's folder needs a written "ok" from that owner in the PR.
+## Run it locally and test in Chrome
+
+Four terminals, from the repo root (first time: `pnpm install`):
+
+```bash
+# 1. database
+docker compose up -d postgres
+cd apps/api && cp .env.example .env && npx prisma migrate deploy      # first time only: creates the tables
+
+# 2. backend (:4000) - loads the 210 topics on start
+pnpm --filter @speakly/api dev
+
+# 3. conversation engine (:8000). First time: cd services/ai, python -m venv .venv, install requirements, cp .env.example .env
+cd services/ai && .venv/Scripts/python -m uvicorn app.main:app --port 8000     # (Linux/Mac: .venv/bin/python)
+
+# 4. frontend (:3000). First time: cp apps/web/.env.example apps/web/.env.local   (it sets NEXT_PUBLIC_ROLEPLAY_API=real)
+pnpm --filter @speakly/web dev
+```
+
+Open http://localhost:3000, log in with `user@demo.com` / `demo1234`, go to **Role Play**. Use Chrome (the mic and speech-to-text need it).
+The page shows small grey debug lines under AI messages and a "type an answer instead" box (development only), and an **Assessment** panel after the last question.
+
+- No `GEMINI_API_KEY` in `services/ai/.env`: Surprise Me still works with fixed questions; Create My Own needs a key.
+- `ASSESSMENT_MODE=mock` (default) shows fake scores. To use the real model see "Attach the assessment model" below.
+- Remove `NEXT_PUBLIC_ROLEPLAY_API` from `.env.local` to get the old demo mock back.
+
+## Try the API without the frontend
+
+```bash
+H='-H x-dev-user-email:me@test.dev -H Content-Type:application/json'
+curl $H -X POST localhost:4000/roleplay/sessions -d '{"mode":"surprise"}'          # or {"mode":"custom","topic":"ordering coffee"}
+curl $H -X POST localhost:4000/roleplay/sessions/<id>/answers -d '{"position":1,"attempt":1,"transcript":"...","durationMs":8000}'
+curl $H localhost:4000/roleplay/sessions/<id>/result                               # PENDING -> READY / PARTIAL
+```
+
+Audio: send `multipart/form-data` with the same fields plus a file field `audio` (webm/ogg/mp4, max 5 MB).
+
+## Attach the assessment model
+
+**Full step-by-step guide (for the assessment owner and their Claude): [INTEGRATION.md](./INTEGRATION.md).** Short version:
+
+Everything is in `assessment/`:
+
+| File                        | Purpose                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `assessment.types.ts`       | **The interface.** `AssessmentClient.assess(input) → { transcribe, turn }`     |
+| `mock-assessment.client.ts` | Fake deterministic scores (default, `ASSESSMENT_MODE=mock`)                    |
+| `http-assessment.client.ts` | Calls the real service: `POST /api/transcribe` (raw WAV) then `POST /api/turn` |
+| `assessment.queue.ts`       | DB-backed, one job at a time, retries 2× on `RetryableAssessmentError`         |
+
+1. Install **ffmpeg** (answers are converted webm → WAV 16 kHz mono) and start the assessment service on `127.0.0.1:8770`.
+2. Set `ASSESSMENT_MODE=http` (and `ASSESSMENT_URL`) in `apps/api/.env`.
+3. If your JSON field names differ, edit `AssessmentTurn` in `assessment.types.ts` and the mapping in `report.service.ts` (`computeReport`). Both have `TODO(assessment)` notes. Nothing else changes.
+
+Results are stored per turn in `RoleplayAssessmentJob.turnResult` and combined in `RoleplaySession.report`.
+Overall score = weighted average of available categories (`REPORT_WEIGHTS`, default grammar 0.4, relevance 0.4, politeness 0.2); the weights are not approved by the PM yet.
+
+## Rules the backend enforces (not the LLM)
+
+5 questions = 2 warm-up, 2 explanation (≥ 25 s + a reason), 1 ending · max 2 nudges per question, then it moves on ·
+each learner cycles through all topics before any repeats · if the engine is down, simple local rules keep the session going ·
+learner text is never logged.
+
+## Not final
+
+- `dev-auth.guard.ts` is a stand-in for login (refuses to run in production). Replace it with the real auth guard when it exists.
+- Tests: `pnpm --filter @speakly/api test`.
