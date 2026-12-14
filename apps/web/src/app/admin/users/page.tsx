@@ -16,64 +16,38 @@ import { Avatar, Chip, inputClass, PageHeader } from "@/components/ui/primitives
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/ui/states";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
-import { adminApi, type Snapshot, type UserRow } from "@/lib/mock/api";
+import { formatDate } from "@/lib/level";
+import { DEFAULT_SORT, filterAndSort, type Sort, type SortKey, type UserFilters } from "@/lib/user-list";
+import { listUsersAction } from "@/lib/admin-api";
 
-type SortKey = "name" | "team" | "first" | "current" | "improvement" | "activities" | "xp";
 const PAGE_SIZE = 20;
 
 const COLUMNS: { key: SortKey; label: string; className?: string }[] = [
-  { key: "name", label: "User name" },
+  { key: "name", label: "User" },
   { key: "team", label: "Team" },
-  { key: "first", label: "Previous progress" },
-  { key: "current", label: "Current progress" },
+  { key: "level", label: "Current level" },
   { key: "improvement", label: "Improvement" },
-  { key: "activities", label: "Total activities", className: "text-right" },
+  { key: "activities", label: "Activities", className: "text-right" },
   { key: "xp", label: "Total XP", className: "text-right" },
+  { key: "lastActive", label: "Last active" },
 ];
 
-function sortValue(r: UserRow, k: SortKey): string | number {
-  switch (k) {
-    case "name":
-      return r.user.name.toLowerCase();
-    case "team":
-      return r.team?.name.toLowerCase() ?? "~";
-    case "first":
-      return r.first?.ielts ?? -1;
-    case "current":
-      return r.current?.ielts ?? -1;
-    case "improvement":
-      return r.improvement ?? -99;
-    case "activities":
-      return r.activities;
-    case "xp":
-      return r.xp;
-  }
-}
-
 export default function AdminUsersPage() {
-  const { data, loading, error, reload } = useQuery(() => adminApi.users(), []);
-  const teams = useQuery(() => adminApi.teams(), []);
-  const [q, setQ] = useState("");
-  const [team, setTeam] = useState("all");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "xp", dir: -1 });
+  const { data, loading, error, reload } = useQuery(() => listUsersAction(), []);
+  const [filters, setFilters] = useState<UserFilters>({ q: "", team: "all", status: "all" });
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [page, setPage] = useState(0);
 
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const term = q.trim().toLowerCase();
-    return data
-      .filter((r) => r.user.name.toLowerCase().includes(term))
-      .filter((r) => (team === "all" ? true : team === "none" ? !r.team : r.team?.id === team))
-      .sort((a, b) => {
-        const va = sortValue(a, sort.key);
-        const vb = sortValue(b, sort.key);
-        return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir;
-      });
-  }, [data, q, team, sort]);
+  const rows = useMemo(() => (data ? filterAndSort(data.users, filters, sort) : []), [data, filters, sort]);
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
   const visible = rows.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
+
+  const filter = (change: Partial<UserFilters>) => {
+    setFilters((f) => ({ ...f, ...change }));
+    setPage(0);
+  };
 
   const toggleSort = (key: SortKey) => {
     setSort((s) =>
@@ -86,38 +60,39 @@ export default function AdminUsersPage() {
     <div>
       <PageHeader eyebrow="Admin" title="Users" subtitle="Every learner's progress in one place." />
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <LuSearch className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-faint" />
-          <input
-            className={cn(inputClass, "pl-10")}
-            placeholder="Search by name…"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(0);
-            }}
-          />
-        </div>
-        <select
-          className={cn(inputClass, "sm:w-56")}
-          value={team}
-          onChange={(e) => {
-            setTeam(e.target.value);
-            setPage(0);
-          }}
-        >
-          <option value="all">All teams</option>
-          {teams.data?.map((t) => (
-            <option key={t.team.id} value={t.team.id}>
-              {t.team.name}
-            </option>
-          ))}
-          <option value="none">No team</option>
-        </select>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <label className="flex-1 text-xs font-semibold text-ink-soft">
+          Search
+          <span className="relative mt-1 block">
+            <LuSearch className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-faint" aria-hidden />
+            <input
+              type="search"
+              className={cn(inputClass, "pl-10 font-normal")}
+              placeholder="Search by name or email…"
+              value={filters.q}
+              onChange={(e) => filter({ q: e.target.value })}
+            />
+          </span>
+        </label>
+        <label className="text-xs font-semibold text-ink-soft sm:w-52">
+          Team
+          <select
+            className={cn(inputClass, "mt-1 font-normal")}
+            value={filters.team}
+            onChange={(e) => filter({ team: e.target.value })}
+          >
+            <option value="all">All teams</option>
+            {data?.teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+            <option value="none">No team</option>
+          </select>
+        </label>
       </div>
 
-      {loading && <TableSkeleton />}
+      {loading && !data && <TableSkeleton />}
       {error && (
         <div className="card">
           <ErrorState message={error} onRetry={reload} />
@@ -125,52 +100,65 @@ export default function AdminUsersPage() {
       )}
       {data && (
         <div className="card overflow-hidden">
-          {rows.length === 0 ? (
-            <EmptyState icon={LuUsers} title="No users found" description="Try a different name or team filter." />
+          {data.users.length === 0 ? (
+            <EmptyState icon={LuUsers} title="No users yet" />
+          ) : rows.length === 0 ? (
+            <EmptyState icon={LuUsers} title="No users found" description="Try a different search or filter." />
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] text-sm">
+                <table className="w-full min-w-[960px] text-sm">
                   <thead>
                     <tr className="border-b border-line bg-canvas/60 text-left">
-                      {COLUMNS.map((c) => (
-                        <th key={c.key} className={cn("px-4 py-3 font-semibold text-ink-soft", c.className)}>
-                          <button
-                            onClick={() => toggleSort(c.key)}
-                            className={cn(
-                              "inline-flex items-center gap-1 hover:text-ink",
-                              sort.key === c.key && "text-ink",
-                            )}
+                      {COLUMNS.map((c) => {
+                        const { key, label } = c;
+                        return (
+                          <th
+                            key={label}
+                            aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
+                            className={cn("px-4 py-3 font-semibold whitespace-nowrap text-ink-soft", c.className)}
                           >
-                            {c.label}
-                            {sort.key === c.key ? (
-                              sort.dir === 1 ? (
-                                <LuArrowUp className="size-3.5" />
+                            <button
+                              onClick={() => toggleSort(key)}
+                              className={cn(
+                                "inline-flex items-center gap-1 hover:text-ink",
+                                sort.key === key && "text-ink",
+                              )}
+                            >
+                              {label}
+                              {sort.key === key ? (
+                                sort.dir === 1 ? (
+                                  <LuArrowUp className="size-3.5" />
+                                ) : (
+                                  <LuArrowDown className="size-3.5" />
+                                )
                               ) : (
-                                <LuArrowDown className="size-3.5" />
-                              )
-                            ) : (
-                              <LuChevronsUpDown className="size-3.5 opacity-40" />
-                            )}
-                          </button>
-                        </th>
-                      ))}
+                                <LuChevronsUpDown className="size-3.5 opacity-40" />
+                              )}
+                            </button>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
                     {visible.map((r) => (
-                      <tr
-                        key={r.user.id}
-                        className="border-b border-line/70 transition last:border-0 hover:bg-brand-50/40"
-                      >
+                      <tr key={r.id} className="border-b border-line/70 transition last:border-0 hover:bg-brand-50/40">
                         <td className="px-4 py-3">
-                          <Link href={`/admin/users/${r.user.id}`} className="group flex items-center gap-3">
-                            <Avatar name={r.user.name} color={r.user.avatarColor} size={36} />
+                          <Link href={`/admin/users/${r.id}`} className="group flex items-center gap-3">
+                            <Avatar name={r.name ?? r.email} color={r.avatarColor} size={36} />
                             <span>
-                              <span className="block font-semibold group-hover:text-brand-700 group-hover:underline">
-                                {r.user.name}
+                              <span
+                                className={cn(
+                                  "block group-hover:text-brand-700 group-hover:underline",
+                                  r.name ? "font-semibold" : "text-ink-faint",
+                                )}
+                              >
+                                {r.name ?? "—"}
                               </span>
-                              <span className="block text-xs text-ink-faint">{r.user.email}</span>
+                              <span className={cn("block text-xs", r.name ? "text-ink-faint" : "font-bold")}>
+                                {r.email}
+                              </span>
                             </span>
                           </Link>
                         </td>
@@ -178,21 +166,28 @@ export default function AdminUsersPage() {
                           {r.team ? (
                             <Chip tone="blue">{r.team.name}</Chip>
                           ) : (
-                            <span className="text-ink-faint">No team</span>
+                            <span className="whitespace-nowrap text-ink-faint">No team</span>
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <SnapshotCell s={r.first} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <SnapshotCell s={r.current} />
+                          {r.level ? (
+                            <span className="inline-flex items-center gap-2">
+                              <LevelBadge level={r.level.cefr} size="xs" />
+                              <span className="font-semibold tabular-nums">{r.level.ielts.toFixed(1)}</span>
+                            </span>
+                          ) : (
+                            <Dash />
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <Improvement value={r.improvement} />
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{r.activities}</td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{r.activities ?? <Dash />}</td>
                         <td className="px-4 py-3 text-right font-semibold text-ink tabular-nums">
-                          {r.xp.toLocaleString()}
+                          {r.xp?.toLocaleString() ?? <Dash />}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {r.lastActive ? formatDate(r.lastActive) : <Dash />}
                         </td>
                       </tr>
                     ))}
@@ -242,18 +237,12 @@ export default function AdminUsersPage() {
   );
 }
 
-function SnapshotCell({ s }: { s: Snapshot | null }) {
-  if (!s) return <span className="text-ink-faint">—</span>;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <LevelBadge level={s.level} size="xs" />
-      <span className="font-semibold tabular-nums">{s.ielts.toFixed(1)}</span>
-    </span>
-  );
+function Dash() {
+  return <span className="text-ink-faint">—</span>;
 }
 
 function Improvement({ value }: { value: number | null }) {
-  if (value === null) return <span className="text-ink-faint">—</span>;
+  if (value === null) return <Dash />;
   if (value === 0) return <span className="font-semibold text-ink-faint">±0.0</span>;
   const up = value > 0;
   return (
