@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Put } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Put } from "@nestjs/common";
 import { apiError } from "./team-input";
 import { UsersService } from "./users.service";
 
@@ -10,6 +10,16 @@ export class UsersController {
   @Get()
   list() {
     return this.users.list();
+  }
+
+  @Get(":id")
+  detail(@Param("id") id: string) {
+    return this.users.detail(id);
+  }
+
+  @Get(":id/reports/:reportId")
+  report(@Param("id") id: string, @Param("reportId") reportId: string) {
+    return this.users.report(id, reportId);
   }
 
   @Put("team")
