@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import type { Prisma } from "../../../generated/prisma/client";
 import { AudioService } from "../audio.service";
 import { PrismaService } from "../prisma.service";
@@ -7,7 +7,6 @@ import { roleplayConfig } from "../roleplay.config";
 import { ASSESSMENT_CLIENT, AssessmentClient, NotAssessableError, RetryableAssessmentError } from "./assessment.types";
 
 const MAX_RETRIES = 2;
-const POLL_MS = 3000;
 
 type JobWithContext = Prisma.RoleplayAssessmentJobGetPayload<{
   include: { attempt: { include: { turn: true } } };
@@ -17,12 +16,16 @@ type JobWithContext = Prisma.RoleplayAssessmentJobGetPayload<{
  * Assessment jobs run ONE AT A TIME, oldest first (the assessment service handles one request at a time).
  * The state lives in the database, so jobs survive a restart: jobs that were mid-way go back to "pending".
  * The learner never waits for this; a failed job only shows up as a gap in the report.
+ *
+ * There is NO timer: the database is queried only when there is work (once at start to resume old jobs, and
+ * when a job is created via `kick()`), so an idle backend does not keep a serverless database (Neon) awake.
  */
 @Injectable()
-export class AssessmentQueue implements OnModuleInit, OnModuleDestroy {
+export class AssessmentQueue implements OnModuleInit {
   private readonly log = new Logger("AssessmentQueue");
-  private timer: NodeJS.Timeout | null = null;
   private busy = false;
+  /** A job was created while the queue was running; look again before stopping. */
+  private again = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -41,36 +44,41 @@ export class AssessmentQueue implements OnModuleInit, OnModuleDestroy {
       this.log.warn("Could not resume assessment jobs (is the database up and migrated?).");
     }
     this.log.log(`assessment mode: ${roleplayConfig().assessmentMode}`);
-    this.timer = setInterval(() => void this.tick(), POLL_MS);
-    void this.tick();
+    void this.tick(); // resume jobs that were left over from the last run
   }
 
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-  }
-
-  /** Call after a job was created, so it starts right away instead of at the next poll. */
+  /** Call after a job was created: the queue starts right away. */
   kick(): void {
     void this.tick();
   }
 
   private async tick(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy) {
+      this.again = true;
+      return;
+    }
     this.busy = true;
     try {
-      for (;;) {
-        const job = await this.prisma.roleplayAssessmentJob.findFirst({
-          where: { status: "pending" },
-          orderBy: { createdAt: "asc" },
-          include: { attempt: { include: { turn: true } } },
-        });
-        if (!job) break;
-        await this.run(job);
-      }
+      do {
+        this.again = false;
+        await this.drain();
+      } while (this.again);
     } catch (e) {
       this.log.warn(`queue tick failed: ${e instanceof Error ? e.name : "error"}`);
     } finally {
       this.busy = false;
+    }
+  }
+
+  private async drain(): Promise<void> {
+    for (;;) {
+      const job = await this.prisma.roleplayAssessmentJob.findFirst({
+        where: { status: "pending" },
+        orderBy: { createdAt: "asc" },
+        include: { attempt: { include: { turn: true } } },
+      });
+      if (!job) break;
+      await this.run(job);
     }
   }
 

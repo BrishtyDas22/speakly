@@ -12,7 +12,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * TODO(auth): TEMPORARY, development only. The login part is not built yet (the owner is not decided).
  *
  * Until it is, the frontend names the learner in the `x-dev-user-email` header (or `?devUser=` for
- * <audio> tags) and this guard creates that user on first use. It refuses to run in production.
+ * <audio> tags) and this guard creates that user on first use. Anyone who sends that header becomes that
+ * user, so the guard FAILS CLOSED: it refuses unless ALLOW_DEV_AUTH=1 is set (like ALLOW_DEV_SEED in
+ * admin-users), and it always refuses when NODE_ENV is "production". Never set ALLOW_DEV_AUTH on a server.
  * When real auth exists, replace this guard with the JWT guard and read the user id from the token.
  */
 @Injectable()
@@ -20,7 +22,7 @@ export class DevAuthGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" || process.env.ALLOW_DEV_AUTH !== "1") {
       throw new RoleplayException("UNAUTHORIZED", "Login is not available yet.", HttpStatus.UNAUTHORIZED);
     }
     const req = context.switchToHttp().getRequest<RequestWithUser>();
