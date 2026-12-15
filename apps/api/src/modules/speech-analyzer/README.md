@@ -15,6 +15,9 @@ Topics, one recording per topic, sending audio to the AI service, saving the rep
 
 Error codes: `NO_SPEECH`, `AI_UNAVAILABLE`, `TIMEOUT`, `AI_ERROR`, `INTERRUPTED` (the API restarted while it ran), `INTERNAL`.
 
+The 20 topics are in `prisma/seed-data/speech-topics.json` and are added to the database when the API starts
+(a topic that is already there is not changed).
+
 The learner's id is in the URL for now, as in the courses part. When login is built it comes from the session.
 
 ## Settings (environment)

@@ -1,0 +1,382 @@
+[
+  {
+    "id": "hometown",
+    "title": "Your hometown",
+    "description": "Where you grew up, what it's known for and how it has changed.",
+    "imageKeywords": "city,street",
+    "questions": [
+      "What is your hometown called?",
+      "How far is it from the nearest big city?",
+      "What is your favourite place to visit there?",
+      "Who in your family lives closest to you?",
+      "What do people in your hometown usually do for fun?",
+      "What food is your hometown famous for?",
+      "How do you usually get around your hometown?",
+      "What would you show a visitor in one day?",
+      "How is your hometown different from a big city?",
+      "How do you think your hometown will change in the future?"
+    ],
+    "position": 0
+  },
+  {
+    "id": "technology",
+    "title": "Technology in daily life",
+    "description": "Phones, apps and gadgets — how tech shapes your day.",
+    "imageKeywords": "smartphone,technology",
+    "questions": [
+      "How long have you had your phone?",
+      "Which app do you open first in the morning?",
+      "What do you use your phone for when you are bored?",
+      "How do you usually find a new place to eat?",
+      "What has technology made easier in your daily routine?",
+      "How do you keep track of the tasks you need to do?",
+      "Which website or app would be hardest to live without?",
+      "How has technology changed the way you keep in touch with friends?",
+      "Do you prefer typing messages or talking on the phone?",
+      "How much do people depend on technology in your country?"
+    ],
+    "position": 1
+  },
+  {
+    "id": "journey",
+    "title": "A memorable journey",
+    "description": "Tell the story of a trip you will never forget.",
+    "imageKeywords": "travel,beach",
+    "questions": [
+      "When was the last time you went on a trip?",
+      "Where did you go?",
+      "Who did you go with?",
+      "How long were you there?",
+      "What was the best part of the trip?",
+      "How did you travel there?",
+      "What did you eat that you had never tried before?",
+      "What was the hardest part of the trip?",
+      "What is one thing you would pack differently next time?",
+      "Do you prefer travelling alone or with other people?"
+    ],
+    "position": 2
+  },
+  {
+    "id": "work-from-home",
+    "title": "Working from home",
+    "description": "The good, the bad and the distracting side of remote work.",
+    "imageKeywords": "laptop,homeoffice",
+    "questions": [
+      "What do you usually do when you work from home?",
+      "How many days a week do you work from home now?",
+      "What do you do first when you start your day at home?",
+      "What do you like most about working from home?",
+      "What is the hardest part of a day at home?",
+      "How do you stay focused when you are at home?",
+      "What do you wear when you work from home?",
+      "How do your colleagues react when you work from home?",
+      "Which tasks are easier to do from home than in an office?",
+      "Do you think most people would be good at working from home?"
+    ],
+    "position": 3
+  },
+  {
+    "id": "healthy-habits",
+    "title": "Healthy habits",
+    "description": "Food, sleep and exercise — how you stay healthy.",
+    "imageKeywords": "salad,healthy",
+    "questions": [
+      "What did you eat this morning?",
+      "How much water do you drink in a day?",
+      "When do you usually exercise?",
+      "What kind of food do you eat most often?",
+      "How do you feel after a good night's sleep?",
+      "What is a healthy habit you have picked up recently?",
+      "What is your favourite way to relax?",
+      "Do you prefer cooking at home or eating out?",
+      "How would you describe your diet to a doctor?",
+      "Do you think people worry too much about healthy food?"
+    ],
+    "position": 4
+  },
+  {
+    "id": "social-media",
+    "title": "Social media",
+    "description": "Likes, posts and scrolling — is social media good for us?",
+    "imageKeywords": "socialmedia,phone",
+    "questions": [
+      "Which social media app do you use most?",
+      "How often do you open it in a day?",
+      "Who do you follow online that you actually know?",
+      "What do you usually share online?",
+      "How do you keep in touch with friends who live far away?",
+      "What do you do when you have nothing else to do?",
+      "What useful things have you found through social media?",
+      "Why do you think people share so much online?",
+      "Do you think people show their real lives online?",
+      "Do you think social media does more good or more harm?"
+    ],
+    "position": 5
+  },
+  {
+    "id": "shopping",
+    "title": "Shopping",
+    "description": "Whether it's groceries or luxury, let's have a conversation about shopping.",
+    "imageKeywords": "shopping,grocery",
+    "questions": [
+      "What is the last thing you bought?",
+      "How often do you go shopping?",
+      "Do you buy more when you are happy or when you are stressed?",
+      "Who do you usually shop with?",
+      "What do you buy most often - food, clothes or something else?",
+      "How do you decide that you really need something?",
+      "How do you keep track of what things cost?",
+      "What is the best thing about shopping in a real shop?",
+      "What do you think makes people buy things they don't need?",
+      "Is shopping better online or in person?"
+    ],
+    "position": 6
+  },
+  {
+    "id": "mock-interview",
+    "title": "Mock interview",
+    "description": "Interview questions about introducing yourself to an employer.",
+    "imageKeywords": "interview,office",
+    "questions": [
+      "Tell me a little about yourself?",
+      "What are you studying right now?",
+      "What is your biggest strength at work?",
+      "What kind of tasks do you enjoy most?",
+      "What is a weakness you are working on?",
+      "Why do you want to work in this field?",
+      "Tell me about a time you worked in a team?",
+      "How do you handle a difficult colleague?",
+      "What would you like to be doing in three years?",
+      "Why should we hire you?"
+    ],
+    "position": 7
+  },
+  {
+    "id": "food",
+    "title": "Food and cooking",
+    "description": "Favourite dishes, family recipes and what you can cook.",
+    "imageKeywords": "cooking,food",
+    "questions": [
+      "Which dish do you ask for most often?",
+      "Who taught you to cook?",
+      "What do you usually cook on a normal evening?",
+      "How long does your favourite dish take to make?",
+      "What ingredient do you always keep in the kitchen?",
+      "Do you prefer cooking for yourself or for other people?",
+      "What is the best meal you have ever eaten?",
+      "Which food from outside do you like most?",
+      "How has the food you eat changed since you were a child?",
+      "Do you think cooking is a useful skill for everyone to have?"
+    ],
+    "position": 8
+  },
+  {
+    "id": "movies",
+    "title": "Movies and TV",
+    "description": "The shows you binge and the films you recommend.",
+    "imageKeywords": "cinema,movie",
+    "questions": [
+      "What kind of films do you watch most?",
+      "When did you last watch a film at the cinema?",
+      "Which actor or actress do you like most?",
+      "What is a TV series you keep coming back to?",
+      "How do you decide what to watch?",
+      "Do you like films in your own language or in English?",
+      "Which film would you recommend to a friend?",
+      "Why do you think people like watching films?",
+      "Do you prefer a long film or a short one?",
+      "Do you think streaming has changed what people watch?"
+    ],
+    "position": 9
+  },
+  {
+    "id": "music",
+    "title": "Music",
+    "description": "What you listen to, when you listen and why it matters.",
+    "imageKeywords": "music,concert",
+    "questions": [
+      "What kind of music do you listen to most?",
+      "Who is your favourite singer?",
+      "What time of day do you listen to music most?",
+      "Do you listen to music while you work or study?",
+      "What is your favourite live performance?",
+      "Do you prefer listening at home or with headphones on the move?",
+      "How did you first get into this kind of music?",
+      "What is a song you never get tired of?",
+      "Does music help you when you feel stressed?",
+      "Do you think live music is better than recorded music?"
+    ],
+    "position": 10
+  },
+  {
+    "id": "sports",
+    "title": "Sports and fitness",
+    "description": "Games you play, teams you follow and staying active.",
+    "imageKeywords": "sports,running",
+    "questions": [
+      "Which sport did you play as a child?",
+      "How often do you exercise now?",
+      "Which sport is the most popular where you live?",
+      "What is your favourite sports team?",
+      "Where do you usually exercise?",
+      "Do you prefer playing a team sport or doing it alone?",
+      "What motivates you to keep active?",
+      "What is the most memorable match you have watched?",
+      "Do you think schools should spend more time on sport?",
+      "Is it better to exercise in a gym or outdoors?"
+    ],
+    "position": 11
+  },
+  {
+    "id": "family-friends",
+    "title": "Friends and family",
+    "description": "The people closest to you and the time you spend together.",
+    "imageKeywords": "family,friends",
+    "questions": [
+      "How often do you see your family?",
+      "Who in your family do you talk to most?",
+      "What do you usually do with your friends?",
+      "How did you meet your closest friend?",
+      "What is your family tradition?",
+      "How often do you meet up with your friends in person?",
+      "What quality do you value most in a friend?",
+      "How has your closest friend changed you?",
+      "Do you prefer a big group of friends or a few close ones?",
+      "Do you think family or friends are more important?"
+    ],
+    "position": 12
+  },
+  {
+    "id": "weekend",
+    "title": "Weekend plans",
+    "description": "How you relax, recharge and spend your days off.",
+    "imageKeywords": "weekend,park",
+    "questions": [
+      "What do you usually do on a Saturday morning?",
+      "How do you get to work on a Monday?",
+      "What do you do when you want to relax?",
+      "How do you usually spend a Sunday evening?",
+      "How do you decide what to do at the weekend?",
+      "What is something you always look forward to at the weekend?",
+      "Who do you spend most of your free time with?",
+      "Do you prefer staying in or going out at the weekend?",
+      "What would your perfect weekend look like?",
+      "How do you feel about the length of the weekend?"
+    ],
+    "position": 13
+  },
+  {
+    "id": "weather",
+    "title": "Weather and seasons",
+    "description": "Rainy days, hot summers and your favourite season.",
+    "imageKeywords": "rain,weather",
+    "questions": [
+      "What is the weather usually like where you live?",
+      "Which season are you looking forward to right now?",
+      "What do you do on a rainy day?",
+      "Which season is the best time of the year for you?",
+      "Does the weather change your plans often?",
+      "How do you dress differently in summer and winter?",
+      "What is the weather like in your home country right now?",
+      "How do you feel on a sunny day compared to a rainy one?",
+      "Would you rather live in a hot place or a cold place?",
+      "Do you think people talk too much about the weather?"
+    ],
+    "position": 14
+  },
+  {
+    "id": "books",
+    "title": "Books and reading",
+    "description": "Stories you love and how reading fits into your life.",
+    "imageKeywords": "books,library",
+    "questions": [
+      "When did you last read a book?",
+      "What kind of books do you read most?",
+      "How often do you read?",
+      "Do you read to learn things or to relax?",
+      "Do you prefer paper books or a screen?",
+      "Where do you usually read?",
+      "What is a book you have read more than once?",
+      "Who do you like to talk to about books?",
+      "Has a book ever changed how you think about something?",
+      "Do you think reading is better than watching?"
+    ],
+    "position": 15
+  },
+  {
+    "id": "learning-english",
+    "title": "Learning English",
+    "description": "Your English journey — what helps and what's hard.",
+    "imageKeywords": "study,classroom",
+    "questions": [
+      "When did you start learning English?",
+      "Who helped you start learning English?",
+      "What is the easiest part of English for you?",
+      "Which part of English takes you the most time?",
+      "How do you practise speaking at home?",
+      "How often do you study English?",
+      "Which apps do you use to learn English?",
+      "Which word in English do you find difficult to say?",
+      "What has improved most in your English since you started?",
+      "Do you think it is too late to learn a language as an adult?"
+    ],
+    "position": 16
+  },
+  {
+    "id": "dream-job",
+    "title": "Dream job",
+    "description": "The career you want and the steps to get there.",
+    "imageKeywords": "career,office",
+    "questions": [
+      "What job would you most like to have?",
+      "When did you first think about this job?",
+      "What do you currently do every day?",
+      "What do you enjoy about the work you do now?",
+      "What skills do you already have for this job?",
+      "What would you need to learn to get it?",
+      "Who inspired you to choose this path?",
+      "What would it mean for you to move abroad for this job?",
+      "How would you know you had reached your goal?",
+      "Do you think passion or money matters more when choosing a career?"
+    ],
+    "position": 17
+  },
+  {
+    "id": "environment",
+    "title": "Environment",
+    "description": "Pollution, climate and small actions that make a difference.",
+    "imageKeywords": "nature,forest",
+    "questions": [
+      "What do you usually do to protect the environment?",
+      "What did the most polluted place you have seen look like?",
+      "What is the biggest environmental problem in your area?",
+      "How do you usually get to work or school?",
+      "Do you try to waste less plastic or food?",
+      "How much do you know about climate change?",
+      "What can a person do on their own to help the planet?",
+      "Which natural place near you would you like to protect?",
+      "Should companies or individuals do more to reduce pollution?",
+      "Do you think protecting the environment should cost more money?"
+    ],
+    "position": 18
+  },
+  {
+    "id": "festivals",
+    "title": "Festivals and celebrations",
+    "description": "Eid, Pohela Boishakh and the celebrations you love.",
+    "imageKeywords": "festival,celebration",
+    "questions": [
+      "Which festival in your country means the most to you?",
+      "When in the year is it held?",
+      "Who do you usually celebrate it with?",
+      "What food do people eat on that day?",
+      "What new clothes do you wear for festivals?",
+      "What do you do on the morning of the festival?",
+      "How does your family prepare for it?",
+      "Which celebration do you remember most clearly?",
+      "Why do you think festivals are important?",
+      "Do you prefer festivals or quiet family days?"
+    ],
+    "position": 19
+  }
+]
