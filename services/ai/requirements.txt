@@ -11,3 +11,5 @@ python-dotenv==1.1.1
 wordfreq==3.1.1
 # Speech Analyzer: reads scoring_settings.yaml
 PyYAML==6.0.2
+# Speech Analyzer: MiniLM sentence meaning (relevance). ONNX, so no torch (~much smaller image)
+fastembed==0.10.0
