@@ -7,3 +7,5 @@ av==18.1.1
 # Role Play engine: calls the Gemini / Groq HTTP APIs, reads .env
 httpx==0.28.1
 python-dotenv==1.1.1
+# Speech Analyzer: how common a word is (vocabulary measures)
+wordfreq==3.1.1
