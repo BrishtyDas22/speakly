@@ -19,13 +19,13 @@ The learner's id is in the URL for now, as in the courses part. When login is bu
 
 ## Settings (environment)
 
-| Name | Default | Meaning |
-| --- | --- | --- |
-| `AI_SERVICE_URL` | `http://localhost:8000` | the AI service |
-| `SPEECH_AI_TIMEOUT_MS` | 300000 | how long to wait for one analysis |
-| `SPEECH_MIN_SECONDS` / `SPEECH_MAX_SECONDS` | 30 / 600 | allowed length of a recording |
-| `SPEECH_MAX_MB` | 50 | largest upload |
-| `SPEECH_AUDIO_DIR` | `storage/speech-audio` | where recordings are stored |
-| `SPEECH_SESSION_XP` | 100 | XP for a finished session (the real rule comes in the XP step) |
+| Name                                        | Default                 | Meaning                                                        |
+| ------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| `AI_SERVICE_URL`                            | `http://localhost:8000` | the AI service                                                 |
+| `SPEECH_AI_TIMEOUT_MS`                      | 300000                  | how long to wait for one analysis                              |
+| `SPEECH_MIN_SECONDS` / `SPEECH_MAX_SECONDS` | 30 / 600                | allowed length of a recording                                  |
+| `SPEECH_MAX_MB`                             | 50                      | largest upload                                                 |
+| `SPEECH_AUDIO_DIR`                          | `storage/speech-audio`  | where recordings are stored                                    |
+| `SPEECH_SESSION_XP`                         | 100                     | XP for a finished session (the real rule comes in the XP step) |
 
 Changing files in another part's folder needs a written "ok" from that owner in the PR.
