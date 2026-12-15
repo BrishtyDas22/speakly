@@ -1,4 +1,4 @@
-from app.core.fluency import speaking_rate_wpm
+from app.core.fluency import count_fillers, speaking_rate_wpm
 from app.core.transcribe import Word
 
 
@@ -14,6 +14,14 @@ def make_words(count: int, start: float, end: float) -> list[Word]:
         )
         for i in range(count)
     ]
+
+
+def words_from_text(text: str) -> list[Word]:
+    """Turn a sentence into words with made-up timings."""
+    return [Word(word=token, start=float(i), end=i + 0.5, prob=0.9) for i, token in enumerate(text.split())]
+
+
+# --- speaking rate ---
 
 
 def test_ten_words_in_five_seconds_is_120_wpm():
@@ -46,3 +54,54 @@ def test_zero_time_span_gives_zero():
         Word(word="b", start=1.0, end=1.0, prob=0.9),
     ]
     assert speaking_rate_wpm(words) == 0.0
+
+
+# --- fillers ---
+
+REAL_RECORDING = (
+    "Umm, okay, so, oh, my hometown is North Hindi. Uh, actually, it's a, "
+    "it's a small place in Bangladesh. Umm, I think it's a very nice place "
+    "because, you know, there are many trees and green fields. The people "
+    "are, um, very friendly and helpful. And, and I really like the "
+    "environment there. It's not, not crowded like Dhaka. Umm, sometimes I "
+    "go there to spend with my family. I don't know how to explain, but, "
+    "uh, I really feel good when I'm there. So, yeah, I love my hometown."
+)
+
+
+def test_real_recording_has_seven_fillers():
+    result = count_fillers(words_from_text(REAL_RECORDING))
+    assert result.total == 7
+    assert result.counts == {"umm": 3, "um": 1, "uh": 2, "you know": 1}
+
+
+def test_punctuation_and_case_are_ignored():
+    assert count_fillers(words_from_text("Umm, UH. Hmm!")).total == 3
+
+
+def test_stretched_sounds_are_counted():
+    assert count_fillers(words_from_text("ummm uhh hmmm erm er ahh")).total == 6
+
+
+def test_words_that_only_look_similar_are_not_counted():
+    text = "umbrella hummus human her ham uh-huh hum"
+    assert count_fillers(words_from_text(text)).total == 0
+
+
+def test_oh_is_not_a_filler():
+    assert count_fillers(words_from_text("Oh, I see")).total == 0
+
+
+def test_you_know_counts_once_as_a_phrase():
+    result = count_fillers(words_from_text("because, you know, it is far"))
+    assert result.counts == {"you know": 1}
+
+
+def test_you_or_know_alone_is_not_a_filler():
+    assert count_fillers(words_from_text("you can know that")).total == 0
+
+
+def test_no_words_gives_zero_fillers():
+    result = count_fillers([])
+    assert result.total == 0
+    assert result.counts == {}
