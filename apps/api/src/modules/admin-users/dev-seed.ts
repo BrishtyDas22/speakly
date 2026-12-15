@@ -25,7 +25,6 @@ async function seed(prisma: PrismaService): Promise<void> {
       data: {
         name: `${name} Seed`,
         email: `${name.toLowerCase()}@seed.test`,
-        passwordHash: "!", // cannot be used to log in
         teamId: teams[i % 4]?.id, // every fourth learner has no team
         reports: { create: reports },
       },

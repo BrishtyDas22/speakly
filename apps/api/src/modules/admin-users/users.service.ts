@@ -36,7 +36,7 @@ export class UsersService {
   async detail(id: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, role: "user" },
-      // Named columns only, so passwordHash is never read.
+      // Named columns only, so inviteTokenHash is never read.
       select: {
         id: true,
         name: true,

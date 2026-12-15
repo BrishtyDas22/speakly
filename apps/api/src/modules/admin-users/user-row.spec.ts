@@ -4,8 +4,14 @@ const user = (reports: Parameters<typeof toUserRow>[0]["reports"]) => ({
   id: "u1",
   name: "Maria",
   email: "maria@seed.test",
-  passwordHash: "!",
+  emailVerified: false,
+  image: null,
   role: "user" as const,
+  status: "active" as const,
+  source: "self_signup" as const,
+  invitedAt: null,
+  inviteTokenHash: "secret-hash",
+  joinedAt: null,
   avatarColor: "#087c91",
   teamId: null,
   createdAt: new Date("2026-01-01"),
@@ -34,8 +40,8 @@ it("a user with no reports", () => {
   expect(toUserRow(user([]))).toMatchObject({ level: null, improvement: null, activities: 0, xp: 0, lastActive: null });
 });
 
-it("derives a missing level from the IELTS band, and does not send the password hash", () => {
+it("derives a missing level from the IELTS band, and does not send the invite token hash", () => {
   const row = toUserRow(user([{ createdAt: new Date("2026-01-01"), xp: 0, ielts: 7, level: null }]));
   expect(row.level).toEqual({ cefr: "C1", ielts: 7 });
-  expect(row).not.toHaveProperty("passwordHash");
+  expect(row).not.toHaveProperty("inviteTokenHash");
 });

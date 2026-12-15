@@ -31,7 +31,7 @@ export function toUserRow(u: Learner): UserRow {
   const first = scored[0];
   const latest = scored.at(-1);
   return {
-    // Field by field, so a column like passwordHash can never reach the response.
+    // Field by field, so a column like inviteTokenHash can never reach the response.
     id: u.id,
     name: u.name,
     email: u.email,
