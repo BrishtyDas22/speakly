@@ -32,12 +32,19 @@ from .vocabulary_feedback import build_vocabulary_feedback
 PLACEHOLDER_BAND = 6.0  # IELTS-scale value used for a criterion that is not measured yet
 NOT_ESTIMATED = ["fluency", "pronunciation", "tune", "politeness", "confidence"]
 NOT_ESTIMATED_REASON = "Not measured yet."
+MIN_SPOKEN_WORDS = 5  # fewer real words than this means nobody spoke (Whisper writes "..." for silence)
 PAUSE_SECONDS = 0.7  # a gap between two words longer than this is a long pause (as in the web FluencyStats)
 
 
 def _first_sentence(text: str) -> str:
     """The first sentence of a feedback text, as one line for a skill card (with a single full stop)."""
     return text.split(". ")[0].rstrip(".") + "."
+
+
+def has_speech(transcript: Transcript) -> bool:
+    """True when the recording has real spoken words. Silence or noise can come back as a few "..." or "." words."""
+    spoken = sum(1 for w in transcript.words if any(ch.isalpha() for ch in w.word))
+    return spoken >= MIN_SPOKEN_WORDS
 
 
 def _percent(band: float) -> int:

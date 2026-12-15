@@ -11,7 +11,7 @@ from fastapi import APIRouter, Form, HTTPException, UploadFile
 from app.core.audio import AudioConversionError, to_wav_16k_mono
 from app.core.grammar import GrammarUnavailable
 from app.core.transcribe import Transcript, transcribe
-from app.speech_analyzer.analyze import analyze_answer
+from app.speech_analyzer.analyze import analyze_answer, has_speech
 
 router = APIRouter()
 
@@ -46,7 +46,7 @@ def analyze_audio(
         raise HTTPException(status_code=422, detail="questions must be a JSON list of strings.") from error
 
     transcript = transcribe_audio(file)
-    if not transcript.words:
+    if not has_speech(transcript):
         raise HTTPException(status_code=422, detail="No speech was found in the recording.")
     try:
         return analyze_answer(transcript, topic, description, question_list)

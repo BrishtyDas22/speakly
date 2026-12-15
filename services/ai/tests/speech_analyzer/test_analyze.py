@@ -14,7 +14,13 @@ TEXT = "My hometown is Sylhet. It is famous for tea. I like the food there."
 
 
 def transcript() -> Transcript:
-    words = [Word("My", 0.0, 0.3, 0.9), Word("um", 1.5, 1.8, 0.8), Word("hometown", 1.9, 2.4, 0.9)]
+    words = [
+        Word("My", 0.0, 0.3, 0.9),
+        Word("um", 1.5, 1.8, 0.8),
+        Word("hometown", 1.9, 2.4, 0.9),
+        Word("is", 2.5, 2.7, 0.9),
+        Word("Sylhet", 2.8, 3.2, 0.9),
+    ]
     return Transcript(text=TEXT, words=words, duration=30.0)
 
 
@@ -162,3 +168,27 @@ def test_the_overall_card_does_not_name_a_stand_in_criterion(monkeypatch):
     text = " ".join(f["text"] for f in feedback if f["title"] in ("Overall", "Your strongest area"))
     assert "fluency" not in text.lower()
     assert "pronunciation" not in text.lower()
+
+
+def test_a_few_dots_from_a_silent_recording_are_not_speech():
+    dots = [Word("...", 0.0, 2.0, 0.0), Word("...", 33.0, 35.0, 0.0)]
+
+    assert analyze.has_speech(Transcript(text="... ...", words=dots, duration=35.0)) is False
+
+
+def test_real_words_count_as_speech():
+    short = [Word("Yes", 0.0, 0.3, 0.9), Word("okay", 0.4, 0.8, 0.9)]
+    assert analyze.has_speech(Transcript(text="Yes okay", words=short, duration=1.0)) is False  # only 2 words
+    words = [Word(w, i, i + 0.5, 0.9) for i, w in enumerate("I like my hometown very much".split())]
+    assert analyze.has_speech(Transcript(text="I like my hometown very much", words=words, duration=5.0)) is True
+
+
+def test_endpoint_rejects_a_recording_with_only_dots(monkeypatch):
+    dots = [Word("...", 0.0, 2.0, 0.0), Word("...", 33.0, 35.0, 0.0)]
+    monkeypatch.setattr(speech_analyzer, "to_wav_16k_mono", lambda source, target: target)
+    monkeypatch.setattr(speech_analyzer, "transcribe", lambda wav, vad_filter: Transcript("... ...", dots, 35.0))
+
+    response = client.post("/speech/analyze", files=FILES, data=FORM)
+
+    assert response.status_code == 422
+    assert "No speech" in response.json()["detail"]
