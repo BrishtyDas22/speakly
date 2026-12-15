@@ -59,7 +59,7 @@
 ### 1.5 Answer-depth rule and nudges
 
 - **FR-5.1:** After each attempt the engine decides: `nudge` (ask again on the same question), `next` (move to the next main question) or `complete` (last main question accepted).
-- **FR-5.2:** For an `explain` question, an attempt is **sufficient** only if all are true: the server-measured speaking time is at least `min_seconds`; the answer contains the main answer and a reason or detail (LLM check on the browser transcript); and the answer is on-topic and understandable.
+- **FR-5.2:** For an `explain` question, an attempt is **sufficient** only if all are true: the server-measured speaking time is at least `min_seconds` **or** the transcript has at least `MIN_EXPLAIN_WORDS` words (default 55, so a fast speaker is not penalised); the answer contains the main answer and a reason or detail (LLM check on the browser transcript); and the answer is on-topic and understandable.
 - **FR-5.3:** For a `short` question, an attempt is sufficient if it is on-topic and has at least 4 words (or is clearly a valid short answer).
 - **FR-5.4:** If an attempt is not sufficient and fewer than **2 nudges** have been used on this question, the engine returns a `nudge`: one friendly sentence on the same question that refers to the learner's own answer and asks for the missing part (for example "That's nice. Why do you prefer villages?").
 - **FR-5.5:** The answer quality classes are `ok`, `too_short`, `no_reason`, `off_topic`, `unintelligible`. Each non-`ok` class produces a matching nudge (simpler rephrase, ask for a reason, steer back, ask to repeat).
@@ -212,17 +212,17 @@ N is 5 in both modes: warm_up, warm_up, explanation, explanation, ending. From q
 
 ### 3.6 Depth-rule behavior
 
-| Situation                                                        | Engine decision                        |
-| ---------------------------------------------------------------- | -------------------------------------- |
-| `explain`, time at least `min_seconds`, reason present, on-topic | `next` / `complete`                    |
-| `explain`, "I like villages" (3 s, no reason)                    | `nudge`: "Why do you prefer villages?" |
-| `explain`, 30 s but no reason                                    | `nudge`: ask for the reason            |
-| `explain`, reason present but 10 s                               | `nudge`: ask to say more               |
-| `short`, on-topic, 4 or more words                               | `next` / `complete`                    |
-| "I don't know" / fewer than 4 words                              | `nudge`: simpler rephrase              |
-| Off-topic                                                        | `nudge`: steer back                    |
-| Empty or garbled transcript                                      | `nudge`: ask to repeat                 |
-| 2 nudges already used                                            | `next` / `complete` (forced)           |
+| Situation                                                                                              | Engine decision                        |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `explain`, time at least `min_seconds` or words at least `MIN_EXPLAIN_WORDS`, reason present, on-topic | `next` / `complete`                    |
+| `explain`, "I like villages" (3 s, no reason)                                                          | `nudge`: "Why do you prefer villages?" |
+| `explain`, 30 s but no reason                                                                          | `nudge`: ask for the reason            |
+| `explain`, reason present but 10 s                                                                     | `nudge`: ask to say more               |
+| `short`, on-topic, 4 or more words                                                                     | `next` / `complete`                    |
+| "I don't know" / fewer than 4 words                                                                    | `nudge`: simpler rephrase              |
+| Off-topic                                                                                              | `nudge`: steer back                    |
+| Empty or garbled transcript                                                                            | `nudge`: ask to repeat                 |
+| 2 nudges already used                                                                                  | `next` / `complete` (forced)           |
 
 ### 3.7 Failure behavior
 
@@ -382,7 +382,7 @@ Names are a proposal; align them with the frontend's existing calls if any. The 
   "answer_quality": "ok", "depth": { "duration_ok": true, "has_reason": true }, "meta": { ... } }
 ```
 
-Rules: the engine applies the time rule in code from `answer.duration_s` and `min_seconds`; the LLM decides `has_reason` and the answer quality class.
+Rules: the engine applies the speech rule in code: `answer.duration_s >= min_seconds` or word count `>= MIN_EXPLAIN_WORDS`; the LLM decides `has_reason` and the answer quality class.
 
 **Other:** `GET /v1/roleplay/health` for service and provider status. Errors: `{ "error": { "code": "INVALID_REQUEST", "message": "..." } }`. If providers are down, a static fallback is still returned with HTTP 200.
 
@@ -517,6 +517,7 @@ model UserTopicHistory {
 | `LLM_PROVIDER_ORDER`, `LLM_TIMEOUT_MS`                              | Engine          | `gemini,groq`; 8000                        |
 | `ENGINE_SERVICE_KEY`                                                | Engine, backend | Service-to-service authentication          |
 | `MIN_EXPLAIN_SECONDS`                                               | Engine, backend | 25                                         |
+| `MIN_EXPLAIN_WORDS`                                                 | Engine, backend | 55 (same value in both services)           |
 | `MAX_NUDGES_PER_QUESTION`                                           | Backend, Engine | 2                                          |
 | `ENGINE_URL`, `ENGINE_TIMEOUT_MS`                                   | Backend         | Engine address; 10000                      |
 | `DATABASE_URL`                                                      | Backend         | PostgreSQL connection                      |
