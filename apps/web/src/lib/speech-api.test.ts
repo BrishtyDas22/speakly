@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Recording, Report } from "./types";
+import { submitToApi } from "./speech-api";
+
+const recording: Recording = { url: "blob:rec", durationSec: 61.4 };
+const report = { id: "r1", topic: "Your hometown", ielts: 6.5 } as unknown as Report;
+
+const json = (status: number, body: unknown) => ({ ok: status < 300, status, json: () => Promise.resolve(body) });
+
+/** The first call reads the recording; the others are the API. */
+function stubFetch(...apiAnswers: ReturnType<typeof json>[]) {
+  const api = vi.fn();
+  for (const a of apiAnswers) api.mockResolvedValueOnce(a);
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "blob:rec" ? Promise.resolve({ blob: () => Promise.resolve(new Blob(["x"])) }) : api(url, init),
+  );
+  return api;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("submitToApi", () => {
+  it("uploads the recording, waits and returns the report with the local audio", async () => {
+    vi.useFakeTimers();
+    const api = stubFetch(
+      json(202, { id: "s1", status: "queued" }),
+      json(200, { id: "s1", status: "processing" }),
+      json(200, { id: "s1", status: "done", report }),
+    );
+
+    const promise = submitToApi({ userId: "u1", speechTopicId: "hometown", recording });
+    await vi.advanceTimersByTimeAsync(5000);
+    const result = await promise;
+
+    const [url, init] = api.mock.calls[0];
+    expect(url).toMatch(/\/users\/u1\/speech\/sessions$/);
+    const form = (init as RequestInit).body as FormData;
+    expect(form.get("speechTopicId")).toBe("hometown");
+    expect(form.get("durationSec")).toBe("61");
+    expect(result).toMatchObject({ id: "r1", ielts: 6.5, audio: { url: "blob:rec", durationSec: 61.4 } });
+  });
+
+  it("throws the reason when the analysis fails", async () => {
+    stubFetch(
+      json(202, { id: "s1", status: "failed", errorMessage: "We could not hear any speech in the recording." }),
+    );
+
+    await expect(submitToApi({ userId: "u1", speechTopicId: "hometown", recording })).rejects.toThrow(
+      "We could not hear any speech",
+    );
+  });
+
+  it("throws the API's own message when the upload is refused", async () => {
+    stubFetch(json(400, { message: "The recording must be between 30 and 600 seconds long." }));
+
+    await expect(submitToApi({ userId: "u1", speechTopicId: "hometown", recording })).rejects.toThrow("between 30");
+  });
+
+  it("asks for a recording first when there is none", async () => {
+    await expect(
+      submitToApi({ userId: "u1", speechTopicId: "hometown", recording: { url: null, durationSec: 40 } }),
+    ).rejects.toThrow("no audio");
+  });
+});

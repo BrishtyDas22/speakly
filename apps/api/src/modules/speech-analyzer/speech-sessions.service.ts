@@ -48,7 +48,10 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
   }
 
   async get(userId: string, id: string): Promise<SessionDto> {
-    const row = await this.db.speechSession.findFirst({ where: { id, userId } });
+    const row = await this.db.speechSession.findFirst({
+      where: { id, userId },
+      include: { report: { include: { questions: true } } },
+    });
     if (!row) throw new NotFoundException("Session not found.");
     return toSessionDto(row);
   }

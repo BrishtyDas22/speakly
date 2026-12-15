@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import type { Prisma, SpeechSession } from "../../generated/prisma/client";
+import type { Prisma, Report, ReportQuestion, SpeechSession } from "../../generated/prisma/client";
 import { speechConfig } from "./speech.config";
 
 export interface CreateInput {
@@ -18,9 +18,11 @@ export interface SessionDto {
   retryCount: number;
   reportId: string | null;
   createdAt: string;
+  /** Only when status is done */
+  report?: ReturnType<typeof toReportDto>;
 }
 
-export function toSessionDto(row: SpeechSession): SessionDto {
+export function toSessionDto(row: SpeechSession & { report?: ReportRow | null }): SessionDto {
   return {
     id: row.id,
     status: row.status,
@@ -31,6 +33,7 @@ export function toSessionDto(row: SpeechSession): SessionDto {
     retryCount: row.retryCount,
     reportId: row.reportId,
     createdAt: row.createdAt.toISOString(),
+    ...(row.report ? { report: toReportDto(row.report) } : {}),
   };
 }
 
@@ -84,5 +87,41 @@ export function parseAnalysis(body: unknown): Analysis | null {
     fixes,
     feedback,
     timedWords,
+  };
+}
+
+/** A saved report as the web app's `Report` type (apps/web/src/lib/types.ts). `audio` is added by the browser. */
+export type ReportRow = Report & { questions: ReportQuestion[] };
+
+export function toReportDto(row: ReportRow) {
+  return {
+    id: row.id,
+    userId: row.userId,
+    type: row.type,
+    topic: row.topicTitle,
+    date: row.createdAt.toISOString(),
+    durationSec: row.durationSec,
+    xp: row.xp,
+    audio: null,
+    level: row.level,
+    ielts: row.ielts,
+    toefl: row.toefl,
+    criteria: row.criteria,
+    skills: row.skills,
+    questions: [...row.questions]
+      .sort((a, b) => a.position - b.position)
+      .map((q) => ({
+        question: q.question,
+        answered: q.answered,
+        audioUrl: q.audioUrl,
+        durationSec: q.durationSec,
+        transcript: q.transcript,
+      })),
+    tips: row.tips,
+    toeflDetail: row.toeflDetail,
+    cefrDetail: row.cefrDetail,
+    fixes: row.fixes,
+    feedback: row.feedback,
+    timedWords: row.timedWords,
   };
 }

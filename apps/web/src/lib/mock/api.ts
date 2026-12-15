@@ -19,6 +19,7 @@ import {
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
 import { answerRealChat, createRealChat, ROLEPLAY_REAL } from "../roleplay-api";
+import { SPEECH_REAL, submitToApi } from "../speech-api";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -217,6 +218,15 @@ export const speechApi = {
     courseId?: string;
     topicId?: string;
   }) => {
+    // One of the 20 Speech Analyzer topics (not a course topic): the API analyses it and saves the real report.
+    const speechTopicId = input.courseId ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
+    if (SPEECH_REAL && speechTopicId) {
+      const real = await submitToApi({ userId: input.userId, speechTopicId, recording: input.recording });
+      const realDb = getDb();
+      realDb.reports.push(real); // the report page and the history read reports from here
+      saveDb();
+      return real;
+    }
     const transcript = await transcribeRecording(input.recording);
     const db = getDb();
     const report: Report = {
