@@ -130,6 +130,7 @@ def next_question(
     next_stage: str | None,
     duration_ok: bool,
     min_seconds: int,
+    min_words: int,
     word_count: int,
     max_nudges: int,
 ) -> str:
@@ -155,7 +156,7 @@ The question the learner just answered ({cq.type}-type): {cq.text}
 The learner's answer: <learner>{clean(req.answer.transcript)}</learner>
 
 Measured facts (trust them):
-- speaking time: {req.answer.duration_s:.1f} seconds; required for an explanation question: {min_seconds} seconds (met: {str(duration_ok).lower()})
+- speaking time: {req.answer.duration_s:.1f} seconds; required for an explanation question: {min_seconds} seconds or {min_words} words (met: {str(duration_ok).lower()})
 - word count: {word_count}
 - nudges already used on this question: {req.nudges_used_this_question} of {max_nudges}
 
