@@ -70,6 +70,39 @@ STOPWORDS = frozenset(
         "from",
     }
 )
+# Linkers that clearly connect two ideas: "however", "for example", "as a result".
+STRONG_LINKERS: tuple[tuple[str, ...], ...] = (
+    ("however",),
+    ("therefore",),
+    ("moreover",),
+    ("furthermore",),
+    ("although",),
+    ("though",),
+    ("because",),
+    ("since",),
+    ("while",),
+    ("whereas",),
+    ("instead",),
+    ("besides",),
+    ("meanwhile",),
+    ("finally",),
+    ("firstly",),
+    ("secondly",),
+    ("also",),
+    ("for", "example"),
+    ("for", "instance"),
+    ("in", "addition"),
+    ("as", "a", "result"),
+    ("on", "the", "other", "hand"),
+    ("in", "fact"),
+    ("after", "that"),
+    ("first", "of", "all"),
+    ("in", "conclusion"),
+    ("as", "well", "as"),
+    ("such", "as"),
+)
+# Linkers that are often plain words or filler: "and", "but", "so", "then", "or".
+WEAK_LINKERS: tuple[tuple[str, ...], ...] = (("and",), ("but",), ("so",), ("then",), ("or",))
 
 
 @dataclass
@@ -88,6 +121,14 @@ class RepetitionCount:
 class SelfCorrectionCount:
     total: int
     examples: list[str]
+
+
+@dataclass
+class LinkerCount:
+    strong: dict[str, int]
+    weak: dict[str, int]
+    total_strong: int
+    total_weak: int
 
 
 def speaking_rate_wpm(words: Sequence[Word]) -> float:
@@ -237,3 +278,61 @@ def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
             examples.append(" ".join(marker))
         index = end
     return SelfCorrectionCount(total=total, examples=examples)
+
+
+def _match_linker(tokens: list[str], index: int) -> tuple[tuple[str, ...], bool] | None:
+    """Longest linker starting at `index`, if any: (linker, is_strong).
+
+    Strong linkers are tried first, then weak ones. Within each list the
+    longest match wins, so "as well as" is one linker, not "as" plus "well".
+    """
+    best: tuple[tuple[str, ...], bool] | None = None
+    for linker in STRONG_LINKERS:
+        if tuple(tokens[index : index + len(linker)]) == linker:
+            if best is None or len(linker) > len(best[0]):
+                best = (linker, True)
+    for linker in WEAK_LINKERS:
+        if tuple(tokens[index : index + len(linker)]) == linker:
+            if best is None or len(linker) > len(best[0]):
+                best = (linker, False)
+    return best
+
+
+def count_linkers(words: Sequence[Word]) -> LinkerCount:
+    """Count linkers: strong ones like "however" and weak ones like "and".
+
+    Longest match wins, so "for example" is one strong linker, not "for" plus
+    "example". An immediate repeat of the same weak linker counts once, so
+    "and, and" is one linker, not a repetition counted twice.
+
+    This count is approximate: "so", "and" and "but" are often filler or plain
+    words rather than real linkers. Ranking how good a link is done later in
+    the band step, not here.
+    """
+    tokens = [token for token in (_clean(word.word) for word in words) if token and not FILLER_SOUND.match(token)]
+    strong: Counter[str] = Counter()
+    weak: Counter[str] = Counter()
+    index = 0
+    while index < len(tokens):
+        found = _match_linker(tokens, index)
+        if found is None:
+            index += 1
+            continue
+        linker, is_strong = found
+        text = " ".join(linker)
+        if is_strong:
+            strong[text] += 1
+            index += len(linker)
+            continue
+        # Collapse an immediate repeat of the same weak linker: "and, and".
+        end = index + len(linker)
+        while tuple(tokens[end : end + len(linker)]) == linker:
+            end += len(linker)
+        weak[text] += 1
+        index = end
+    return LinkerCount(
+        strong=dict(strong),
+        weak=dict(weak),
+        total_strong=sum(strong.values()),
+        total_weak=sum(weak.values()),
+    )

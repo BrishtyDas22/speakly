@@ -1,5 +1,6 @@
 from app.core.fluency import (
     count_fillers,
+    count_linkers,
     count_repetitions,
     count_self_corrections,
     speaking_rate_wpm,
@@ -248,3 +249,100 @@ def test_no_words_gives_zero_self_corrections():
     result = count_self_corrections([])
     assert result.total == 0
     assert result.examples == []
+
+
+# --- linkers ---
+
+REC12_TEXT = (
+    "So, recently I have been trying to improve my English because, you know, "
+    "it is very important for my career. Moreover, I have started reading books "
+    "every day, and I also watch documentaries in English. However, it is not "
+    "easy, so I keep practicing. For example, I can now understand simple "
+    "podcasts. In addition, I am learning new words every week. As a result, "
+    "my confidence has improved a lot, and I want to keep going."
+)
+
+
+def test_single_word_strong_linker_is_counted():
+    result = count_linkers(words_from_text("however"))
+    assert result.strong == {"however": 1}
+    assert result.total_strong == 1
+
+
+def test_multi_word_strong_linker_is_counted():
+    result = count_linkers(words_from_text("for example"))
+    assert result.strong == {"for example": 1}
+    assert result.total_strong == 1
+
+
+def test_long_strong_linker_is_counted():
+    result = count_linkers(words_from_text("on the other hand"))
+    assert result.strong == {"on the other hand": 1}
+    assert result.total_strong == 1
+
+
+def test_three_word_strong_linker_is_counted():
+    result = count_linkers(words_from_text("as a result"))
+    assert result.strong == {"as a result": 1}
+    assert result.total_strong == 1
+
+
+def test_longest_match_wins_for_as_well_as():
+    result = count_linkers(words_from_text("as well as"))
+    assert result.strong == {"as well as": 1}
+    assert result.weak == {}
+
+
+def test_weak_linkers_are_counted():
+    result = count_linkers(words_from_text("I was tired but I went and then I slept"))
+    assert result.weak == {"but": 1, "and": 1, "then": 1}
+    assert result.total_weak == 3
+
+
+def test_repeated_weak_linker_counts_once():
+    result = count_linkers(words_from_text("and, and"))
+    assert result.weak == {"and": 1}
+    assert result.total_weak == 1
+
+
+def test_filler_inside_a_linker_phrase_does_not_break_it():
+    result = count_linkers(words_from_text("for, uh, example"))
+    assert result.strong == {"for example": 1}
+    assert result.total_strong == 1
+
+
+def test_linker_case_and_punctuation_are_ignored():
+    result = count_linkers(words_from_text("However, I agree"))
+    assert result.strong == {"however": 1}
+    assert result.total_strong == 1
+
+
+def test_because_and_also_are_strong_linkers():
+    result = count_linkers(words_from_text("because it matters, and also I agree"))
+    assert result.strong == {"because": 1, "also": 1}
+    assert result.total_strong == 2
+
+
+def test_text_without_linkers_gives_zero():
+    result = count_linkers(words_from_text("I like tea"))
+    assert result.total_strong == 0
+    assert result.total_weak == 0
+    assert result.strong == {}
+    assert result.weak == {}
+
+
+def test_no_words_gives_zero_linkers():
+    result = count_linkers([])
+    assert result.total_strong == 0
+    assert result.total_weak == 0
+    assert result.strong == {}
+    assert result.weak == {}
+
+
+def test_real_transcript_linkers():
+    result = count_linkers(words_from_text(REC12_TEXT))
+    assert result.total_strong == 7
+    assert result.strong["because"] == 1
+    assert result.strong["for example"] == 1
+    assert result.total_weak == 4
+    assert result.weak == {"so": 2, "and": 2}
