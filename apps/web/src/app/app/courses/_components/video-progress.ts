@@ -37,10 +37,13 @@ export function applyTick(
   const percent = durationSec > 0 ? Math.min(100, (positionSec / durationSec) * 100) : prev.percent;
   const reached = Math.max(prev.percent, ended ? 100 : percent);
   const completed = prev.status === "completed" || reached >= COMPLETE_AT || ended;
+  // The player reports once more when the page is left. After a full watch that
+  // position is the end of the video, which must not become the resume point.
+  const atEnd = durationSec > 0 && positionSec >= durationSec - 1;
   return {
     status: completed ? "completed" : "in_progress",
     // after a full watch, start from the beginning next time
-    watchedSec: ended ? 0 : Math.floor(positionSec),
+    watchedSec: ended || atEnd ? 0 : Math.floor(positionSec),
     percent: Math.round(reached),
     watchCount: prev.watchCount + (ended ? 1 : 0),
     lastWatchedAt: now.toISOString(),
@@ -63,5 +66,9 @@ export function loadProgress(userId: string, lessonId: string): VideoProgress {
 export function saveProgress(userId: string, lessonId: string, p: VideoProgress) {
   const all = readAll();
   all[progressKey(userId, lessonId)] = p;
-  window.localStorage.setItem(KEY, JSON.stringify(all));
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    /* storage full or blocked: progress just stays in memory for this visit */
+  }
 }

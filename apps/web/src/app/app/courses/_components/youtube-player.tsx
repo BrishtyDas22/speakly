@@ -35,7 +35,7 @@ let apiPromise: Promise<YTNamespace> | null = null;
 function loadYouTubeApi(): Promise<YTNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!apiPromise) {
-    apiPromise = new Promise((resolve) => {
+    apiPromise = new Promise((resolve, reject) => {
       const prev = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         prev?.();
@@ -43,6 +43,11 @@ function loadYouTubeApi(): Promise<YTNamespace> {
       };
       const s = document.createElement("script");
       s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = () => {
+        s.remove();
+        apiPromise = null; // let the next try load the script again
+        reject(new Error("YouTube player script failed to load"));
+      };
       document.head.appendChild(s);
     });
   }
@@ -58,6 +63,14 @@ function readSaved<T>(key: string, fallback: T): T {
     return v === null ? fallback : (JSON.parse(v) as T);
   } catch {
     return fallback;
+  }
+}
+
+function saveSetting(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: the choice just won't be remembered */
   }
 }
 
@@ -126,62 +139,66 @@ export function YouTubePlayer({ videoId, title, startSec, onProgress }: Props) {
       clearInterval(uiTimer);
     };
 
-    loadYouTubeApi().then((YT) => {
-      if (cancelled || !hostRef.current) return;
-      const mount = document.createElement("div");
-      hostRef.current.replaceChildren(mount);
-      player = new YT.Player(mount, {
-        videoId,
-        host: "https://www.youtube-nocookie.com",
-        playerVars: {
-          controls: 0,
-          disablekb: 1,
-          fs: 0,
-          rel: 0,
-          iv_load_policy: 3,
-          playsinline: 1,
-          autoplay: resume ? 1 : 0,
-          start: Math.floor(begin),
-          cc_load_policy: captions ? 1 : 0,
-          cc_lang_pref: "en",
-          hl: "en",
-        },
-        events: {
-          onReady: () => {
-            playerRef.current = player;
-            player?.setPlaybackRate(rateRef.current);
-            setDur(player?.getDuration() ?? 0);
-            setReady(true);
+    loadYouTubeApi()
+      .then((YT) => {
+        if (cancelled || !hostRef.current) return;
+        const mount = document.createElement("div");
+        hostRef.current.replaceChildren(mount);
+        player = new YT.Player(mount, {
+          videoId,
+          host: "https://www.youtube-nocookie.com",
+          playerVars: {
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            rel: 0,
+            iv_load_policy: 3,
+            playsinline: 1,
+            autoplay: resume ? 1 : 0,
+            start: Math.floor(begin),
+            cc_load_policy: captions ? 1 : 0,
+            cc_lang_pref: "en",
+            hl: "en",
           },
-          onStateChange: (e) => {
-            if (e.data === PLAYING) {
-              played = true;
-              playingRef.current = true;
-              setPlaying(true);
-              stopTimers();
-              saveTimer = setInterval(() => report(false), 10_000);
-              uiTimer = setInterval(() => {
-                if (!player) return;
-                posRef.current = player.getCurrentTime();
-                setPos(posRef.current);
-                setDur(player.getDuration());
-              }, 500);
-            } else if (e.data === PAUSED || e.data === ENDED) {
-              playingRef.current = false;
-              setPlaying(false);
-              stopTimers();
-              if (e.data === PAUSED) report(false);
-              // YouTube can fire ENDED twice: count one full watch only
-              else if (Date.now() - lastEnd > 5000) {
-                lastEnd = Date.now();
-                report(true);
+          events: {
+            onReady: () => {
+              playerRef.current = player;
+              player?.setPlaybackRate(rateRef.current);
+              setDur(player?.getDuration() ?? 0);
+              setReady(true);
+            },
+            onStateChange: (e) => {
+              if (e.data === PLAYING) {
+                played = true;
+                playingRef.current = true;
+                setPlaying(true);
+                stopTimers();
+                saveTimer = setInterval(() => report(false), 10_000);
+                uiTimer = setInterval(() => {
+                  if (!player) return;
+                  posRef.current = player.getCurrentTime();
+                  setPos(posRef.current);
+                  setDur(player.getDuration());
+                }, 500);
+              } else if (e.data === PAUSED || e.data === ENDED) {
+                playingRef.current = false;
+                setPlaying(false);
+                stopTimers();
+                if (e.data === PAUSED) report(false);
+                // YouTube can fire ENDED twice: count one full watch only
+                else if (Date.now() - lastEnd > 5000) {
+                  lastEnd = Date.now();
+                  report(true);
+                }
               }
-            }
+            },
+            onError: () => setFailed(true),
           },
-          onError: () => setFailed(true),
-        },
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       });
-    });
 
     const onHide = () => {
       if (document.visibilityState === "hidden") report(false);
@@ -221,11 +238,11 @@ export function YouTubePlayer({ videoId, title, startSec, onProgress }: Props) {
     playerRef.current?.setPlaybackRate(r);
     rateRef.current = r;
     setRate(r);
-    window.localStorage.setItem(RATE_KEY, JSON.stringify(r));
+    saveSetting(RATE_KEY, r);
   };
 
   const toggleCaptions = () => {
-    window.localStorage.setItem(CC_KEY, JSON.stringify(!captions));
+    saveSetting(CC_KEY, !captions);
     // the player is rebuilt with the new caption setting
     setFailed(false);
     setReady(false);

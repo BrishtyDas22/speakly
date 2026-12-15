@@ -33,6 +33,14 @@ describe("applyTick", () => {
     expect(back.watchedSec).toBe(10);
   });
 
+  it("keeps resuming from 0 when the page is left at the end of a finished video", () => {
+    const done = applyTick(emptyProgress(), 120, 120, true, now);
+    const leave = applyTick(done, 119.6, 120, false, now);
+    expect(leave.watchedSec).toBe(0);
+    expect(leave.watchCount).toBe(1);
+    expect(leave.status).toBe("completed");
+  });
+
   it("keeps the old percent when the duration is unknown", () => {
     const p = applyTick({ ...emptyProgress(), percent: 40 }, 50, 0, false, now);
     expect(p.percent).toBe(40);
