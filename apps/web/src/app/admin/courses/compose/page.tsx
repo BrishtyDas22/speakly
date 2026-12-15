@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
+import { courseAdminApi } from "@/lib/courses-api";
 import { adminApi } from "@/lib/mock/api";
 import type { Lesson } from "@/lib/types";
 
@@ -21,7 +22,7 @@ interface PickedLesson {
 export default function ComposeCoursePage() {
   const router = useRouter();
   const toast = useToast();
-  const all = useQuery(() => adminApi.allLessons(), []);
+  const all = useQuery(() => courseAdminApi.allLessons(), []);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<PickedLesson[]>([]);
   const [name, setName] = useState("");
@@ -61,7 +62,7 @@ export default function ComposeCoursePage() {
   const save = async () => {
     setSaving(true);
     try {
-      await adminApi.saveCourse({
+      await courseAdminApi.saveCourse({
         name: name.trim(),
         description: desc.trim(),
         builtWith: "composed",
