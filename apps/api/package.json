@@ -59,7 +59,7 @@
     },
     "testEnvironment": "node",
     "transformIgnorePatterns": [
-      "node_modules/(?!(\\.pnpm/)?(better-auth|@better-auth|@better-fetch|nanostores|jose|@noble|better-call|rou3|defu)[^/]*)"
+      "node_modules/(?!(\\.pnpm/)?(better-auth|@better-auth|@better-fetch|nanostores|jose|@noble|better-call|rou3|defu|kysely)[^/]*)"
     ],
     "moduleNameMapper": {
       "^(\\.{1,2}/.*)\\.js$": "$1"
