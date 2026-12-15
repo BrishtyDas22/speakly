@@ -1,6 +1,6 @@
 // Fake data for your own database. Run from apps/api:
 //   pnpm build && ALLOW_DEV_SEED=1 node dist/modules/admin-users/dev-seed.js
-import { PrismaService } from "./prisma.service";
+import { PrismaService } from "../../prisma/prisma.service";
 
 const TEAMS = ["Seed Engineering", "Seed Sales", "Seed Support"];
 const NAMES = "Amina Bilal Chitra Daniel Esha Farhan Gita Hasan Ines Jamal Kiran Lina".split(" ");

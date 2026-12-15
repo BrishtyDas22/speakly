@@ -1,4 +1,4 @@
-import type { PrismaService } from "./prisma.service";
+import type { PrismaService } from "../../prisma/prisma.service";
 import { TeamsService } from "./teams.service";
 import type { UsersService } from "./users.service";
 

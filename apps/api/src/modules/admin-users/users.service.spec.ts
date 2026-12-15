@@ -1,4 +1,4 @@
-import type { PrismaService } from "./prisma.service";
+import type { PrismaService } from "../../prisma/prisma.service";
 import { UsersService } from "./users.service";
 
 const service = (team: object, user: object) => new UsersService({ team, user } as unknown as PrismaService);
