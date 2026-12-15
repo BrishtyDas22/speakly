@@ -28,5 +28,6 @@ export async function reportVideoProgress(
     saveProgress(userId, lessonId, videoId, next);
     return;
   }
-  await request("POST", path(userId, lessonId), { youtubeId: videoId, ...tick });
+  // keepalive: the last report (pause, end, leaving the page) still arrives if the tab is closed
+  await request("POST", path(userId, lessonId), { youtubeId: videoId, ...tick }, true);
 }

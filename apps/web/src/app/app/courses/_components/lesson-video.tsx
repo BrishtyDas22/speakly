@@ -18,6 +18,7 @@ export function LessonVideo({ userId, lessonId, video }: { userId: string; lesso
   );
   const [ready, setReady] = useState(!COURSES_API_REAL);
   const latest = useRef(progress);
+  const queue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     if (!COURSES_API_REAL) return;
@@ -40,10 +41,12 @@ export function LessonVideo({ userId, lessonId, video }: { userId: string; lesso
       const next = applyTick(latest.current, positionSec, durationSec, ended);
       latest.current = next;
       setProgress(next);
-      // A failed save only loses this report; the next one carries on.
-      void reportVideoProgress(userId, lessonId, video.youtubeId, next, { positionSec, durationSec, ended }).catch(
-        () => undefined,
-      );
+      // One report at a time, in order: the API reads and then writes, so two reports sent together
+      // (for example pause and end) could overwrite each other and lose a "watched" count.
+      // A failed save only loses that report; the next one carries on.
+      queue.current = queue.current
+        .then(() => reportVideoProgress(userId, lessonId, video.youtubeId, next, { positionSec, durationSec, ended }))
+        .catch(() => undefined);
     },
     [userId, lessonId, video.youtubeId],
   );

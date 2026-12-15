@@ -24,11 +24,16 @@ export default function CourseLibraryPage() {
   const remove = async () => {
     if (!del) return;
     setBusy(true);
-    await courseAdminApi.deleteCourse(del.id);
-    setBusy(false);
-    toast(`Deleted “${del.name}”`);
-    setDel(null);
-    reload();
+    try {
+      await courseAdminApi.deleteCourse(del.id);
+      toast(`Deleted “${del.name}”`);
+      setDel(null);
+      reload();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't delete the course.", "error");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

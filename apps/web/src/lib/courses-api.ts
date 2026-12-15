@@ -10,11 +10,15 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 type CourseInput = Omit<Course, "id" | "createdAt" | "assignedUserIds" | "assignedTeamIds"> & { id?: string };
 
-/** Calls the API. A refused request throws the API's own message. */
-export async function request<T>(method: string, path: string, body?: object): Promise<T> {
+/**
+ * Calls the API. A refused request throws the API's own message.
+ * `keepalive` lets a small request finish even if the tab is closed right after (used for video progress).
+ */
+export async function request<T>(method: string, path: string, body?: object, keepalive = false): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,
     cache: "no-store",
+    keepalive,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
