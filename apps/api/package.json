@@ -20,6 +20,7 @@
     "@nestjs/platform-express": "^11.1.6",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "better-auth": "^1.7.30",
     "dotenv": "^18.0.9",
     "prisma": "7.10.1",
     "reflect-metadata": "^0.2.2",
@@ -42,14 +43,26 @@
   "jest": {
     "moduleFileExtensions": [
       "js",
+      "mjs",
       "json",
       "ts"
     ],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.ts$": "ts-jest"
+      "^.+\\.(t|j|mj)s$": [
+        "ts-jest",
+        {
+          "tsconfig": "tsconfig.jest.json"
+        }
+      ]
     },
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "transformIgnorePatterns": [
+      "node_modules/(?!(\\.pnpm/)?(better-auth|@better-auth|@better-fetch|nanostores|jose|@noble|better-call|rou3|defu)[^/]*)"
+    ],
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    }
   }
 }
