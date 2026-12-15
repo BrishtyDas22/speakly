@@ -30,7 +30,12 @@ suite("auth", () => {
   const PASSWORD = "correct-horse";
   const NEW_PASSWORD = "battery-staple";
 
+  // The manager email is the same in every run, so its signup counter (a row this suite makes) must start empty.
+  const clearManagerKey = () => prisma.authRateLimit.deleteMany({ where: { key: `signup:email:${MANAGER}` } });
+  beforeAll(clearManagerKey);
+
   afterAll(async () => {
+    await clearManagerKey();
     const ids = (
       await prisma.user.findMany({ where: { email: { endsWith: "@auth.test" } }, select: { id: true } })
     ).map((u) => u.id);

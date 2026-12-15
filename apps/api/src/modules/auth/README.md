@@ -1,9 +1,63 @@
 # Auth (login, signup, roles)
 
-**Owner:** TBD
+**Owner:** Abrahan08
 
-JWT login and signup, the `admin` / `user` roles and the guards other modules use.
+Cookie-session login (Better Auth inside the API, its own HTTP routes are **not** mounted), signup, password reset, and the two roles `admin` and `user`. There is exactly one admin, made by a command.
 
-This folder is empty on purpose. The owner adds the NestJS module here (`auth.module.ts`, controller, service, DTOs, `*.spec.ts` tests) in a PR, and registers it in `src/app.module.ts`.
+## For other modules
 
-Changing files in another part's folder needs a written "ok" from that owner in the PR.
+```ts
+@RequireRole("user") // or "admin"
+@Get("mine")
+list(@CurrentUser() user: SessionUser) {}
+```
+
+`AuthModule` is global: no import needed. No session gives 401 `not_logged_in`; the other role gives 403 `forbidden`. A deactivated user gets 401 on the next request. On non-GET requests `@RequireRole` also checks that `Origin` equals `WEB_ORIGIN`.
+
+## Routes (the browser calls them as `/api/auth/...`)
+
+| Route                             | Body                                 | Answer                                 |
+| --------------------------------- | ------------------------------------ | -------------------------------------- |
+| `POST /auth/signup`               | `{ name, email, password, invite? }` | 201 `{ user }` + cookie                |
+| `POST /auth/login`                | `{ email, password }`                | `{ user }` + cookie (learners only)    |
+| `POST /auth/admin/login`          | `{ email, password }`                | `{ user }` + cookie (admin only)       |
+| `POST /auth/logout`               |                                      | 204                                    |
+| `GET /auth/me`                    |                                      | `{ user }`                             |
+| `POST /auth/invite/check`         | `{ token }`                          | `{ email }`                            |
+| `POST /auth/password/forgot`      | `{ email }`                          | 204, whether or not the account exists |
+| `POST /auth/password/reset/check` | `{ token }`                          | `{ role }`                             |
+| `POST /auth/password/reset`       | `{ token, password }`                | `{ role }`                             |
+
+Errors: `{ "error": { "code", "message", "field"? } }`.
+
+| Status | Codes                                                                              |
+| ------ | ---------------------------------------------------------------------------------- |
+| 400    | `invalid_input` (with `field`), `invite_invalid`, `invite_expired`, `link_invalid` |
+| 401    | `not_logged_in`, `bad_credentials`                                                 |
+| 403    | `forbidden`, `account_deactivated`                                                 |
+| 409    | `account_exists`, `invite_required`                                                |
+| 429    | `too_many_attempts`                                                                |
+
+Rules: password 8 to 128 characters, name 1 to 120. Login and signup: 5 tries per 15 minutes per email and per IP. Reset: 3 per hour. Reset links last 1 hour, invitations 7 days, each works once. A reset ends all sessions.
+
+## The client IP
+
+The limits use the header `x-client-ip`. `requestHeaders()` always sets it from `req.ip` and overwrites whatever the caller sent. `req.ip` follows `TRUST_PROXY_HOPS` (default 1, the web app's rewrite). Set it to the real number of proxies in front of the API.
+
+## The admin account
+
+```bash
+pnpm --filter @speakly/api build
+MANAGER_EMAIL=... ADMIN_NAME=... ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:create
+ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:reset-password   # also signs the admin out everywhere
+```
+
+`admin:create` refuses to run twice. Signup with `MANAGER_EMAIL` is always refused.
+
+## Environment
+
+`BETTER_AUTH_SECRET`, `MANAGER_EMAIL`, `APP_ENV`, `EMAIL_API_KEY`, `EMAIL_FROM`, `WEB_ORIGIN`, `TRUST_PROXY_HOPS`: see `.env.example`. The API does not start without `BETTER_AUTH_SECRET`.
+
+## Tests
+
+`auth.rules.spec.ts` always runs. The test script runs in band, because the two database specs each create the one admin. `auth.service.spec.ts` and `auth.http.spec.ts` need `DATABASE_URL_TEST` (a throwaway database with the migrations applied; they refuse to run if it already has an admin) and are skipped otherwise.
