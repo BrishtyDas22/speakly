@@ -9,3 +9,5 @@ httpx==0.28.1
 python-dotenv==1.1.1
 # Speech Analyzer: how common a word is (vocabulary measures)
 wordfreq==3.1.1
+# Speech Analyzer: reads scoring_settings.yaml
+PyYAML==6.0.2
