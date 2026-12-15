@@ -1,4 +1,4 @@
-from app.core.fluency import count_fillers, speaking_rate_wpm
+from app.core.fluency import count_fillers, count_repetitions, speaking_rate_wpm
 from app.core.transcribe import Word
 
 
@@ -105,3 +105,59 @@ def test_no_words_gives_zero_fillers():
     result = count_fillers([])
     assert result.total == 0
     assert result.counts == {}
+
+
+# --- repetitions ---
+
+REC9_TEXT = (
+    "Well, actually, I have, uh, I have some goals for my future, first of "
+    "all, I want to become a good software developer, uh, I mean, I want to "
+    "improve my skills and get, uh, get a good job, but sometimes, you know, "
+    "I feel a little confused, uh, about my career. There are so many things "
+    "to learn, and I don't know where, where to start sometimes."
+)
+
+
+def test_real_recording_has_three_repeats():
+    result = count_repetitions(words_from_text(REAL_RECORDING))
+    assert result.total == 3
+    assert result.examples == ["its a", "and", "not"]
+
+
+def test_repeat_with_filler_in_between_is_found():
+    result = count_repetitions(words_from_text(REC9_TEXT))
+    assert result.total == 3
+    assert result.examples == ["i have", "get", "where"]
+
+
+def test_each_extra_copy_counts():
+    result = count_repetitions(words_from_text("no no no"))
+    assert result.total == 2
+    assert result.examples == ["no"]
+
+
+def test_four_copies_count_three():
+    assert count_repetitions(words_from_text("no no no no")).total == 3
+
+
+def test_case_and_punctuation_are_ignored():
+    assert count_repetitions(words_from_text("And, AND I went")).total == 1
+
+
+def test_allowed_repeats_are_not_counted():
+    text = "he had had enough and that that is very very good bye bye"
+    assert count_repetitions(words_from_text(text)).total == 0
+
+
+def test_repeated_filler_is_not_a_repetition():
+    assert count_repetitions(words_from_text("I think uh, uh, it is")).total == 0
+
+
+def test_same_word_far_apart_is_not_a_repeat():
+    assert count_repetitions(words_from_text("I want to go and I want to stay")).total == 0
+
+
+def test_no_words_gives_zero_repetitions():
+    result = count_repetitions([])
+    assert result.total == 0
+    assert result.examples == []
