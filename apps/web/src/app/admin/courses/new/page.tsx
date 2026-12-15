@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useSearchParam } from "@/lib/hooks";
+import { courseAdminApi } from "@/lib/courses-api";
 import { adminApi, type CourseDraft } from "@/lib/mock/api";
 import { LessonVideoField } from "../_components/lesson-video-field";
 
@@ -49,7 +50,7 @@ export default function AiCourseBuilderPage() {
       return;
     }
     setLoadingEdit(true);
-    adminApi
+    courseAdminApi
       .course(editId)
       .then((c) => {
         setDraft({ id: c.id, name: c.name, description: c.description, lessons: c.lessons });
@@ -88,7 +89,7 @@ export default function AiCourseBuilderPage() {
     if (!draft) return;
     setSaving(true);
     try {
-      await adminApi.saveCourse({ ...draft, builtWith: "ai" });
+      await courseAdminApi.saveCourse({ ...draft, builtWith: "ai" });
       toast(draft.id ? "Course updated" : "Course saved to the library");
       router.push("/admin/courses");
     } catch (e) {

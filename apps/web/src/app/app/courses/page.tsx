@@ -6,7 +6,7 @@ import { ButtonLink, PageHeader, ProgressBar } from "@/components/ui/primitives"
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useCurrentUser } from "@/lib/auth";
 import { useQuery } from "@/lib/hooks";
-import { courseApi } from "@/lib/mock/api";
+import { courseApi } from "@/lib/courses-api";
 
 export default function MyCoursesPage() {
   const user = useCurrentUser();

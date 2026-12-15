@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LuCheck, LuSearch, LuUsers } from "react-icons/lu";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
-import { adminApi } from "@/lib/mock/api";
+import { courseAdminApi } from "@/lib/courses-api";
 import { Modal } from "./ui/modal";
 import { Avatar, Button, inputClass } from "./ui/primitives";
 import { ErrorState, Skeleton } from "./ui/states";
@@ -32,7 +32,7 @@ export function AssignModal({
 
   const data = useQuery(async () => {
     if (!open) return null;
-    const [u, t] = await Promise.all([adminApi.allUsers(), adminApi.teams()]);
+    const [u, t] = await Promise.all([courseAdminApi.allUsers(), courseAdminApi.teams()]);
     return { users: u, teams: t };
   }, [open]);
 
@@ -70,7 +70,7 @@ export function AssignModal({
     if (!courseId) return;
     setSaving(true);
     try {
-      const n = await adminApi.assign(courseId, [...users], [...teams]);
+      const n = await courseAdminApi.assign(courseId, [...users], [...teams]);
       toast(`Assigned to ${n} user${n === 1 ? "" : "s"}`);
       onAssigned?.();
       onClose();
