@@ -2,9 +2,9 @@
 import "dotenv/config";
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../generated/prisma/client";
+import { PrismaClient } from "../generated/prisma/client";
 
-/** Database client for the admin-users module. It connects on the first query. */
+/** Shared database client. It connects on the first query. */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {

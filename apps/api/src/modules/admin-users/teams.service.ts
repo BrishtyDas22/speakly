@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaService } from "./prisma.service";
+import { PrismaService } from "../../prisma/prisma.service";
 import { apiError, type TeamInput } from "./team-input";
 import type { TeamRef } from "./user-row";
 import { UsersService } from "./users.service";
