@@ -6,3 +6,4 @@ coverage
 .turbo
 services/ai
 apps/api/prisma/migrations
+apps/api/src/generated
