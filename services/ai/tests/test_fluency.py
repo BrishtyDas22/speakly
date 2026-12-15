@@ -1,4 +1,9 @@
-from app.core.fluency import count_fillers, count_repetitions, speaking_rate_wpm
+from app.core.fluency import (
+    count_fillers,
+    count_repetitions,
+    count_self_corrections,
+    speaking_rate_wpm,
+)
 from app.core.transcribe import Word
 
 
@@ -159,5 +164,87 @@ def test_same_word_far_apart_is_not_a_repeat():
 
 def test_no_words_gives_zero_repetitions():
     result = count_repetitions([])
+    assert result.total == 0
+    assert result.examples == []
+
+
+# --- self-corrections ---
+
+
+def test_no_wait_counts_as_one_correction():
+    result = count_self_corrections(words_from_text("I have three, no wait, four brothers"))
+    assert result.total == 1
+    assert result.examples == ["no wait"]
+
+
+def test_or_rather_counts_as_one_correction():
+    result = count_self_corrections(words_from_text("on Monday, or rather, Tuesday"))
+    assert result.total == 1
+    assert result.examples == ["or rather"]
+
+
+def test_scratch_that_counts_as_one_correction():
+    result = count_self_corrections(words_from_text("scratch that"))
+    assert result.total == 1
+    assert result.examples == ["scratch that"]
+
+
+def test_let_me_rephrase_counts_as_one_correction():
+    result = count_self_corrections(words_from_text("let me rephrase"))
+    assert result.total == 1
+    assert result.examples == ["let me rephrase"]
+
+
+def test_no_sorry_counts_as_one_correction():
+    result = count_self_corrections(words_from_text("yesterday, no, sorry, the day before"))
+    assert result.total == 1
+    assert result.examples == ["no sorry"]
+
+
+def test_i_mean_with_shared_word_counts():
+    result = count_self_corrections(words_from_text("He goes to school, I mean, he goes to college"))
+    assert result.total == 1
+    assert result.examples == ["i mean"]
+
+
+def test_i_mean_without_overlap_is_not_counted():
+    result = count_self_corrections(words_from_text("I mean, there are so many assignments"))
+    assert result.total == 0
+    assert result.examples == []
+
+
+def test_i_mean_with_only_stopword_overlap_is_not_counted():
+    text = "I want to become a developer, uh, I mean, I want to improve my skills"
+    result = count_self_corrections(words_from_text(text))
+    assert result.total == 0
+    assert result.examples == []
+
+
+def test_sorry_alone_is_not_a_correction():
+    result = count_self_corrections(words_from_text("sorry, I am late"))
+    assert result.total == 0
+    assert result.examples == []
+
+
+def test_no_no_is_a_repetition_not_a_correction():
+    result = count_self_corrections(words_from_text("no, no"))
+    assert result.total == 0
+    assert result.examples == []
+
+
+def test_filler_between_words_does_not_hide_the_marker():
+    result = count_self_corrections(words_from_text("I have three, uh, no wait, four"))
+    assert result.total == 1
+    assert result.examples == ["no wait"]
+
+
+def test_adjacent_markers_count_once():
+    result = count_self_corrections(words_from_text("no wait, or rather"))
+    assert result.total == 1
+    assert result.examples == ["no wait"]
+
+
+def test_no_words_gives_zero_self_corrections():
+    result = count_self_corrections([])
     assert result.total == 0
     assert result.examples == []

@@ -14,6 +14,62 @@ FILLER_SOUND = re.compile(r"^(?:u+[hm]+|e+r+m*|h+m+|a+h+)$")
 FILLER_PHRASES = (("you", "know"),)
 # Repeats that are normal English, not hesitation: "had had", "that that"...
 ALLOWED_REPEATS = frozenset({("had",), ("that",), ("very",), ("bye",)})
+# Clear markers that the speaker changed their mind.
+SELF_CORRECTION_MARKERS: tuple[tuple[str, ...], ...] = (
+    ("no", "wait"),
+    ("or", "rather"),
+    ("let", "me", "rephrase"),
+    ("scratch", "that"),
+    ("no", "sorry"),
+)
+# Weak marker: "I mean" is only a correction when the sentence around it
+# overlaps, so it is checked separately.
+OVERLAP_MARKERS: tuple[tuple[str, ...], ...] = (("i", "mean"),)
+# Function words, dropped when comparing the words around an overlap marker.
+STOPWORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "in",
+        "on",
+        "at",
+        "to",
+        "of",
+        "is",
+        "are",
+        "was",
+        "were",
+        "i",
+        "he",
+        "she",
+        "it",
+        "we",
+        "you",
+        "they",
+        "and",
+        "but",
+        "so",
+        "that",
+        "this",
+        "there",
+        "my",
+        "me",
+        "for",
+        "with",
+        "not",
+        "be",
+        "have",
+        "has",
+        "had",
+        "do",
+        "does",
+        "did",
+        "as",
+        "by",
+        "from",
+    }
+)
 
 
 @dataclass
@@ -24,6 +80,12 @@ class FillerCount:
 
 @dataclass
 class RepetitionCount:
+    total: int
+    examples: list[str]
+
+
+@dataclass
+class SelfCorrectionCount:
     total: int
     examples: list[str]
 
@@ -116,3 +178,62 @@ def count_repetitions(words: Sequence[Word]) -> RepetitionCount:
             examples.append(" ".join(block))
         index = end
     return RepetitionCount(total=total, examples=examples)
+
+
+def _overlaps(tokens: list[str], marker_start: int, marker_len: int) -> bool:
+    """Do the words around an "I mean" marker share a content word?"""
+    before = {token for token in tokens[max(0, marker_start - 3) : marker_start] if token not in STOPWORDS}
+    after = {
+        token for token in tokens[marker_start + marker_len : marker_start + marker_len + 3] if token not in STOPWORDS
+    }
+    return bool(before & after)
+
+
+def _match_marker(tokens: list[str], index: int) -> tuple[tuple[str, ...], bool] | None:
+    """Marker starting at `index`, if any: (marker, needs_overlap)."""
+    for marker in SELF_CORRECTION_MARKERS:
+        if tuple(tokens[index : index + len(marker)]) == marker:
+            return marker, False
+    for marker in OVERLAP_MARKERS:
+        if tuple(tokens[index : index + len(marker)]) == marker:
+            return marker, True
+    return None
+
+
+def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
+    """Count self-corrections, where the speaker changed their mind mid-sentence.
+
+    Strong markers ("no wait", "or rather", "scratch that"...) always count.
+    The weak marker "I mean" only counts when the words around it overlap,
+    because "I mean" is often just a filler ("I mean, there are many...").
+
+    Markers that follow each other directly count as one correction: "no wait,
+    or rather" is one change of mind said with two markers.
+
+    This count is approximate and a lower bound: corrections without a marker
+    are missed, and Whisper may clean some markers away before we see them.
+    """
+    tokens = [token for token in (_clean(word.word) for word in words) if token and not FILLER_SOUND.match(token)]
+    total = 0
+    examples: list[str] = []
+    index = 0
+    while index < len(tokens):
+        found = _match_marker(tokens, index)
+        if found is None:
+            index += 1
+            continue
+        marker, needs_overlap = found
+        # Only the first marker of a chain is counted, but the whole chain is
+        # skipped so that the next marker is not counted again.
+        end = index + len(marker)
+        while True:
+            following = _match_marker(tokens, end)
+            if following is None:
+                break
+            end += len(following[0])
+        counted = not needs_overlap or _overlaps(tokens, index, len(marker))
+        if counted:
+            total += 1
+            examples.append(" ".join(marker))
+        index = end
+    return SelfCorrectionCount(total=total, examples=examples)
