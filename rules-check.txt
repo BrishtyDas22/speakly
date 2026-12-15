@@ -1,0 +1,1 @@
+This file is a throwaway test of the repo rules (PR title check, CI). The PR and the branch will be closed and deleted right after.
