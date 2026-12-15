@@ -28,5 +28,25 @@ services:
       Java_Xms: 512m
       Java_Xmx: 1g
 
+  ai:
+    build: ./services/ai
+    container_name: speakly-ai
+    profiles: ["ai"]
+    restart: unless-stopped
+    ports:
+      - "${AI_PORT:-8000}:8000"
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      AI_CORS_ORIGINS: ${AI_CORS_ORIGINS:-http://localhost:3000}
+    volumes:
+      - ai_models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 300s # first start downloads the Whisper model
+
 volumes:
   pgdata:
+  ai_models:

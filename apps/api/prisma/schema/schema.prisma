@@ -68,6 +68,8 @@ model User {
   team              Team?                  @relation(fields: [teamId], references: [id], onDelete: SetNull)
   reports           Report[]
   roleplayChats     RoleplayChat[]
+  roleplaySessions  RoleplaySession[]
+  roleplayTopicUses RoleplayTopicHistory[]
   courseAssignments CourseUserAssignment[]
   coursesCreated    Course[]               @relation("CourseCreatedBy")
   videoProgress     LessonVideoProgress[]
@@ -305,4 +307,221 @@ model ChatMessage {
   chat RoleplayChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
 
   @@index([chatId, createdAt])
+}
+
+// ───────────────────── Role Play: Conversation Engine ─────────────────────
+// A session has 5 main questions (2 warm-up, 2 explanation, 1 ending). On an explanation question the
+// learner may be nudged up to 2 times, so a turn can hold up to 3 attempts. Only the final attempt of each
+// turn is assessed. RoleplayChat and ChatMessage above stay until the frontend is moved to these models.
+
+enum RoleplayMode {
+  surprise
+  custom
+}
+
+enum RoleplaySessionStatus {
+  active
+  completed
+  assessing
+  report_ready
+  report_partial
+  abandoned
+}
+
+/// warm_up = main questions 1-2, explanation = 3-4, ending = 5.
+enum RoleplayStage {
+  warm_up
+  explanation
+  ending
+}
+
+/// explain needs an answer plus a reason and a minimum speaking time; short does not.
+enum RoleplayQuestionType {
+  explain
+  short
+}
+
+enum RoleplayTurnStatus {
+  open
+  done
+}
+
+enum RoleplayDecision {
+  nudge
+  next
+  complete
+}
+
+enum RoleplayAnswerQuality {
+  ok
+  too_short
+  no_reason
+  off_topic
+  unintelligible
+}
+
+/// Who the learner is speaking to; the assessment service needs it.
+enum RoleplayListener {
+  client
+  manager
+  colleague
+  friend
+}
+
+enum RoleplayJobStatus {
+  pending
+  converting
+  transcribing
+  scoring
+  done
+  failed
+  not_assessed
+}
+
+/// One Role Play conversation (Surprise Me or Create My Own).
+model RoleplaySession {
+  id             String                @id @default(cuid())
+  userId         String
+  mode           RoleplayMode
+  /// Set for Surprise Me (the seed the system picked); null for Create My Own.
+  topicId        String?
+  /// What the learner typed for Create My Own.
+  customTopic    String?
+  topicTitle     String
+  /// Setting, AI role, learner role and goal written by the engine.
+  scenario       Json
+  level          Cefr                  @default(B1)
+  totalTurns     Int                   @default(5)
+  turnsCompleted Int                   @default(0)
+  status         RoleplaySessionStatus @default(active)
+  /// The finished report (scores come from the assessment service).
+  report         Json?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  completedAt    DateTime?
+
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic RoleplayTopicSeed? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  turns RoleplayTurn[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+}
+
+/// One main question of a session (position 1-5).
+model RoleplayTurn {
+  id             String               @id @default(cuid())
+  sessionId      String
+  position       Int
+  stage          RoleplayStage
+  questionType   RoleplayQuestionType
+  /// The main question as first asked, and what a good answer contains (sent to the assessment service).
+  question       String
+  hint           String?
+  listener       RoleplayListener?
+  /// Minimum speaking time for explain questions (25 by default); null for short ones.
+  minSeconds     Int?
+  /// How many nudges were used on this question (the cap is 2).
+  nudgesUsed     Int                  @default(0)
+  /// What the learner must answer now: the main question, or the latest nudge.
+  currentPrompt  String
+  currentHint    String?
+  status         RoleplayTurnStatus   @default(open)
+  /// The attempt that was accepted (or forced through after 2 nudges). Plain id, no relation, to avoid a cycle.
+  finalAttemptId String?
+  createdAt      DateTime             @default(now())
+
+  session  RoleplaySession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  attempts RoleplayAttempt[]
+  job      RoleplayAssessmentJob?
+
+  @@unique([sessionId, position])
+}
+
+/// One answer of the learner (the first try or a retry after a nudge).
+model RoleplayAttempt {
+  id               String                 @id @default(cuid())
+  turnId           String
+  /// 1 for the first answer, 2 and 3 after nudges.
+  attemptNo        Int
+  /// The question this attempt answers (the nudge text for attempt 2 and 3).
+  aiQuestion       String
+  /// What a good answer contains; passed to the assessment service.
+  hint             String?
+  listener         RoleplayListener?
+  /// Browser speech-to-text, used for the depth check.
+  transcript       String?
+  /// Original audio and the WAV 16 kHz mono copy (keys or paths, never the bytes).
+  audioKey         String?
+  wavKey           String?
+  /// Measured on the server; the client value is kept for reference only.
+  durationS        Float?
+  clientDurationMs Int?
+  answerQuality    RoleplayAnswerQuality?
+  hasReason        Boolean?
+  decision         RoleplayDecision?
+  /// True when the engine or the backend used a static fallback instead of the LLM.
+  fallback         Boolean                @default(false)
+  /// The response sent to the frontend, returned again if the same attempt is resent.
+  responseSnapshot Json?
+  createdAt        DateTime               @default(now())
+
+  turn RoleplayTurn            @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  jobs RoleplayAssessmentJob[]
+
+  @@unique([turnId, attemptNo])
+}
+
+/// Sends the final attempt of a turn to the assessment service (one job at a time).
+model RoleplayAssessmentJob {
+  id               String            @id @default(cuid())
+  turnId           String            @unique
+  attemptId        String
+  status           RoleplayJobStatus @default(pending)
+  retries          Int               @default(0)
+  /// Raw answers of the assessment service (transcribe, then turn).
+  transcribeResult Json?
+  turnResult       Json?
+  error            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  finishedAt       DateTime?
+
+  turn    RoleplayTurn    @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  attempt RoleplayAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+/// The topics of Surprise Me (210 at launch, the pool can grow). Loaded from a file on backend start, not made by admins.
+model RoleplayTopicSeed {
+  /// Stable id such as "t_07", the same id the engine uses.
+  id         String           @id
+  title      String
+  category   String
+  aiRole     String
+  userRole   String
+  listener   RoleplayListener
+  situation  String
+  difficulty Cefr
+  active     Boolean          @default(true)
+
+  sessions RoleplaySession[]
+  history  RoleplayTopicHistory[]
+}
+
+/// Which topic a learner got and in which cycle. A cycle ends when the learner has used every active topic once.
+model RoleplayTopicHistory {
+  id      String   @id @default(cuid())
+  userId  String
+  topicId String
+  /// 1, 2, 3... A topic is not repeated inside one cycle.
+  cycle   Int      @default(1)
+  usedAt  DateTime @default(now())
+
+  user  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic RoleplayTopicSeed @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cycle])
+  @@index([topicId])
 }
