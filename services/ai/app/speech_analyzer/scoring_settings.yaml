@@ -1,0 +1,48 @@
+# Band limits for the Speech Analyzer: how a measured number becomes an IELTS band (4-9).
+#
+# How to read a rule:
+#   better: lower | higher   which direction is better
+#   limits:                  band -> the number to reach. A measure gets the HIGHEST band whose limit it meets;
+#                            if it meets none, it gets the floor band 4.
+#
+# Where the limits come from:
+#   - The comment on each limit names the public IELTS Speaking band descriptor it follows
+#     (wording is a short paraphrase; check it against the official descriptor before relying on it).
+#   - The descriptors have no numbers, so every number below is a FIRST GUESS. They must be tuned in the
+#     calibration step with recordings of known level. When a limit changes, say why in its comment.
+#
+# Change a limit here and the next report uses it. No code change is needed.
+
+grammar:
+  # Grammatical Range & Accuracy (GRA). Three measures, each turned into a band; GRA is their average.
+
+  error_free_pct:
+    better: higher
+    limits:
+      9: 95   # GRA 9: "consistently accurate structures apart from slips characteristic of native speakers"
+      8: 80   # GRA 8: "the majority of sentences are error-free, only very occasional errors"
+      7: 65   # GRA 7: "frequently produces error-free sentences, though some mistakes persist"
+      6: 45   # GRA 6: "frequent mistakes with complex structures"; many sentences still fully correct
+      5: 25   # GRA 5: "basic sentence forms with reasonable accuracy"; complex ones usually contain errors
+      # below 25 -> band 4, GRA 4: "errors are frequent and may lead to misunderstanding"
+
+  errors_per_100_words:
+    better: lower
+    limits:
+      9: 1.0  # GRA 9: only native-like "slips"
+      8: 2.5  # GRA 8: "very occasional" basic, non-systematic errors
+      7: 4.0  # GRA 7: "some grammatical mistakes persist"
+      6: 6.0  # GRA 6: mistakes are frequent with complex structures, but rarely block understanding
+      5: 9.0  # GRA 5: errors in the more complex structures, "may cause some comprehension problems"
+      # above 9.0 -> band 4, GRA 4: "errors are frequent"
+
+  complex_structures:
+    # Range: how many different kinds of side-part words (because, although, which, when ...) were used.
+    better: higher
+    limits:
+      9: 6    # GRA 9: "a full range of structures naturally and appropriately"
+      8: 5    # GRA 8: "a wide range of structures flexibly"
+      7: 4    # GRA 7: "a range of complex structures with some flexibility"
+      6: 3    # GRA 6: "a mix of simple and complex structures, but with limited flexibility"
+      5: 2    # GRA 5: "a limited range of more complex structures"
+      # fewer than 2 -> band 4, GRA 4: "subordinate structures are rare"
