@@ -1,0 +1,2102 @@
+[
+  {
+    "id": "t_01",
+    "category": "Travel",
+    "title": "Checking in at a hotel",
+    "ai_role": "Hotel receptionist",
+    "user_role": "Guest",
+    "listener": "manager",
+    "situation": "The learner arrives at a hotel and there is a problem with the booking",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_02",
+    "category": "Travel",
+    "title": "Asking for directions in a new city",
+    "ai_role": "Local passer-by",
+    "user_role": "Tourist",
+    "listener": "friend",
+    "situation": "The learner is lost in a new city and needs to find a place",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_03",
+    "category": "Travel",
+    "title": "Planning a holiday with a friend",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "Two friends plan a holiday together and must agree on details",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_04",
+    "category": "Travel",
+    "title": "Missing a flight",
+    "ai_role": "Airline desk agent",
+    "user_role": "Passenger",
+    "listener": "manager",
+    "situation": "The learner missed a connecting flight and asks for help",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_05",
+    "category": "Travel",
+    "title": "Describing a trip you loved",
+    "ai_role": "Curious friend",
+    "user_role": "Traveller",
+    "listener": "friend",
+    "situation": "A friend wants to hear about the learner's best trip",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_06",
+    "category": "Travel",
+    "title": "Renting a car abroad",
+    "ai_role": "Car rental agent",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "The learner rents a car in another country and asks about conditions",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_07",
+    "category": "Work",
+    "title": "A job interview",
+    "ai_role": "Interviewer",
+    "user_role": "Candidate",
+    "listener": "manager",
+    "situation": "The learner is interviewed for a job they want",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_08",
+    "category": "Work",
+    "title": "Explaining a delay to your manager",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "A task is late and the learner must explain why",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_09",
+    "category": "Work",
+    "title": "Presenting a project update",
+    "ai_role": "Team lead",
+    "user_role": "Team member",
+    "listener": "manager",
+    "situation": "The learner gives a short update on a project",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_10",
+    "category": "Work",
+    "title": "Asking a colleague for help",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner needs help with a difficult task",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_11",
+    "category": "Work",
+    "title": "Negotiating a deadline",
+    "ai_role": "Project manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner asks for more time on a deadline",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_12",
+    "category": "Work",
+    "title": "Meeting a new teammate",
+    "ai_role": "New teammate",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner welcomes a new person to the team",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_13",
+    "category": "Work",
+    "title": "Giving feedback to a colleague",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner gives honest, polite feedback on a colleague's work",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_14",
+    "category": "Work",
+    "title": "Handling an unhappy client",
+    "ai_role": "Unhappy client",
+    "user_role": "Account manager",
+    "listener": "client",
+    "situation": "A client is upset about a problem and the learner must calm them",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_15",
+    "category": "Health",
+    "title": "Visiting a doctor",
+    "ai_role": "Doctor",
+    "user_role": "Patient",
+    "listener": "manager",
+    "situation": "The learner describes symptoms and asks for advice",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_16",
+    "category": "Health",
+    "title": "Talking about your fitness routine",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "A friend asks how the learner stays active",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_17",
+    "category": "Health",
+    "title": "Choosing a healthy lifestyle",
+    "ai_role": "Health coach",
+    "user_role": "Client",
+    "listener": "client",
+    "situation": "The learner talks about habits they want to improve",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_18",
+    "category": "Health",
+    "title": "Dealing with stress",
+    "ai_role": "Supportive friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about what stresses them and how they cope",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_19",
+    "category": "Health",
+    "title": "Calling in sick",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner calls their manager to say they cannot come to work",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_20",
+    "category": "Shopping",
+    "title": "Returning a faulty product",
+    "ai_role": "Store manager",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "The learner bought a phone that stopped working and wants a refund",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_21",
+    "category": "Shopping",
+    "title": "Buying a phone",
+    "ai_role": "Shop assistant",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "The learner compares phones and decides what to buy",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_22",
+    "category": "Shopping",
+    "title": "Bargaining at a market",
+    "ai_role": "Market seller",
+    "user_role": "Buyer",
+    "listener": "friend",
+    "situation": "The learner tries to get a better price at a market",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_23",
+    "category": "Shopping",
+    "title": "Choosing a gift",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner asks a friend for help choosing a gift",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_24",
+    "category": "Shopping",
+    "title": "An online shopping problem",
+    "ai_role": "Customer support agent",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "An online order arrived damaged or late",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_25",
+    "category": "Education",
+    "title": "Choosing a university subject",
+    "ai_role": "Study adviser",
+    "user_role": "Student",
+    "listener": "manager",
+    "situation": "The learner explains what they want to study and why",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_26",
+    "category": "Education",
+    "title": "Asking a teacher for extra help",
+    "ai_role": "Teacher",
+    "user_role": "Student",
+    "listener": "manager",
+    "situation": "The learner struggles with a subject and asks for help",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_27",
+    "category": "Education",
+    "title": "Studying abroad",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "A friend asks about the learner's plans to study in another country",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_28",
+    "category": "Education",
+    "title": "Learning a new skill",
+    "ai_role": "Curious friend",
+    "user_role": "Learner",
+    "listener": "friend",
+    "situation": "The learner talks about a skill they want to learn",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_29",
+    "category": "Education",
+    "title": "A favourite teacher",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes a teacher who influenced them",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_30",
+    "category": "Education",
+    "title": "Preparing for an exam",
+    "ai_role": "Study partner",
+    "user_role": "Student",
+    "listener": "colleague",
+    "situation": "Two students plan how to prepare for an important exam",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_31",
+    "category": "Social life",
+    "title": "Making new friends",
+    "ai_role": "New acquaintance",
+    "user_role": "Newcomer",
+    "listener": "friend",
+    "situation": "The learner meets someone new at a social event",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_32",
+    "category": "Social life",
+    "title": "Planning a birthday party",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "Two friends plan a surprise party",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_33",
+    "category": "Social life",
+    "title": "Resolving a disagreement with a friend",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner and a friend had an argument and talk it through",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_34",
+    "category": "Social life",
+    "title": "Inviting someone to an event",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner invites a friend and answers their questions",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_35",
+    "category": "Social life",
+    "title": "Talking about hobbies",
+    "ai_role": "New acquaintance",
+    "user_role": "Hobbyist",
+    "listener": "friend",
+    "situation": "The learner explains what they enjoy doing in their free time",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_36",
+    "category": "Social life",
+    "title": "Describing your best friend",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes a close friend and why they matter",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_37",
+    "category": "Social life",
+    "title": "Moving to a new neighbourhood",
+    "ai_role": "Neighbour",
+    "user_role": "New resident",
+    "listener": "friend",
+    "situation": "The learner meets a neighbour after moving in",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_38",
+    "category": "Technology",
+    "title": "Fixing a computer problem",
+    "ai_role": "IT support agent",
+    "user_role": "Employee",
+    "listener": "colleague",
+    "situation": "The learner's computer is not working and they call IT support",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_39",
+    "category": "Technology",
+    "title": "Social media habits",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "A friend asks how the learner uses social media",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_40",
+    "category": "Technology",
+    "title": "Choosing a smartphone",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner asks a friend for advice on buying a smartphone",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_41",
+    "category": "Technology",
+    "title": "Staying safe online",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "Two colleagues talk about passwords, scams and privacy",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_42",
+    "category": "Technology",
+    "title": "AI in daily life",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares how they use or feel about AI tools",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_43",
+    "category": "Technology",
+    "title": "Working from home",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "Two colleagues compare working from home and the office",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_44",
+    "category": "Daily life",
+    "title": "A typical day",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes an ordinary day from morning to night",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_45",
+    "category": "Daily life",
+    "title": "Living in a city or a village",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner says where they prefer to live and why",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_46",
+    "category": "Daily life",
+    "title": "Cooking a meal for guests",
+    "ai_role": "Friend",
+    "user_role": "Host",
+    "listener": "friend",
+    "situation": "The learner plans and talks about a meal for guests",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_47",
+    "category": "Daily life",
+    "title": "Reporting a problem to a landlord",
+    "ai_role": "Landlord",
+    "user_role": "Tenant",
+    "listener": "manager",
+    "situation": "Something in the learner's home is broken and they report it",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_48",
+    "category": "Daily life",
+    "title": "Your daily commute",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner talks about how they travel to work or school",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_49",
+    "category": "Daily life",
+    "title": "Seasons and weather",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about their favourite season and why",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_50",
+    "category": "Daily life",
+    "title": "Managing your money",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about saving, spending and money habits",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_51",
+    "category": "Food",
+    "title": "Ordering at a restaurant",
+    "ai_role": "Waiter",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "The learner orders a meal and asks about the menu",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_52",
+    "category": "Food",
+    "title": "Complaining about a wrong order",
+    "ai_role": "Restaurant manager",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "The learner received the wrong dish and complains politely",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_53",
+    "category": "Food",
+    "title": "A favourite local dish",
+    "ai_role": "Curious visitor",
+    "user_role": "Local",
+    "listener": "friend",
+    "situation": "The learner explains a local dish to a visitor",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_54",
+    "category": "Food",
+    "title": "Healthy eating habits",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about what they eat and why",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_55",
+    "category": "Food",
+    "title": "Cooking dinner for guests",
+    "ai_role": "Guest",
+    "user_role": "Host",
+    "listener": "friend",
+    "situation": "The learner hosts a dinner and talks about what they cooked and why",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_56",
+    "category": "Food",
+    "title": "Trying street food on holiday",
+    "ai_role": "Travel buddy",
+    "user_role": "Traveller",
+    "listener": "friend",
+    "situation": "Two travellers decide what local street food to try",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_57",
+    "category": "Health",
+    "title": "Starting a new exercise routine",
+    "ai_role": "Gym trainer",
+    "user_role": "Member",
+    "listener": "manager",
+    "situation": "The learner joins a gym and explains their goals and habits",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_58",
+    "category": "Technology",
+    "title": "Choosing a new phone",
+    "ai_role": "Shop assistant",
+    "user_role": "Customer",
+    "listener": "manager",
+    "situation": "The learner compares phones and explains what matters most",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_59",
+    "category": "Education",
+    "title": "Learning a new skill online",
+    "ai_role": "Study partner",
+    "user_role": "Learner",
+    "listener": "friend",
+    "situation": "The learner talks about a skill they want to learn and how",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_60",
+    "category": "Daily life",
+    "title": "A weekend routine",
+    "ai_role": "Curious neighbour",
+    "user_role": "Neighbour",
+    "listener": "friend",
+    "situation": "A neighbour asks how the learner usually spends the weekend",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_061",
+    "category": "Travel",
+    "title": "Booking a train ticket abroad",
+    "ai_role": "Ticket office clerk",
+    "user_role": "Traveller",
+    "listener": "client",
+    "situation": "The learner is buying a train ticket in another country and talks about the kind of journey and seat they like.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_062",
+    "category": "Travel",
+    "title": "Lost luggage at the airport",
+    "ai_role": "Baggage service agent",
+    "user_role": "Passenger",
+    "listener": "client",
+    "situation": "The learner's suitcase did not arrive and they describe it and explain what they need most urgently.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_063",
+    "category": "Travel",
+    "title": "Choosing between a beach and a city break",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner and a friend compare beach holidays and city trips and say which they prefer and why.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_064",
+    "category": "Travel",
+    "title": "A guided tour of an old town",
+    "ai_role": "Tour guide",
+    "user_role": "Tourist",
+    "listener": "client",
+    "situation": "The learner joins a walking tour and shares what interests them most when visiting historic places.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_065",
+    "category": "Travel",
+    "title": "Travelling alone for the first time",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner tells a friend how they feel about solo travel and what they would plan or worry about.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_066",
+    "category": "Travel",
+    "title": "A hostel dorm conversation",
+    "ai_role": "Fellow backpacker",
+    "user_role": "Backpacker",
+    "listener": "friend",
+    "situation": "The learner chats with another traveller about routes, budgets and the best experiences so far.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_067",
+    "category": "Work",
+    "title": "Asking for a day off",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner asks their manager for a day off and explains the reason and how work will be covered.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_068",
+    "category": "Work",
+    "title": "Introducing yourself at a team meeting",
+    "ai_role": "Team lead",
+    "user_role": "New employee",
+    "listener": "manager",
+    "situation": "The learner is new and introduces their background, strengths and what they hope to learn.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_069",
+    "category": "Work",
+    "title": "Disagreeing politely with an idea",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner does not fully agree with a colleague's proposal and explains why while staying friendly.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_070",
+    "category": "Work",
+    "title": "Planning a team lunch",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner helps choose a place for a team lunch and talks about food preferences and budget.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_071",
+    "category": "Work",
+    "title": "Reporting a mistake you made",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner made an error in a report and explains what happened and how they will fix it.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_072",
+    "category": "Work",
+    "title": "Describing your job to a visitor",
+    "ai_role": "Visiting client",
+    "user_role": "Employee",
+    "listener": "client",
+    "situation": "The learner explains what they do at work and what they enjoy and find difficult about it.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_073",
+    "category": "Social life",
+    "title": "Catching up with an old friend",
+    "ai_role": "Old friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner meets a friend after a long time and talks about what has changed in their life.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_074",
+    "category": "Social life",
+    "title": "Cancelling plans politely",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner needs to cancel a meetup and explains why and suggests another time.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_075",
+    "category": "Social life",
+    "title": "Talking about your favourite music",
+    "ai_role": "New acquaintance",
+    "user_role": "Music fan",
+    "listener": "friend",
+    "situation": "The learner shares the music they love, how they discovered it and what it means to them.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_076",
+    "category": "Social life",
+    "title": "Meeting a friend's family",
+    "ai_role": "Friend's parent",
+    "user_role": "Guest",
+    "listener": "friend",
+    "situation": "The learner meets a friend's parent for the first time and talks about themselves and their interests.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_077",
+    "category": "Social life",
+    "title": "Joining a language exchange",
+    "ai_role": "Language partner",
+    "user_role": "Learner",
+    "listener": "friend",
+    "situation": "The learner meets a language partner and talks about why they study English and how they practise.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_078",
+    "category": "Social life",
+    "title": "Giving advice to a friend",
+    "ai_role": "Worried friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "A friend is unsure about a big decision and the learner gives advice based on their own experience.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_079",
+    "category": "Daily life",
+    "title": "Your morning routine",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes how they start the day and which habits they would like to change.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_080",
+    "category": "Daily life",
+    "title": "Dealing with a noisy neighbour",
+    "ai_role": "Neighbour",
+    "user_role": "Neighbour",
+    "listener": "friend",
+    "situation": "The learner politely explains how noise affects them and suggests a solution.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_081",
+    "category": "Daily life",
+    "title": "Running errands on a busy day",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about how they organise a long list of errands and what they do when time runs short.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_082",
+    "category": "Daily life",
+    "title": "Getting a haircut",
+    "ai_role": "Hairdresser",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner explains what style they want and chats about their week.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_083",
+    "category": "Daily life",
+    "title": "Talking about pets",
+    "ai_role": "Pet owner",
+    "user_role": "Neighbour",
+    "listener": "friend",
+    "situation": "The learner talks about pets they have had or would like and what they think pets bring to life.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_084",
+    "category": "Daily life",
+    "title": "Life without a smartphone for a day",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner imagines a day with no phone and describes what would be hard and what would be nice.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_085",
+    "category": "Education",
+    "title": "Introducing yourself in a new class",
+    "ai_role": "Classmate",
+    "user_role": "New student",
+    "listener": "friend",
+    "situation": "The learner meets a classmate on the first day and talks about their goals and favourite subjects.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_086",
+    "category": "Education",
+    "title": "Explaining why you were late to class",
+    "ai_role": "Teacher",
+    "user_role": "Student",
+    "listener": "manager",
+    "situation": "The learner explains lateness to a teacher and promises how to avoid it next time.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_087",
+    "category": "Education",
+    "title": "Joining a study group",
+    "ai_role": "Study group leader",
+    "user_role": "Student",
+    "listener": "colleague",
+    "situation": "The learner talks about how they study best and what they could offer to a group.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_088",
+    "category": "Education",
+    "title": "Talking about school memories",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares memories of school, favourite lessons and what they would change today.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_089",
+    "category": "Education",
+    "title": "Choosing an evening course",
+    "ai_role": "Course adviser",
+    "user_role": "Adult learner",
+    "listener": "client",
+    "situation": "The learner picks an evening course and explains what they want to learn and why.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_090",
+    "category": "Education",
+    "title": "Giving a short class presentation",
+    "ai_role": "Teacher",
+    "user_role": "Student",
+    "listener": "manager",
+    "situation": "The learner describes a topic they love for a short presentation and answers the teacher's questions.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_091",
+    "category": "Technology",
+    "title": "Setting up a new laptop",
+    "ai_role": "Tech-savvy friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about what they need on a new laptop and how they like to organise files.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_092",
+    "category": "Technology",
+    "title": "Complaining about slow internet",
+    "ai_role": "Internet provider agent",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner reports slow internet at home and describes how it affects daily life.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_093",
+    "category": "Technology",
+    "title": "Choosing a password manager",
+    "ai_role": "IT colleague",
+    "user_role": "Employee",
+    "listener": "colleague",
+    "situation": "The learner discusses how they handle passwords and what makes them feel safe online.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_094",
+    "category": "Technology",
+    "title": "Video calls versus meeting in person",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner shares which they prefer for meetings and why.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_095",
+    "category": "Technology",
+    "title": "Learning a new app at work",
+    "ai_role": "Trainer",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner explains how they learn new software and where they usually get stuck.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_096",
+    "category": "Technology",
+    "title": "Gadgets you could not live without",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes the devices they use most and which ones they could give up.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_097",
+    "category": "Health",
+    "title": "Booking a dental appointment",
+    "ai_role": "Dental receptionist",
+    "user_role": "Patient",
+    "listener": "client",
+    "situation": "The learner books a check-up and describes the problem they have and when they are free.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_098",
+    "category": "Health",
+    "title": "Getting enough sleep",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about their sleep habits and what helps or ruins a good night's rest.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_099",
+    "category": "Health",
+    "title": "Buying medicine at a pharmacy",
+    "ai_role": "Pharmacist",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner describes mild symptoms and answers the pharmacist's questions.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_100",
+    "category": "Health",
+    "title": "Taking a walking break at work",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner talks about how they stay active during a long workday.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_101",
+    "category": "Health",
+    "title": "Giving up a bad habit",
+    "ai_role": "Supportive friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about a habit they want to change and how they plan to do it.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_102",
+    "category": "Health",
+    "title": "Mental health and taking time off",
+    "ai_role": "Understanding manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner explains that they need a rest and describes what would help them recover.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_103",
+    "category": "Shopping",
+    "title": "Buying shoes in a shop",
+    "ai_role": "Shop assistant",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner describes the kind of shoes they want and answers questions about size and style.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_104",
+    "category": "Shopping",
+    "title": "Shopping online or in the shop",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner explains where they prefer to shop and why.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_105",
+    "category": "Shopping",
+    "title": "Asking for a refund",
+    "ai_role": "Customer service agent",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner explains why they want their money back and what they expect.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_106",
+    "category": "Shopping",
+    "title": "Choosing a laptop bag as a present",
+    "ai_role": "Gift shop assistant",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner describes the person they are buying for and what they might like.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_107",
+    "category": "Shopping",
+    "title": "Second-hand shopping",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about buying used clothes or furniture and what they think of it.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_108",
+    "category": "Shopping",
+    "title": "Comparing two prices",
+    "ai_role": "Salesperson",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner found a lower price elsewhere and politely discusses it with the seller.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_109",
+    "category": "Food",
+    "title": "Booking a table for a group",
+    "ai_role": "Restaurant host",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner reserves a table for friends and mentions dietary needs and the occasion.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_110",
+    "category": "Food",
+    "title": "Talking about a family recipe",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes a dish from their family and the memories connected to it.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_111",
+    "category": "Food",
+    "title": "Ordering coffee at a cafe",
+    "ai_role": "Barista",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner orders coffee and talks about their taste and cafe habits.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_112",
+    "category": "Food",
+    "title": "Visiting a farmers market",
+    "ai_role": "Stall owner",
+    "user_role": "Shopper",
+    "listener": "client",
+    "situation": "The learner asks about local produce and says what they like to cook.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_113",
+    "category": "Food",
+    "title": "Eating out versus cooking at home",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about the pros and cons of eating out and cooking and which they choose.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_114",
+    "category": "Food",
+    "title": "Hosting a dinner with allergies",
+    "ai_role": "Guest",
+    "user_role": "Host",
+    "listener": "friend",
+    "situation": "A guest has food allergies and the learner explains what they will cook.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_115",
+    "category": "Family",
+    "title": "Talking about your family",
+    "ai_role": "New acquaintance",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes the people in their family and who they are closest to.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_116",
+    "category": "Family",
+    "title": "Family traditions",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares traditions their family follows and what they mean to them.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_117",
+    "category": "Family",
+    "title": "Growing up with siblings",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about growing up with brothers or sisters, or without, and how it shaped them.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_118",
+    "category": "Family",
+    "title": "Calling a grandparent",
+    "ai_role": "Grandparent",
+    "user_role": "Grandchild",
+    "listener": "friend",
+    "situation": "The learner chats with a grandparent about news, health and memories.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_119",
+    "category": "Family",
+    "title": "Balancing work and family time",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner explains how they split time between work and family and what is hard.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_120",
+    "category": "Family",
+    "title": "Choosing a school for a child",
+    "ai_role": "Teacher",
+    "user_role": "Parent",
+    "listener": "client",
+    "situation": "The learner is a parent and talks about what they want for their child's education.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_121",
+    "category": "Family",
+    "title": "Planning a family weekend",
+    "ai_role": "Sibling",
+    "user_role": "Sibling",
+    "listener": "friend",
+    "situation": "The learner and a sibling plan a weekend with the family and discuss activities.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_122",
+    "category": "Family",
+    "title": "Teaching a child a skill",
+    "ai_role": "Parent friend",
+    "user_role": "Parent",
+    "listener": "friend",
+    "situation": "The learner talks about how they would teach a child to ride a bike or cook.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_123",
+    "category": "Family",
+    "title": "Looking after an elderly relative",
+    "ai_role": "Concerned cousin",
+    "user_role": "Relative",
+    "listener": "friend",
+    "situation": "The learner discusses how the family can care for an older relative and shares their own ideas.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_124",
+    "category": "Hobbies and free time",
+    "title": "Starting a new hobby",
+    "ai_role": "Hobby group leader",
+    "user_role": "Beginner",
+    "listener": "client",
+    "situation": "The learner chooses a new hobby and explains what attracts them to it.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_125",
+    "category": "Hobbies and free time",
+    "title": "Joining a book club",
+    "ai_role": "Book club member",
+    "user_role": "New member",
+    "listener": "friend",
+    "situation": "The learner talks about the books they enjoy and what they look for in a story.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_126",
+    "category": "Hobbies and free time",
+    "title": "Photography on a walk",
+    "ai_role": "Fellow photographer",
+    "user_role": "Hobbyist",
+    "listener": "friend",
+    "situation": "The learner talks about what they like to photograph and why.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_127",
+    "category": "Hobbies and free time",
+    "title": "Gardening on a balcony",
+    "ai_role": "Neighbour",
+    "user_role": "Neighbour",
+    "listener": "friend",
+    "situation": "The learner describes plants they grow or would like to grow and what they find relaxing.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_128",
+    "category": "Hobbies and free time",
+    "title": "A free Saturday afternoon",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner explains how they love to spend a free afternoon and who they like to share it with.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_129",
+    "category": "Hobbies and free time",
+    "title": "Learning a musical instrument",
+    "ai_role": "Music teacher",
+    "user_role": "Student",
+    "listener": "client",
+    "situation": "The learner tells the teacher which instrument they like and what they hope to play.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_130",
+    "category": "Hobbies and free time",
+    "title": "Collecting things",
+    "ai_role": "Curious friend",
+    "user_role": "Collector",
+    "listener": "friend",
+    "situation": "The learner describes something they collect or would like to and why it matters.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_131",
+    "category": "Hobbies and free time",
+    "title": "Board games night",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner says which games they like and what makes a game night fun.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_132",
+    "category": "Hobbies and free time",
+    "title": "Crafting a handmade gift",
+    "ai_role": "Craft shop assistant",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner wants to make something by hand for a friend and describes their plan.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_133",
+    "category": "Money and banking",
+    "title": "Opening a bank account",
+    "ai_role": "Bank clerk",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner opens an account and says what they need it for and how they like to save.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_134",
+    "category": "Money and banking",
+    "title": "Reporting a lost card",
+    "ai_role": "Bank phone agent",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner explains that a card is missing and describes the last time they used it.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_135",
+    "category": "Money and banking",
+    "title": "Saving for a big goal",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about something they are saving for and how they manage it.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_136",
+    "category": "Money and banking",
+    "title": "Splitting a bill with friends",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about how to share costs fairly after a group dinner.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_137",
+    "category": "Money and banking",
+    "title": "Asking about a small loan",
+    "ai_role": "Loan adviser",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner describes why they might need a loan and how they would repay it.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_138",
+    "category": "Money and banking",
+    "title": "Budgeting for a month",
+    "ai_role": "Financial coach",
+    "user_role": "Client",
+    "listener": "client",
+    "situation": "The learner talks about where their money goes and where they could spend less.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_139",
+    "category": "Money and banking",
+    "title": "Cash or card",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner explains whether they prefer paying by cash or card and why.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_140",
+    "category": "Money and banking",
+    "title": "Asking for a pay rise",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner explains why they deserve a raise and what they have achieved.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_141",
+    "category": "Money and banking",
+    "title": "Money lessons from childhood",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares what they learned about money as a child and what they teach others.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_142",
+    "category": "Housing",
+    "title": "Viewing an apartment",
+    "ai_role": "Estate agent",
+    "user_role": "Renter",
+    "listener": "client",
+    "situation": "The learner views a flat and says what they like and what they need in a home.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_143",
+    "category": "Housing",
+    "title": "Moving house",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about moving, how to pack and what they look forward to.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_144",
+    "category": "Housing",
+    "title": "Decorating your room",
+    "ai_role": "Interior designer",
+    "user_role": "Client",
+    "listener": "client",
+    "situation": "The learner describes the colours and furniture they like in a bedroom or living room.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_145",
+    "category": "Housing",
+    "title": "Sharing a flat with roommates",
+    "ai_role": "Roommate",
+    "user_role": "Roommate",
+    "listener": "friend",
+    "situation": "The learner discusses rules for sharing chores and space with a new roommate.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_146",
+    "category": "Housing",
+    "title": "Dream home",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes the home they would build and where it would be.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_147",
+    "category": "Housing",
+    "title": "Calling a plumber",
+    "ai_role": "Plumber",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner describes a leak and what has happened so far.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_148",
+    "category": "Housing",
+    "title": "Renting or buying a home",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about whether to rent or buy and what they prefer.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_149",
+    "category": "Housing",
+    "title": "Setting up utilities in a new flat",
+    "ai_role": "Utility company agent",
+    "user_role": "New tenant",
+    "listener": "client",
+    "situation": "The learner sets up electricity and internet and explains their usage and needs.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_150",
+    "category": "Housing",
+    "title": "Cleaning and keeping things tidy",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares how they keep their home tidy and which chores they dislike.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_151",
+    "category": "Culture and entertainment",
+    "title": "Choosing a film to watch",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner explains what films they enjoy and picks one for tonight.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_152",
+    "category": "Culture and entertainment",
+    "title": "Buying tickets for a concert",
+    "ai_role": "Box office clerk",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner buys concert tickets and discusses seats and the artist.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_153",
+    "category": "Culture and entertainment",
+    "title": "Visiting a museum",
+    "ai_role": "Museum guide",
+    "user_role": "Visitor",
+    "listener": "client",
+    "situation": "The learner shares what kind of exhibitions they love and what they hope to see.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_154",
+    "category": "Culture and entertainment",
+    "title": "Talking about a favourite TV series",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes a series they love and why people should watch it.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_155",
+    "category": "Culture and entertainment",
+    "title": "A local festival",
+    "ai_role": "Visitor",
+    "user_role": "Local",
+    "listener": "friend",
+    "situation": "The learner describes a festival in their town to someone who has never been.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_156",
+    "category": "Culture and entertainment",
+    "title": "Reading versus watching",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner compares a book to its film and says which they liked better.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_157",
+    "category": "Culture and entertainment",
+    "title": "A theatre evening",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about going to the theatre and what makes a live show special.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_158",
+    "category": "Culture and entertainment",
+    "title": "Describing a famous person from your country",
+    "ai_role": "Curious tourist",
+    "user_role": "Local",
+    "listener": "friend",
+    "situation": "The learner tells someone about a person they admire from their country and why.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_159",
+    "category": "Culture and entertainment",
+    "title": "Street art and public places",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares opinions on murals and music in public spaces.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_160",
+    "category": "Community and environment",
+    "title": "Joining a neighbourhood clean-up",
+    "ai_role": "Volunteer organiser",
+    "user_role": "Volunteer",
+    "listener": "friend",
+    "situation": "The learner talks about why they want to help and what they can do.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_161",
+    "category": "Community and environment",
+    "title": "Recycling at home",
+    "ai_role": "Neighbour",
+    "user_role": "Neighbour",
+    "listener": "friend",
+    "situation": "The learner explains how they sort waste and what is difficult.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_162",
+    "category": "Community and environment",
+    "title": "Volunteering at a food bank",
+    "ai_role": "Volunteer coordinator",
+    "user_role": "Volunteer",
+    "listener": "client",
+    "situation": "The learner explains what motivates them to volunteer and when they are free.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_163",
+    "category": "Community and environment",
+    "title": "Cycling versus driving in the city",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner talks about how people can reduce traffic and pollution.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_164",
+    "category": "Community and environment",
+    "title": "Saving energy at home",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares what they do to save energy and which tips they would try.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_165",
+    "category": "Community and environment",
+    "title": "A new park in the neighbourhood",
+    "ai_role": "Local council officer",
+    "user_role": "Resident",
+    "listener": "client",
+    "situation": "The learner says what they would like in a new park and why.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_166",
+    "category": "Community and environment",
+    "title": "Helping an elderly neighbour",
+    "ai_role": "Neighbour",
+    "user_role": "Neighbour",
+    "listener": "friend",
+    "situation": "The learner offers help with shopping and talks about what neighbours should do for each other.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_167",
+    "category": "Community and environment",
+    "title": "Reducing plastic use",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes small changes they have made to cut plastic.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_168",
+    "category": "Community and environment",
+    "title": "Local community event",
+    "ai_role": "Event organiser",
+    "user_role": "Resident",
+    "listener": "client",
+    "situation": "The learner suggests ideas for an event that would bring neighbours together.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_169",
+    "category": "Career growth",
+    "title": "Setting career goals",
+    "ai_role": "Mentor",
+    "user_role": "Mentee",
+    "listener": "manager",
+    "situation": "The learner talks about where they want to be in five years and how to get there.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_170",
+    "category": "Career growth",
+    "title": "Asking for a promotion",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner makes a case for a promotion and explains what they have learned.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_171",
+    "category": "Career growth",
+    "title": "Changing careers",
+    "ai_role": "Career coach",
+    "user_role": "Client",
+    "listener": "client",
+    "situation": "The learner explains why they want a new career and what skills they bring.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_172",
+    "category": "Career growth",
+    "title": "Networking at a conference",
+    "ai_role": "Fellow attendee",
+    "user_role": "Attendee",
+    "listener": "colleague",
+    "situation": "The learner introduces themself and talks about their work and interests.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_173",
+    "category": "Career growth",
+    "title": "Writing a CV",
+    "ai_role": "Career adviser",
+    "user_role": "Job seeker",
+    "listener": "client",
+    "situation": "The learner talks through their experience, strengths and achievements.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_174",
+    "category": "Career growth",
+    "title": "Strengths and weaknesses",
+    "ai_role": "Interviewer",
+    "user_role": "Candidate",
+    "listener": "manager",
+    "situation": "The learner describes their strengths and a weakness they are working on.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_175",
+    "category": "Career growth",
+    "title": "Leaving a job on good terms",
+    "ai_role": "Manager",
+    "user_role": "Employee",
+    "listener": "manager",
+    "situation": "The learner explains why they are resigning and what they will miss.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_176",
+    "category": "Career growth",
+    "title": "Learning from a failure",
+    "ai_role": "Mentor",
+    "user_role": "Mentee",
+    "listener": "manager",
+    "situation": "The learner tells about a work mistake and what it taught them.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_177",
+    "category": "Career growth",
+    "title": "Mentoring a new colleague",
+    "ai_role": "New colleague",
+    "user_role": "Experienced colleague",
+    "listener": "colleague",
+    "situation": "The learner gives tips and says what they wish they had known at the start.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_178",
+    "category": "Services and emergencies",
+    "title": "Calling an ambulance for a friend",
+    "ai_role": "Emergency operator",
+    "user_role": "Caller",
+    "listener": "client",
+    "situation": "The learner calmly describes a friend feeling unwell and where they are.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_179",
+    "category": "Services and emergencies",
+    "title": "Reporting a lost wallet",
+    "ai_role": "Police desk officer",
+    "user_role": "Citizen",
+    "listener": "client",
+    "situation": "The learner describes where they lost a wallet and what it looked like.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_180",
+    "category": "Services and emergencies",
+    "title": "A power cut at home",
+    "ai_role": "Electricity company agent",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner reports a power cut and says how it affects them.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_181",
+    "category": "Services and emergencies",
+    "title": "Taking a pet to the vet",
+    "ai_role": "Vet",
+    "user_role": "Pet owner",
+    "listener": "client",
+    "situation": "The learner describes how the pet has been behaving and what worries them.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_182",
+    "category": "Services and emergencies",
+    "title": "Fixing a bike puncture",
+    "ai_role": "Bike shop mechanic",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner explains what happened and how they use their bike.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_183",
+    "category": "Services and emergencies",
+    "title": "Dealing with a flight delay",
+    "ai_role": "Airline agent",
+    "user_role": "Passenger",
+    "listener": "client",
+    "situation": "The learner asks about a delay and explains what it means for their plans.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_184",
+    "category": "Services and emergencies",
+    "title": "Locked out of your flat",
+    "ai_role": "Locksmith",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner describes the situation and how it happened and asks what to do.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_185",
+    "category": "Services and emergencies",
+    "title": "Sending a parcel abroad",
+    "ai_role": "Post office clerk",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner sends a package and says what is inside and how fast it should go.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_186",
+    "category": "Services and emergencies",
+    "title": "A car breakdown",
+    "ai_role": "Roadside assistance operator",
+    "user_role": "Driver",
+    "listener": "client",
+    "situation": "The learner explains where they are and what went wrong with the car.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_187",
+    "category": "Sports",
+    "title": "Joining a gym",
+    "ai_role": "Gym receptionist",
+    "user_role": "New member",
+    "listener": "client",
+    "situation": "The learner talks about their fitness goals and which classes they want.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_188",
+    "category": "Sports",
+    "title": "Watching a match together",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about a team they support and why they love sport.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_189",
+    "category": "Sports",
+    "title": "Running a first race",
+    "ai_role": "Running coach",
+    "user_role": "Runner",
+    "listener": "client",
+    "situation": "The learner explains their motivation for a first 10K and how they train.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_190",
+    "category": "Sports",
+    "title": "Playing team sports",
+    "ai_role": "Teammate",
+    "user_role": "Teammate",
+    "listener": "friend",
+    "situation": "The learner talks about what makes a good team player.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_191",
+    "category": "Sports",
+    "title": "Learning to swim",
+    "ai_role": "Swimming instructor",
+    "user_role": "Beginner",
+    "listener": "client",
+    "situation": "The learner explains why they want to learn and what they fear.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_192",
+    "category": "Sports",
+    "title": "Hiking in the mountains",
+    "ai_role": "Hiking friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner plans a hike and talks about equipment and routes.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_193",
+    "category": "Sports",
+    "title": "Sport at school",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares memories of sports lessons and how they felt about them.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_194",
+    "category": "Sports",
+    "title": "A favourite athlete",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner talks about an athlete they admire and what inspires them.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_195",
+    "category": "Transport",
+    "title": "Taking a taxi",
+    "ai_role": "Taxi driver",
+    "user_role": "Passenger",
+    "listener": "client",
+    "situation": "The learner tells the driver where to go and chats about their city.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_196",
+    "category": "Transport",
+    "title": "Buying a monthly bus pass",
+    "ai_role": "Transport office clerk",
+    "user_role": "Commuter",
+    "listener": "client",
+    "situation": "The learner chooses a pass and explains how often they travel.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_197",
+    "category": "Transport",
+    "title": "Getting lost on the metro",
+    "ai_role": "Station staff member",
+    "user_role": "Passenger",
+    "listener": "client",
+    "situation": "The learner asks for help with a route and a change of lines.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_198",
+    "category": "Transport",
+    "title": "Learning to drive",
+    "ai_role": "Driving instructor",
+    "user_role": "Learner driver",
+    "listener": "client",
+    "situation": "The learner talks about why they want to drive and any worries.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_199",
+    "category": "Transport",
+    "title": "Carpooling to work",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner agrees on a carpool and talks about routines and fair costs.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_200",
+    "category": "Transport",
+    "title": "Electric cars and scooters",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares what they think of new forms of transport and whether they would try one.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_201",
+    "category": "Transport",
+    "title": "A long bus journey",
+    "ai_role": "Fellow passenger",
+    "user_role": "Passenger",
+    "listener": "friend",
+    "situation": "The learner chats with a stranger about travel and how to pass the time.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_202",
+    "category": "Transport",
+    "title": "Public transport in your city",
+    "ai_role": "Visitor",
+    "user_role": "Local",
+    "listener": "friend",
+    "situation": "The learner explains how to get around their city and what could improve.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_203",
+    "category": "Celebrations and events",
+    "title": "Organising a surprise party",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner plans a surprise and discusses guests, food and secrets.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_204",
+    "category": "Celebrations and events",
+    "title": "Giving a toast at a wedding",
+    "ai_role": "Friend of the couple",
+    "user_role": "Guest",
+    "listener": "friend",
+    "situation": "The learner talks about what they would say about the couple.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_205",
+    "category": "Celebrations and events",
+    "title": "Favourite holiday of the year",
+    "ai_role": "Curious friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner describes how they celebrate their favourite holiday.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_206",
+    "category": "Celebrations and events",
+    "title": "Booking a venue for an event",
+    "ai_role": "Venue manager",
+    "user_role": "Client",
+    "listener": "client",
+    "situation": "The learner describes the event they are planning and what they need.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_207",
+    "category": "Celebrations and events",
+    "title": "Attending a work party",
+    "ai_role": "Colleague",
+    "user_role": "Colleague",
+    "listener": "colleague",
+    "situation": "The learner chats at a company party and talks about work and leisure.",
+    "difficulty": "B1"
+  },
+  {
+    "id": "t_208",
+    "category": "Celebrations and events",
+    "title": "Choosing a card and a gift for a friend",
+    "ai_role": "Shop assistant",
+    "user_role": "Customer",
+    "listener": "client",
+    "situation": "The learner explains the friend's tastes and what they want to say.",
+    "difficulty": "B2"
+  },
+  {
+    "id": "t_209",
+    "category": "Celebrations and events",
+    "title": "A graduation day",
+    "ai_role": "Proud parent",
+    "user_role": "Graduate",
+    "listener": "friend",
+    "situation": "The learner talks about what they achieved and what comes next.",
+    "difficulty": "A2"
+  },
+  {
+    "id": "t_210",
+    "category": "Celebrations and events",
+    "title": "New Year plans",
+    "ai_role": "Friend",
+    "user_role": "Friend",
+    "listener": "friend",
+    "situation": "The learner shares their plans and goals for the new year.",
+    "difficulty": "B1"
+  }
+]
