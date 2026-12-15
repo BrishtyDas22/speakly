@@ -96,3 +96,23 @@ vocabulary:
       6: 3    # LR 6: "attempts to paraphrase but not always successful"
       5: 4    # LR 5: "frequent repetition of the same basic words"
       # more than 4 -> band 4
+
+relevance:
+  # Staying on topic. The relevance score (0-100) mixes two measures of the core/relevance.py result:
+  #   - on_topic_pct:    share of sentences that are on topic (0-100)
+  #   - mean_similarity: average sentence similarity to the topic, stretched to 0-100 between the two numbers below
+  # Every number here is a FIRST GUESS from a few samples (on-topic answers 0.4-0.65, off-topic 0.1-0.25).
+  similarity_zero: 0.10   # an average similarity at or below this counts as 0
+  similarity_full: 0.50   # an average similarity at or above this counts as 100
+  on_topic_weight: 0.5    # the score is on_topic_weight * on_topic_pct + (1 - on_topic_weight) * stretched similarity
+
+  score:
+    # The 0-100 score turned into an IELTS-scale band (4-9), later converted to TOEFL "Topic Development" (1-6).
+    better: higher
+    limits:
+      9: 85   # almost every sentence answers the question
+      8: 75   # "develops topics fully and appropriately"
+      7: 62   # "develops topics at length", a little drifting
+      6: 48   # "develops topics, though not always relevant"
+      5: 34   # "may overuse certain connectives" / often off the point
+      # below 34 -> band 4: "cannot develop topics beyond simple statements" / mostly off topic

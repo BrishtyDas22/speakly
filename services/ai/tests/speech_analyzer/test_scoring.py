@@ -64,6 +64,8 @@ def test_the_settings_file_is_valid():
 
     for section, rules in settings.items():
         for name, rule in rules.items():
+            if not isinstance(rule, dict):  # a plain number is a setting, not a band rule
+                continue
             validate_rule(f"{section}.{name}", rule)
     assert set(settings["grammar"]) == {"error_free_pct", "errors_per_100_words", "complex_structures"}
 
