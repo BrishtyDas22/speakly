@@ -18,6 +18,18 @@ enum Role {
   user
 }
 
+/// invited = the admin sent an invitation and the person has not signed up yet.
+enum UserStatus {
+  invited
+  active
+  deactivated
+}
+
+enum UserSource {
+  invite
+  self_signup
+}
+
 enum Cefr {
   A1
   A2
@@ -53,17 +65,29 @@ enum VideoWatchStatus {
 
 // ───────────────────────── users & teams (Admin) ─────────────────────────
 
+/// Passwords are not stored here: they live in AuthAccount (Better Auth).
+/// Case-insensitive unique email, case-insensitive unique team name and "only one admin" are
+/// enforced by SQL indexes in the auth_and_invites migration, which Prisma cannot express.
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String
-  passwordHash String
-  role         Role     @default(user)
+  id              String     @id @default(cuid())
+  email           String     @unique
+  /// Empty while the user is invited and has not signed up yet.
+  name            String     @default("")
+  emailVerified   Boolean    @default(false)
+  image           String?
+  role            Role       @default(user)
+  status          UserStatus @default(active)
+  source          UserSource @default(self_signup)
+  invitedAt       DateTime?
+  /// Hash of the invitation token, never the token itself.
+  inviteTokenHash String?    @unique
+  /// When the person signed up or accepted the invitation.
+  joinedAt        DateTime?
   /// Hex colour for the avatar circle, e.g. "#087c91"
-  avatarColor  String   @default("#087c91")
-  teamId       String?
-  createdAt    DateTime @default(now()) // "joinedAt" in the frontend
-  updatedAt    DateTime @updatedAt
+  avatarColor     String     @default("#087c91")
+  teamId          String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   team              Team?                  @relation(fields: [teamId], references: [id], onDelete: SetNull)
   reports           Report[]
@@ -74,8 +98,66 @@ model User {
   courseAssignments CourseUserAssignment[]
   coursesCreated    Course[]               @relation("CourseCreatedBy")
   videoProgress     LessonVideoProgress[]
+  authSessions      AuthSession[]
+  authAccounts      AuthAccount[]
 
   @@index([teamId])
+}
+
+/// Better Auth: one row per login (cookie session).
+model AuthSession {
+  id        String   @id
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Better Auth: how a user logs in. `password` is a salted hash, never the password.
+model AuthAccount {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @default(now()) @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Better Auth: password reset tokens.
+model AuthVerification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+}
+
+/// Attempt counters per email and per IP (login, signup, reset limits).
+model AuthRateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }
 
 model Team {

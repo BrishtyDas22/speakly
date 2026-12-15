@@ -165,7 +165,7 @@ async function seed(prisma: PrismaService): Promise<void> {
 
   await prisma.team.createMany({ data: TEAMS });
   for (const u of USERS) {
-    await prisma.user.create({ data: { ...u, passwordHash: "!" } }); // "!" cannot be used to log in
+    await prisma.user.create({ data: u }); // no AuthAccount, so it cannot be used to log in
   }
   for (const c of COURSES) {
     await prisma.course.create({

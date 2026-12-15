@@ -40,7 +40,7 @@ export class DevAuthGuard implements CanActivate {
     const user = await this.prisma.user.upsert({
       where: { email },
       update: {},
-      create: { email, name: email.split("@")[0], passwordHash: "dev-user-no-login" },
+      create: { email, name: email.split("@")[0] },
       select: { id: true, email: true },
     });
     req.user = user;
