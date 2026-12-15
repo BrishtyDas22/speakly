@@ -7,10 +7,9 @@
  *   - "Reset demo data" in the sidebar footer restores the seed
  */
 import { ieltsToCefr, roundBand } from "../level";
-import type { Cefr, Course, Lesson, Recording, Report, RoleplayChat, Team, User } from "../types";
+import type { Cefr, Course, Lesson, Recording, Report, RoleplayChat, Team, TimedWord, User } from "../types";
 import {
   AI_ACKS,
-  ALL_ANSWER_TEMPLATES,
   genericScenario,
   ROLEPLAY_SCENARIOS,
   SPEECH_TOPICS,
@@ -19,6 +18,7 @@ import {
 } from "./content";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
+import { answerRealChat, createRealChat, ROLEPLAY_REAL } from "../roleplay-api";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -209,37 +209,82 @@ export const speechApi = {
       if (!c || !t) throw new Error("This course topic could not be found.");
       return { topic: t.title, questions: t.questions, courseName: c.name };
     }),
-  submit: (input: {
+  submit: async (input: {
     userId: string;
     topic: string;
     questions: string[];
     recording: Recording;
     courseId?: string;
     topicId?: string;
-  }) =>
-    call(() => {
-      const db = getDb();
-      const templates = SPEECH_TOPICS.find((t) => t.topic === input.topic)?.answers ?? ALL_ANSWER_TEMPLATES;
-      const report = makeReport({
-        rng: Math.random,
-        id: uid("r"),
-        userId: input.userId,
-        type: input.courseId ? "course" : "speech",
-        topic: input.topic,
-        date: new Date().toISOString(),
-        band: Math.min(8.5, currentBand(input.userId) + 0.25),
-        questions: input.questions,
-        answered: input.questions.map(() => true),
-        templates,
-        fullAudio: input.recording,
-        courseId: input.courseId,
-        topicId: input.topicId,
-      });
-      db.reports.push(report);
-      saveDb();
-      return report;
-    }, 3600),
+  }) => {
+    const transcript = await transcribeRecording(input.recording);
+    const db = getDb();
+    const report: Report = {
+      id: uid("r"),
+      userId: input.userId,
+      type: input.courseId ? "course" : "speech",
+      topic: input.topic,
+      date: new Date().toISOString(),
+      durationSec: transcript.duration,
+      xp: 0,
+      audio: { url: input.recording.url, durationSec: transcript.duration },
+      level: null,
+      ielts: null,
+      toefl: null,
+      criteria: null,
+      skills: null,
+      questions: input.questions.map((q) => ({
+        question: q,
+        answered: true,
+        audioUrl: null,
+        durationSec: 0,
+        transcript: [],
+      })),
+      tips: [],
+      timedWords: transcript.words,
+      toeflDetail: null,
+      cefrDetail: null,
+      fixes: null,
+      feedback: null,
+      courseId: input.courseId,
+      topicId: input.topicId,
+    };
+    db.reports.push(report);
+    saveDb();
+    return report;
+  },
 };
+
+/** Upload a recording to the AI service and get back the real transcript. */
+async function transcribeRecording(recording: Recording): Promise<{ words: TimedWord[]; duration: number }> {
+  const baseUrl = process.env.NEXT_PUBLIC_AI_URL;
+  if (!baseUrl) throw new Error("The AI service URL is not set (NEXT_PUBLIC_AI_URL).");
+  if (!recording.url) throw new Error("There's no audio to analyse. Please record your answer first.");
+
+  let blob: Blob;
+  try {
+    blob = await fetch(recording.url).then((r) => r.blob());
+  } catch {
+    throw new Error("We couldn't read your recording. Please record it again.");
+  }
+
+  let response: Response;
+  try {
+    const form = new FormData();
+    form.append("file", blob, "recording.webm");
+    response = await fetch(`${baseUrl.replace(/\/$/, "")}/speech/transcribe`, { method: "POST", body: form });
+  } catch {
+    throw new Error("We couldn't reach the AI service. Please try again.");
+  }
+
+  if (!response.ok) throw new Error("The AI service could not analyse your recording. Please try again.");
+
+  const data = (await response.json()) as { words?: TimedWord[]; duration?: number };
+  const words = data.words ?? [];
+  if (words.length === 0) throw new Error("We couldn't hear any speech in your recording. Please try again.");
+
+  return { words, duration: data.duration ?? recording.durationSec };
+}
 
 // ---------- role play ----------
 
@@ -258,70 +303,75 @@ export const roleplayApi = {
       if (!c) throw new Error("Chat not found.");
       return c;
     }, 250),
+  // With NEXT_PUBLIC_ROLEPLAY_API=real, Role Play talks to the NestJS backend (lib/roleplay-api.ts); otherwise the demo mock runs.
   create: (userId: string, input: { kind: "custom"; text: string } | { kind: "surprise" }) =>
-    call(() => {
-      let s: Scenario;
-      if (input.kind === "surprise") {
-        const pool = [...SURPRISE_SCENARIOS, ...ROLEPLAY_SCENARIOS];
-        s = pool[Math.floor(Math.random() * pool.length)];
-      } else {
-        const text = input.text.trim();
-        const lower = text.toLowerCase();
-        s =
-          (lower.includes("interview") && ROLEPLAY_SCENARIOS[0]) ||
-          (lower.includes("restaurant") && ROLEPLAY_SCENARIOS[1]) ||
-          (lower.includes("airport") && ROLEPLAY_SCENARIOS[2]) ||
-          genericScenario(text);
-        s = { ...s, scenario: text };
-      }
-      const id = uid("ch");
-      const chat: RoleplayChat = {
-        id,
-        userId,
-        scenario: s.scenario,
-        createdAt: new Date().toISOString(),
-        questions: s.questions,
-        sampleAnswers: s.samples,
-        answeredCount: 0,
-        ended: false,
-        messages: [{ id: uid("m"), from: "ai", text: s.questions[0], questionIndex: 0 }],
-      };
-      getDb().chats.push(chat);
-      saveDb();
-      return chat;
-    }, 1100),
+    ROLEPLAY_REAL
+      ? createRealChat(userId, input)
+      : call(() => {
+          let s: Scenario;
+          if (input.kind === "surprise") {
+            const pool = [...SURPRISE_SCENARIOS, ...ROLEPLAY_SCENARIOS];
+            s = pool[Math.floor(Math.random() * pool.length)];
+          } else {
+            const text = input.text.trim();
+            const lower = text.toLowerCase();
+            s =
+              (lower.includes("interview") && ROLEPLAY_SCENARIOS[0]) ||
+              (lower.includes("restaurant") && ROLEPLAY_SCENARIOS[1]) ||
+              (lower.includes("airport") && ROLEPLAY_SCENARIOS[2]) ||
+              genericScenario(text);
+            s = { ...s, scenario: text };
+          }
+          const id = uid("ch");
+          const chat: RoleplayChat = {
+            id,
+            userId,
+            scenario: s.scenario,
+            createdAt: new Date().toISOString(),
+            questions: s.questions,
+            sampleAnswers: s.samples,
+            answeredCount: 0,
+            ended: false,
+            messages: [{ id: uid("m"), from: "ai", text: s.questions[0], questionIndex: 0 }],
+          };
+          getDb().chats.push(chat);
+          saveDb();
+          return chat;
+        }, 1100),
   answer: (chatId: string, rec: Recording) =>
-    call(() => {
-      const chat = getDb().chats.find((x) => x.id === chatId);
-      if (!chat || chat.ended) throw new Error("This chat has already ended.");
-      const s = findScenario(chat.scenario);
-      const i = chat.answeredCount;
-      chat.messages.push({
-        id: uid("m"),
-        from: "user",
-        audioUrl: rec.url,
-        durationSec: rec.durationSec,
-        transcript: templateToText(s.answers[i % s.answers.length]),
-        questionIndex: i,
-      });
-      chat.answeredCount = i + 1;
-      if (chat.answeredCount < chat.questions.length) {
-        chat.messages.push({
-          id: uid("m"),
-          from: "ai",
-          questionIndex: i + 1,
-          text: `${AI_ACKS[i % AI_ACKS.length]} ${chat.questions[i + 1]}`,
-        });
-      } else {
-        chat.messages.push({
-          id: uid("m"),
-          from: "ai",
-          text: "Thank you — that's all my questions! Let me put your feedback together.",
-        });
-      }
-      saveDb();
-      return chat;
-    }, 1300),
+    ROLEPLAY_REAL
+      ? answerRealChat(chatId, rec)
+      : call(() => {
+          const chat = getDb().chats.find((x) => x.id === chatId);
+          if (!chat || chat.ended) throw new Error("This chat has already ended.");
+          const s = findScenario(chat.scenario);
+          const i = chat.answeredCount;
+          chat.messages.push({
+            id: uid("m"),
+            from: "user",
+            audioUrl: rec.url,
+            durationSec: rec.durationSec,
+            transcript: templateToText(s.answers[i % s.answers.length]),
+            questionIndex: i,
+          });
+          chat.answeredCount = i + 1;
+          if (chat.answeredCount < chat.questions.length) {
+            chat.messages.push({
+              id: uid("m"),
+              from: "ai",
+              questionIndex: i + 1,
+              text: `${AI_ACKS[i % AI_ACKS.length]} ${chat.questions[i + 1]}`,
+            });
+          } else {
+            chat.messages.push({
+              id: uid("m"),
+              from: "ai",
+              text: "Thank you — that's all my questions! Let me put your feedback together.",
+            });
+          }
+          saveDb();
+          return chat;
+        }, 1300),
   end: (chatId: string) =>
     call(() => {
       const db = getDb();

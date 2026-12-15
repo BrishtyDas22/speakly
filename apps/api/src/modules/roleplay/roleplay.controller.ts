@@ -1,0 +1,99 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseFilters,
+  UseGuards,
+  UseInterceptors,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { createReadStream } from "node:fs";
+import type { Response } from "express";
+import type { UploadedAudio } from "./audio.service";
+import { CurrentUser, DevAuthGuard } from "./dev-auth.guard";
+import { roleplayConfig } from "./roleplay.config";
+import { RoleplayErrorFilter, RoleplayException } from "./roleplay.errors";
+import { RoleplayService, type StartBody } from "./roleplay.service";
+import type { CurrentUserInfo } from "./roleplay.types";
+
+/** Fields arrive as strings when the answer is sent as multipart (audio) or as JSON numbers otherwise. */
+const toNumber = (value: unknown, name: string): number => {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n))
+    throw new RoleplayException("INVALID_REQUEST", `${name} must be a number.`, HttpStatus.BAD_REQUEST);
+  return n;
+};
+
+@Controller("roleplay")
+@UseGuards(DevAuthGuard)
+@UseFilters(RoleplayErrorFilter)
+export class RoleplayController {
+  constructor(private readonly service: RoleplayService) {}
+
+  @Post("sessions")
+  @HttpCode(201)
+  start(@CurrentUser() user: CurrentUserInfo, @Body() body: StartBody) {
+    return this.service.start(user.id, body ?? ({} as StartBody));
+  }
+
+  @Get("sessions")
+  list(@CurrentUser() user: CurrentUserInfo) {
+    return this.service.list(user.id);
+  }
+
+  @Get("sessions/:id")
+  get(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string) {
+    return this.service.get(user.id, id);
+  }
+
+  @Post("sessions/:id/answers")
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: roleplayConfig().audioMaxBytes, files: 1 } }))
+  answer(
+    @CurrentUser() user: CurrentUserInfo,
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+    @UploadedFile() audio?: UploadedAudio,
+  ) {
+    return this.service.answer(
+      user.id,
+      id,
+      {
+        position: toNumber(body?.position, "position"),
+        attempt: toNumber(body?.attempt, "attempt"),
+        transcript: typeof body?.transcript === "string" ? body.transcript : "",
+        durationMs: toNumber(body?.durationMs ?? 0, "durationMs"),
+      },
+      audio,
+    );
+  }
+
+  @Post("sessions/:id/abandon")
+  @HttpCode(200)
+  abandon(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string) {
+    return this.service.abandon(user.id, id);
+  }
+
+  @Get("sessions/:id/result")
+  result(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string) {
+    return this.service.result(user.id, id);
+  }
+
+  @Get("attempts/:id/audio")
+  async audio(
+    @CurrentUser() user: CurrentUserInfo,
+    @Param("id") id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { path, contentType } = await this.service.audioFor(user.id, id);
+    res.setHeader("Content-Type", contentType);
+    return new StreamableFile(createReadStream(path));
+  }
+}

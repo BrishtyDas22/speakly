@@ -24,11 +24,12 @@ import {
   SKILL_LABELS,
   SKILL_ORDER,
 } from "@/lib/level";
-import type { Fixes, QuestionResult, Report, Token } from "@/lib/types";
+import type { Fixes, QuestionResult, Report, TimedWord, Token } from "@/lib/types";
 import { AudioPlayer } from "./audio-player";
 import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
 import { ScoreBar } from "./score-bar";
+import { TimedTranscript } from "./timed-transcript";
 import { Button, Chip } from "./ui/primitives";
 import { XpCounter } from "./xp-counter";
 
@@ -50,6 +51,8 @@ export function FeedbackReport({
   const unanswered = report.questions.filter((q) => !q.answered).length;
   const hasScores = report.ielts !== null && report.criteria && report.skills;
   const isRolePlay = report.type === "roleplay";
+  /** Real transcript: the report shows only what we actually know. */
+  const hasTranscript = !!report.timedWords && report.timedWords.length > 0;
 
   return (
     <article className="space-y-5">
@@ -61,7 +64,9 @@ export function FeedbackReport({
             <span>{formatDate(report.date, true)}</span>
           </div>
           <h1 className="text-xl font-semibold tracking-tight">{report.topic}</h1>
-          <p className="mt-0.5 text-[13px] text-ink-soft">Feedback report · {report.questions.length} questions</p>
+          <p className="mt-0.5 text-[13px] text-ink-soft">
+            {hasTranscript ? "Transcript" : "Feedback report"} · {report.questions.length} questions
+          </p>
         </div>
         {report.level && (
           <div className="flex items-center gap-3 rounded-xl bg-canvas px-3 py-2">
@@ -95,24 +100,28 @@ export function FeedbackReport({
         <Summary icon={LuClock} label="Total time">
           {formatDuration(report.durationSec)}
         </Summary>
-        <Summary icon={LuZap} label="XP earned">
-          <span className="inline-flex items-center rounded-md bg-sun-100 px-1.5 text-sun-700">
-            <XpCounter value={report.xp} prefix="+" />
-          </span>
-        </Summary>
-        <Summary icon={LuSparkles} label="Level">
-          <LevelBadge level={report.level} size="sm" />
-        </Summary>
-        <Summary icon={LuGauge} label="Estimated score" note="Estimate — not an official IELTS/TOEFL score">
-          {hasScores ? (
-            <span>
-              IELTS {report.ielts!.toFixed(1)} <span className="text-ink-faint">·</span> TOEFL{" "}
-              {report.toefl!.toFixed(1)}
-            </span>
-          ) : (
-            "—"
-          )}
-        </Summary>
+        {!hasTranscript && (
+          <>
+            <Summary icon={LuZap} label="XP earned">
+              <span className="inline-flex items-center rounded-md bg-sun-100 px-1.5 text-sun-700">
+                <XpCounter value={report.xp} prefix="+" />
+              </span>
+            </Summary>
+            <Summary icon={LuSparkles} label="Level">
+              <LevelBadge level={report.level} size="sm" />
+            </Summary>
+            <Summary icon={LuGauge} label="Estimated score" note="Estimate — not an official IELTS/TOEFL score">
+              {hasScores ? (
+                <span>
+                  IELTS {report.ielts!.toFixed(1)} <span className="text-ink-faint">·</span> TOEFL{" "}
+                  {report.toefl!.toFixed(1)}
+                </span>
+              ) : (
+                "—"
+              )}
+            </Summary>
+          </>
+        )}
       </section>
 
       {hasScores && (
@@ -147,70 +156,75 @@ export function FeedbackReport({
       )}
 
       {/* 5. Question-wise detail */}
-      <section>
-        <SectionTitle
-          title={report.audio ? "Your full answer" : "Question by question"}
-          subtitle={
-            <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span>
-                <span className="underline decoration-rose-400 decoration-wavy underline-offset-4">word</span>{" "}
-                pronunciation
-              </span>
-              <span>
-                <span className="rounded bg-amber-100 px-1">phrase</span> grammar
-              </span>
-              <span>Click a highlighted word for details</span>
-            </span>
-          }
-        />
-        {report.audio && report.audio.durationSec > 0 && (
-          <div className="card mt-3 flex flex-wrap items-center gap-3 px-4 py-3">
-            <span className="text-[13px] font-medium text-ink-soft">Your recording</span>
-            <AudioPlayer url={report.audio.url} durationSec={report.audio.durationSec} />
-            <span className="text-xs text-ink-faint">One recording for all questions</span>
-          </div>
-        )}
-        {report.audio ? (
-          <FullAnswer questions={report.questions} fixes={report.fixes ?? null} />
-        ) : (
-          <div className="mt-3 space-y-2">
-            {report.questions.map((q, i) => (
-              <QuestionCard
-                key={i}
-                index={i}
-                q={q}
-                showSample={isRolePlay}
-                showAudio={!report.audio}
-                defaultOpen={i === 0}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 6. Feedback (single recording) or tips (Role Play) */}
-      {report.fixes && report.feedback && report.feedback.length > 0 ? (
-        <FeedbackSection points={report.feedback} />
+      {hasTranscript ? (
+        <TranscriptReport questions={report.questions} words={report.timedWords!} audio={report.audio} />
       ) : (
-        <section className="card p-5">
-          <SectionTitle title="What to improve" subtitle="Most important first" />
-          <ol className="mt-3 space-y-2.5">
-            {report.tips.map((t, i) => (
-              <li key={i} className="flex gap-3">
-                <span
-                  className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
-                    i === 0 ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700",
-                  )}
-                >
-                  {i + 1}
+        <section>
+          <SectionTitle
+            title={report.audio ? "Your full answer" : "Question by question"}
+            subtitle={
+              <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <span className="underline decoration-rose-400 decoration-wavy underline-offset-4">word</span>{" "}
+                  pronunciation
                 </span>
-                <p className="text-[13px] text-ink">{t}</p>
-              </li>
-            ))}
-          </ol>
+                <span>
+                  <span className="rounded bg-amber-100 px-1">phrase</span> grammar
+                </span>
+                <span>Click a highlighted word for details</span>
+              </span>
+            }
+          />
+          {report.audio && report.audio.durationSec > 0 && (
+            <div className="card mt-3 flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="text-[13px] font-medium text-ink-soft">Your recording</span>
+              <AudioPlayer url={report.audio.url} durationSec={report.audio.durationSec} />
+              <span className="text-xs text-ink-faint">One recording for all questions</span>
+            </div>
+          )}
+          {report.audio ? (
+            <FullAnswer questions={report.questions} fixes={report.fixes ?? null} />
+          ) : (
+            <div className="mt-3 space-y-2">
+              {report.questions.map((q, i) => (
+                <QuestionCard
+                  key={i}
+                  index={i}
+                  q={q}
+                  showSample={isRolePlay}
+                  showAudio={!report.audio}
+                  defaultOpen={i === 0}
+                />
+              ))}
+            </div>
+          )}
         </section>
       )}
+
+      {/* 6. Feedback (single recording) or tips (Role Play) */}
+      {!hasTranscript &&
+        (report.fixes && report.feedback && report.feedback.length > 0 ? (
+          <FeedbackSection points={report.feedback} />
+        ) : (
+          <section className="card p-5">
+            <SectionTitle title="What to improve" subtitle="Most important first" />
+            <ol className="mt-3 space-y-2.5">
+              {report.tips.map((t, i) => (
+                <li key={i} className="flex gap-3">
+                  <span
+                    className={cn(
+                      "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                      i === 0 ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700",
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                  <p className="text-[13px] text-ink">{t}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
 
       {/* 7. Actions */}
       {!readOnly && (
@@ -302,6 +316,43 @@ function FullAnswer({ questions, fixes }: { questions: QuestionResult[]; fixes: 
         </div>
       )}
     </div>
+  );
+}
+
+/** Real transcript: the questions, the recording and the timed transcript. */
+function TranscriptReport({
+  questions,
+  words,
+  audio,
+}: {
+  questions: QuestionResult[];
+  words: TimedWord[];
+  audio: { url: string | null; durationSec: number } | null | undefined;
+}) {
+  const durationSec = audio?.durationSec ?? (words.length ? words[words.length - 1].end : 0);
+  return (
+    <section>
+      <SectionTitle title="Your transcript" subtitle="Every line shows when you said it" />
+      <div className="card mt-3 overflow-visible">
+        <div className="border-b border-line px-4 py-3">
+          <div className="mb-1.5 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Questions</div>
+          <ol className="space-y-1">
+            {questions.map((q, i) => (
+              <li key={i} className="flex gap-2 text-[13px] text-ink-soft">
+                <span className="w-4 shrink-0 text-ink-faint tabular-nums">{i + 1}.</span>
+                <span>{q.question}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="px-4 pt-3 pb-4">
+          <div className="mb-2 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Your recording</div>
+          <AudioPlayer url={audio?.url ?? null} durationSec={durationSec} />
+          <div className="mt-4 mb-1 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Your answer</div>
+          <TimedTranscript words={words} />
+        </div>
+      </div>
+    </section>
   );
 }
 
