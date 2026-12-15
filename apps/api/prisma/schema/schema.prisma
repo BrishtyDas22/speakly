@@ -367,6 +367,8 @@ model Report {
   cefrDetail  Json? // CefrDetail
   fixes       Json? // Fixes
   feedback    Json? // FeedbackPoint[]
+  /// Speech Analyzer: the transcript with the time of each word, TimedWord[]
+  timedWords  Json?
   tips        String[]
 
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)

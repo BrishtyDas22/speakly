@@ -4,6 +4,28 @@
 
 Topics, one recording per topic, sending audio to the AI service, saving the report.
 
-This folder is empty on purpose. The owner adds the NestJS module here (`speech-analyzer.module.ts`, controller, service, DTOs, `*.spec.ts` tests) in a PR, and registers it in `src/app.module.ts`.
+## How a session works
+
+1. `POST /users/:userId/speech/sessions` (multipart: `audio`, `speechTopicId`, `durationSec`) stores the recording,
+   creates a `SpeechSession` with status `queued` and answers **202** at once.
+2. In the background the API sends the recording and the topic to the AI service (`POST /speech/analyze`).
+   Status goes `queued` → `processing` → `done` (with a `reportId`) or `failed` (with `errorCode` and `errorMessage`).
+3. `GET /users/:userId/speech/sessions/:id` shows the status. The Analyzing page asks it every second or two.
+4. `POST /users/:userId/speech/sessions/:id/retry` puts a `failed` session back in the queue (409 for any other status).
+
+Error codes: `NO_SPEECH`, `AI_UNAVAILABLE`, `TIMEOUT`, `AI_ERROR`, `INTERRUPTED` (the API restarted while it ran), `INTERNAL`.
+
+The learner's id is in the URL for now, as in the courses part. When login is built it comes from the session.
+
+## Settings (environment)
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `AI_SERVICE_URL` | `http://localhost:8000` | the AI service |
+| `SPEECH_AI_TIMEOUT_MS` | 300000 | how long to wait for one analysis |
+| `SPEECH_MIN_SECONDS` / `SPEECH_MAX_SECONDS` | 30 / 600 | allowed length of a recording |
+| `SPEECH_MAX_MB` | 50 | largest upload |
+| `SPEECH_AUDIO_DIR` | `storage/speech-audio` | where recordings are stored |
+| `SPEECH_SESSION_XP` | 100 | XP for a finished session (the real rule comes in the XP step) |
 
 Changing files in another part's folder needs a written "ok" from that owner in the PR.
