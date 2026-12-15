@@ -40,6 +40,34 @@ def test_reason_but_too_short_time_gets_nudge(client_for):
     assert r["depth"]["duration_ok"] is False
 
 
+def test_fast_speaker_with_enough_words_passes_the_time_rule(client_for):
+    # Real session: 72 words in 21.3 s was nudged only because of the clock. Enough words also meets the rule.
+    words_70 = " ".join(["word"] * 70)
+    e = make_engine(FakeProvider(next_payload("ok", True)))
+    r = post(client_for, e, next_body(words_70, 21.3)).json()
+    assert r["depth"]["duration_ok"] is True
+    assert r["decision"] == "next"
+
+
+def test_few_words_and_little_time_still_gets_nudge(client_for):
+    # 20 words in 15 s: neither the time nor the word count is reached
+    words_20 = " ".join(["word"] * 20)
+    e = make_engine(FakeProvider(next_payload("ok", True, nudge="Can you tell me more?")))
+    r = post(client_for, e, next_body(words_20, 15.0)).json()
+    assert r["depth"]["duration_ok"] is False
+    assert r["decision"] == "nudge"
+
+
+def test_many_words_without_a_reason_still_gets_nudge(client_for):
+    # Words alone never pass: the LLM still has to find a reason
+    words_70 = " ".join(["word"] * 70)
+    e = make_engine(FakeProvider(next_payload("ok", False)))
+    r = post(client_for, e, next_body(words_70, 21.3)).json()
+    assert r["depth"]["duration_ok"] is True
+    assert r["decision"] == "nudge"
+    assert r["answer_quality"] == "no_reason"
+
+
 def test_silence_padding_cannot_pass_without_content(client_for):
     # 40 s of audio but only 2 words: code overrides whatever the LLM says
     e = make_engine(FakeProvider(next_payload("ok", True)))

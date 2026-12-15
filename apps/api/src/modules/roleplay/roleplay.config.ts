@@ -27,6 +27,8 @@ export function roleplayConfig() {
     warmUpTurns: 2,
     maxNudges: num("MAX_NUDGES_PER_QUESTION", 2),
     minExplainSeconds: num("MIN_EXPLAIN_SECONDS", 25),
+    // Saying this many words also meets the speaking-time rule (a fast speaker is not nudged for being quick).
+    minExplainWords: num("MIN_EXPLAIN_WORDS", 55),
 
     engineUrl: (process.env.ENGINE_URL ?? "http://localhost:8000").replace(/\/$/, ""),
     engineServiceKey: process.env.ENGINE_SERVICE_KEY ?? "",

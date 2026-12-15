@@ -35,6 +35,9 @@ class Settings:
     llm_timeout_seconds: float = 8.0
     service_key: str = ""
     min_explain_seconds: int = 25
+    # The speaking-time rule is also met by saying enough words (about 25 s at 130 words per minute),
+    # so a fast speaker with a full answer is not nudged for being quick.
+    min_explain_words: int = 55
     max_nudges_per_question: int = 2
     # Used only when the LLM is unavailable and the engine decides on its own.
     fallback_min_words: int = 20
@@ -55,5 +58,6 @@ def get_settings() -> Settings:
         llm_timeout_seconds=_float("LLM_TIMEOUT_SECONDS", 8.0),
         service_key=os.environ.get("ENGINE_SERVICE_KEY", "").strip(),
         min_explain_seconds=_int("MIN_EXPLAIN_SECONDS", 25),
+        min_explain_words=_int("MIN_EXPLAIN_WORDS", 55),
         max_nudges_per_question=_int("MAX_NUDGES_PER_QUESTION", 2),
     )

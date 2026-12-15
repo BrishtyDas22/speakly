@@ -11,6 +11,7 @@ describe("flow", () => {
     type: "explain" as const,
     durationS: 30,
     minSeconds: 25,
+    minWords: 55,
     transcript: "word ".repeat(25),
     nudgesUsed: 0,
     maxNudges: 2,
@@ -27,6 +28,20 @@ describe("flow", () => {
     const shortAnswer = { ...base, durationS: 5, transcript: "yes I think so" };
     expect(localDecision(shortAnswer).decision).toBe("nudge");
     expect(localDecision({ ...shortAnswer, nudgesUsed: 2 }).decision).toBe("next");
+  });
+  it("lets a fast speaker pass: 21 s but 70 words (the case from a real session)", () => {
+    const fast = { ...base, durationS: 21.3, transcript: "word ".repeat(70) };
+    const r = localDecision(fast);
+    expect(r.durationOk).toBe(true);
+    expect(r.decision).toBe("next");
+  });
+  it("still nudges 15 s with 20 words (neither time nor words reached)", () => {
+    const r = localDecision({ ...base, durationS: 15, transcript: "word ".repeat(20) });
+    expect(r.durationOk).toBe(false);
+    expect(r.decision).toBe("nudge");
+  });
+  it("keeps the time route for a slow speaker: 30 s with 25 words passes", () => {
+    expect(localDecision({ ...base, durationS: 30, transcript: "word ".repeat(25) }).decision).toBe("next");
   });
   it("completes on the last turn", () => {
     expect(localDecision({ ...base, isLastTurn: true }).decision).toBe("complete");
