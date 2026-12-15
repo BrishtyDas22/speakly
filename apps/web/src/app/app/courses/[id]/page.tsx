@@ -12,6 +12,7 @@ import { useCurrentUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { courseApi } from "@/lib/courses-api";
+import { skipToNextLesson } from "../_components/lesson-nav";
 import { LessonVideo } from "../_components/lesson-video";
 
 export default function CourseDetailPage() {
@@ -37,6 +38,13 @@ export default function CourseDetailPage() {
     if (s.has(i)) s.delete(i);
     else s.add(i);
     setOpen(s);
+  };
+  // "Skip to next lesson": open the next lesson, close this one, and bring the next one into view
+  const skipLesson = (li: number) => {
+    setOpen(skipToNextLesson(open, li, data.lessons.length));
+    requestAnimationFrame(() =>
+      document.getElementById(`lesson-${li + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   };
 
   return (
@@ -76,7 +84,8 @@ export default function CourseDetailPage() {
           return (
             <div
               key={lesson.id}
-              className="card animate-rise overflow-hidden"
+              id={`lesson-${li}`}
+              className="card animate-rise scroll-mt-4 overflow-hidden"
               style={{ animationDelay: `${li * 50}ms` }}
             >
               <button
@@ -109,6 +118,7 @@ export default function CourseDetailPage() {
                       userId={user.id}
                       lessonId={lesson.id}
                       video={lesson.video}
+                      onSkipLesson={li < data.lessons.length - 1 ? () => skipLesson(li) : undefined}
                     />
                   )}
                   {lesson.topics.map((t) => {

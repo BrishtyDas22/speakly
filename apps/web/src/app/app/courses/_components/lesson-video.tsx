@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LuCirclePlay } from "react-icons/lu";
-import { Chip } from "@/components/ui/primitives";
+import { LuCirclePlay, LuSkipForward } from "react-icons/lu";
+import { Button, Chip } from "@/components/ui/primitives";
 import { COURSES_API_REAL } from "@/lib/courses-api";
 import type { LessonVideo as LessonVideoData } from "@/lib/types";
 import { applyTick, emptyProgress, loadProgress, type VideoProgress } from "./video-progress";
@@ -10,7 +10,20 @@ import { loadVideoProgress, reportVideoProgress } from "./video-progress-api";
 import { YouTubePlayer } from "./youtube-player";
 
 /** The lesson's video with the learner's watch progress. Client-only. */
-export function LessonVideo({ userId, lessonId, video }: { userId: string; lessonId: string; video: LessonVideoData }) {
+export function LessonVideo({
+  userId,
+  lessonId,
+  video,
+  onSkipLesson,
+}: {
+  userId: string;
+  lessonId: string;
+  video: LessonVideoData;
+  /** Given when there is a next lesson: shows "Skip to next lesson" */
+  onSkipLesson?: () => void;
+}) {
+  // Skipping only hides the player for this visit. It does not count as watched.
+  const [skipped, setSkipped] = useState(false);
   // In this browser the progress is known at once. From the API it is loaded first, and the player
   // waits for it so the video resumes where the learner stopped.
   const [progress, setProgress] = useState<VideoProgress>(() =>
@@ -64,13 +77,39 @@ export function LessonVideo({ userId, lessonId, video }: { userId: string; lesso
           <Chip>Not watched</Chip>
         )}
       </div>
-      {ready && (
-        <YouTubePlayer
-          videoId={video.youtubeId}
-          title={video.title}
-          startSec={progress.watchedSec}
-          onProgress={onProgress}
-        />
+      {skipped ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm text-ink-soft ring-1 ring-ink/10">
+          <span className="flex-1">Video skipped. You can go straight to the topics below.</span>
+          <Button type="button" size="sm" variant="secondary" onClick={() => setSkipped(false)}>
+            Watch video
+          </Button>
+          {onSkipLesson && (
+            <Button type="button" size="sm" variant="ghost" onClick={onSkipLesson}>
+              Skip to next lesson <LuSkipForward className="size-3.5" />
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          {ready && (
+            <YouTubePlayer
+              videoId={video.youtubeId}
+              title={video.title}
+              startSec={progress.watchedSec}
+              onProgress={onProgress}
+            />
+          )}
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setSkipped(true)}>
+              Skip video
+            </Button>
+            {onSkipLesson && (
+              <Button type="button" size="sm" variant="ghost" onClick={onSkipLesson}>
+                Skip to next lesson <LuSkipForward className="size-3.5" />
+              </Button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
