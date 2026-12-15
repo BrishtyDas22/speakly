@@ -90,9 +90,19 @@ describe("toCourseDto", () => {
           position: 0,
           title: "With video",
           videoUrl: videoUrlFor("03S22a4K18I"),
+          videoTitle: "Simple Present",
           topics: [],
         },
-        { id: "l2", courseId: "c1", position: 1, title: "No video", videoUrl: null, topics: [] },
+        { id: "l2", courseId: "c1", position: 1, title: "No video", videoUrl: null, videoTitle: null, topics: [] },
+        {
+          id: "l3",
+          courseId: "c1",
+          position: 2,
+          title: "Untitled video",
+          videoUrl: videoUrlFor("EYi-RNiaZxw"),
+          videoTitle: null,
+          topics: [],
+        },
       ],
       userAssignments: [{ userId: "u1" }],
       teamAssignments: [{ teamId: "team1" }],
@@ -101,8 +111,9 @@ describe("toCourseDto", () => {
     const dto = toCourseDto(row);
     expect(dto.builtWith).toBe("composed");
     expect(dto.createdAt).toBe("2026-12-11T00:00:00.000Z");
-    expect(dto.lessons[0].video).toEqual({ youtubeId: "03S22a4K18I", title: "With video" });
+    expect(dto.lessons[0].video).toEqual({ youtubeId: "03S22a4K18I", title: "Simple Present" });
     expect(dto.lessons[1]).not.toHaveProperty("video");
+    expect(dto.lessons[2].video).toEqual({ youtubeId: "EYi-RNiaZxw", title: "Untitled video" });
     expect(dto.assignedUserIds).toEqual(["u1"]);
     expect(dto.assignedTeamIds).toEqual(["team1"]);
   });
