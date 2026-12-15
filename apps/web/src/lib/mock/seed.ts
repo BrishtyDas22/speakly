@@ -67,6 +67,7 @@ function buildCourses(now: number): Course[] {
         {
           id: "c1l1",
           title: "Introducing yourself",
+          video: { youtubeId: "03S22a4K18I", title: "‘Every Time’ and the Simple Present" },
           topics: [
             topic("c1t1", "Tell me about yourself", [
               "Can you briefly introduce yourself?",
@@ -83,6 +84,7 @@ function buildCourses(now: number): Course[] {
         {
           id: "c1l2",
           title: "Talking about experience",
+          video: { youtubeId: "EYi-RNiaZxw", title: "Simple Past vs Present Perfect" },
           topics: [
             topic("c1t3", "A project you're proud of", [
               "Describe a project you are proud of.",
@@ -99,6 +101,7 @@ function buildCourses(now: number): Course[] {
         {
           id: "c1l3",
           title: "Closing the interview",
+          video: { youtubeId: "WJoeq-qJ_X4", title: "Common Structures for Future Plans" },
           topics: [
             topic("c1t5", "Questions for the interviewer", [
               "What questions would you ask the interviewer?",

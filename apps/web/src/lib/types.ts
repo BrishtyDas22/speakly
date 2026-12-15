@@ -110,6 +110,13 @@ export interface Lesson {
   id: string;
   title: string;
   topics: Topic[];
+  /** Optional video the learner watches before the lesson's topics */
+  video?: LessonVideo;
+}
+
+export interface LessonVideo {
+  youtubeId: string;
+  title: string;
 }
 
 export interface Course {
