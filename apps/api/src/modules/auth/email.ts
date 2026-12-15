@@ -26,6 +26,7 @@ export async function sendEmail(mail: Email) {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ from, ...mail }),
+    signal: AbortSignal.timeout(10_000), // signup waits for the welcome email
   });
   if (!res.ok) throw new Error(`Email provider answered ${res.status}: ${await res.text()}`);
 }

@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import type { PrismaService } from "../../prisma/prisma.service";
@@ -20,8 +21,12 @@ export function createAuth(prisma: PrismaService, opts: { secret: string; webOri
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
       // Our own page, not Better Auth's `url`, which needs the HTTP route we don't mount.
-      sendResetPassword: async ({ user, token }) => {
-        await opts.sendEmail(resetEmail(user.email, new URL(`/reset-password?token=${token}`, opts.webOrigin).href));
+      // Not awaited: waiting would make the answer slower when the account exists.
+      sendResetPassword: ({ user, token }) => {
+        opts
+          .sendEmail(resetEmail(user.email, new URL(`/reset-password?token=${token}`, opts.webOrigin).href))
+          .catch((e) => new Logger("Auth").error(`Reset email failed: ${e}`));
+        return Promise.resolve();
       },
     },
     // Our table names; Better Auth's defaults would be session, account and verification.

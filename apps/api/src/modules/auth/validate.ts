@@ -1,9 +1,14 @@
 // Field rules for the forms and the server. Each returns the error text, or null.
 
+// The exact rule of zod's z.email(), which Better Auth applies at sign-in. A looser rule here would create
+// accounts that can never log in. zod is not our direct dependency, so the pattern is copied; keep it in step.
+const BETTER_AUTH_EMAIL =
+  /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+
 export function emailError(value: string): string | null {
   const v = value.trim();
   if (!v) return "Enter an email address.";
-  if (v.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "Enter a valid email address.";
+  if (v.length > 254 || !BETTER_AUTH_EMAIL.test(v)) return "Enter a valid email address.";
   return null;
 }
 

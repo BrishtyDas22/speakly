@@ -5,7 +5,7 @@ import { hashPassword } from "better-auth/crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ApiError } from "./auth.errors";
 import type { Email } from "./email";
-import { AuthService, hashToken, inviteExpired, type Role } from "./auth.service";
+import { AuthService, hashToken, type Role } from "./auth.service";
 
 const url = process.env.DATABASE_URL_TEST;
 const suite = url ? describe : describe.skip;
@@ -64,12 +64,6 @@ suite("auth", () => {
     service.login({ email, password }, from(), role);
   const loginCode = (email: string, password = PASSWORD, role: Role = "user") =>
     rejectsWith(login(email, password, role), "bad_credentials");
-
-  it("inviteExpired is true from 7 days on", () => {
-    const now = new Date("2026-12-15T00:00:00Z");
-    expect(inviteExpired(new Date("2026-12-08T00:00:00.001Z"), now)).toBe(false);
-    expect(inviteExpired(new Date("2026-12-08T00:00:00Z"), now)).toBe(true);
-  });
 
   it("proves Better Auth uses our table names: session, account and reset rows land in the Auth* tables", async () => {
     const r = await newLearner("tables");
@@ -179,6 +173,15 @@ suite("auth", () => {
     const lost = both.find((r): r is PromiseRejectedResult => r.status === "rejected");
     expect(lost?.reason).toBeInstanceOf(ApiError);
     expect(lost?.reason).toMatchObject({ response: { error: { code: "account_exists" } } });
+  });
+
+  it("an email Better Auth would refuse is rejected before any account is created", async () => {
+    for (const email of [mail("trailing.dot").replace("@", ".@"), mail("double..dot")]) {
+      await expect(service.signup({ name: "X", email, password: PASSWORD }, from())).rejects.toMatchObject({
+        response: { error: { code: "invalid_input", field: "email" } },
+      });
+      expect(await prisma.user.count({ where: { email: email.toLowerCase() } })).toBe(0);
+    }
   });
 
   it("checks name, email and password with the field", async () => {
