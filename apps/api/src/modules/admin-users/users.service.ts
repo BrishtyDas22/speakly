@@ -88,12 +88,13 @@ export class UsersService {
     if (teamId !== null && !(await this.prisma.team.findUnique({ where: { id: teamId }, select: { id: true } }))) {
       throw teamNotFound();
     }
+    const ids = [...new Set(userIds)];
+    // All or nothing: one unknown id or the admin refuses the whole call, before anyone moves.
+    if ((await this.prisma.user.count({ where: { id: { in: ids }, role: "user" } })) !== ids.length) {
+      throw userNotFound();
+    }
     try {
-      const { count } = await this.prisma.user.updateMany({
-        where: { id: { in: userIds }, role: "user" }, // never the admin
-        data: { teamId },
-      });
-      if (!count) throw userNotFound();
+      await this.prisma.user.updateMany({ where: { id: { in: ids }, role: "user" }, data: { teamId } });
     } catch (e) {
       if ((e as { code?: string }).code === "P2003") throw teamNotFound(); // deleted a moment ago
       throw e;

@@ -4,7 +4,11 @@ import { UsersService } from "./users.service";
 const service = (team: object, user: object) => new UsersService({ team, user } as unknown as PrismaService);
 const failsWith = (status: number) => expect.objectContaining({ status }) as unknown as Error;
 const found = { findUnique: () => Promise.resolve({ id: "t1" }) };
-const changes = (count: number) => ({ updateMany: jest.fn(() => Promise.resolve({ count })) });
+// `matching` is how many of the asked ids are real learners.
+const changes = (matching: number) => ({
+  count: jest.fn(() => Promise.resolve(matching)),
+  updateMany: jest.fn(() => Promise.resolve({ count: matching })),
+});
 
 it("moves only learners, never the admin", async () => {
   const user = changes(2);
@@ -13,6 +17,18 @@ it("moves only learners, never the admin", async () => {
     where: { id: { in: ["u1", "u2"] }, role: "user" },
     data: { teamId: "t1" },
   });
+});
+
+it("moves nobody when one id is unknown or the admin", async () => {
+  const user = changes(1);
+  await expect(service(found, user).setTeam(["u1", "boss"], "t1")).rejects.toThrow(failsWith(404));
+  expect(user.updateMany).not.toHaveBeenCalled();
+});
+
+it("counts a repeated id once", async () => {
+  const user = changes(1);
+  await service(found, user).setTeam(["u1", "u1"], "t1");
+  expect(user.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["u1"] }, role: "user" }, data: { teamId: "t1" } });
 });
 
 it("refuses an unknown team and changes nobody", async () => {
@@ -24,7 +40,10 @@ it("refuses an unknown team and changes nobody", async () => {
 
 it("answers 404 when no learner matched, or the team was deleted a moment ago", async () => {
   await expect(service(found, changes(0)).setTeam(["nope"], null)).rejects.toThrow(failsWith(404));
-  const gone = { updateMany: () => Promise.reject(Object.assign(new Error("P2003"), { code: "P2003" })) };
+  const gone = {
+    count: () => Promise.resolve(1),
+    updateMany: () => Promise.reject(Object.assign(new Error("P2003"), { code: "P2003" })),
+  };
   await expect(service(found, gone).setTeam(["u1"], "t1")).rejects.toThrow(failsWith(404));
 });
 
