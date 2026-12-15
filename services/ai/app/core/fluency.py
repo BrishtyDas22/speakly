@@ -12,6 +12,22 @@ from app.core.transcribe import Word
 FILLER_SOUND = re.compile(r"^(?:u+[hm]+|e+r+m*|h+m+|a+h+)$")
 # Fillers made of more than one word.
 FILLER_PHRASES = (("you", "know"),)
+# "you know" after one of these words is a real question, not a filler:
+# "do you know my friend".
+YOU_KNOW_QUESTION_WORDS = frozenset(
+    {
+        "do",
+        "did",
+        "does",
+        "dont",
+        "would",
+        "could",
+        "should",
+        "will",
+        "can",
+        "if",
+    }
+)
 # Repeats that are normal English, not hesitation: "had had", "that that"...
 ALLOWED_REPEATS = frozenset({("had",), ("that",), ("very",), ("bye",)})
 # Clear markers that the speaker changed their mind.
@@ -146,8 +162,12 @@ def speaking_rate_wpm(words: Sequence[Word]) -> float:
 
 
 def _clean(word: str) -> str:
-    """Lowercase and drop punctuation: "Umm," -> "umm"."""
-    return re.sub(r"[^a-z]", "", word.lower())
+    """Lowercase and drop punctuation: "Umm," -> "umm".
+
+    Digits are kept, so "2001" stays a number and can be compared with
+    another number.
+    """
+    return re.sub(r"[^a-z0-9]", "", word.lower())
 
 
 def _phrase_at(cleaned: list[str], index: int) -> tuple[str, ...] | None:
@@ -158,14 +178,21 @@ def _phrase_at(cleaned: list[str], index: int) -> tuple[str, ...] | None:
 
 
 def count_fillers(words: Sequence[Word]) -> FillerCount:
-    """Count filler sounds and phrases, e.g. {"umm": 3, "uh": 2, "you know": 1}."""
+    """Count filler sounds and phrases, e.g. {"umm": 3, "uh": 2, "you know": 1}.
+
+    "you know" is not counted when the word before it makes it a question
+    ("do you know my friend"). That list is short, so it can still miss
+    questions like "what do you know".
+    """
     cleaned = [_clean(word.word) for word in words]
     counts: Counter[str] = Counter()
     index = 0
     while index < len(cleaned):
         phrase = _phrase_at(cleaned, index)
         if phrase:
-            counts[" ".join(phrase)] += 1
+            previous = cleaned[index - 1] if index > 0 else ""
+            if previous not in YOU_KNOW_QUESTION_WORDS:
+                counts[" ".join(phrase)] += 1
             index += len(phrase)
             continue
         if FILLER_SOUND.match(cleaned[index]):
@@ -231,13 +258,13 @@ def _overlaps(tokens: list[str], marker_start: int, marker_len: int) -> bool:
 
 
 def _match_marker(tokens: list[str], index: int) -> tuple[tuple[str, ...], bool] | None:
-    """Marker starting at `index`, if any: (marker, needs_overlap)."""
+    """Marker starting at `index`, if any: (marker, is_strong)."""
     for marker in SELF_CORRECTION_MARKERS:
         if tuple(tokens[index : index + len(marker)]) == marker:
-            return marker, False
+            return marker, True
     for marker in OVERLAP_MARKERS:
         if tuple(tokens[index : index + len(marker)]) == marker:
-            return marker, True
+            return marker, False
     return None
 
 
@@ -249,7 +276,9 @@ def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
     because "I mean" is often just a filler ("I mean, there are many...").
 
     Markers that follow each other directly count as one correction: "no wait,
-    or rather" is one change of mind said with two markers.
+    or rather" is one change of mind said with two markers. A chain is judged
+    as a whole, so a chain that holds any strong marker counts even without
+    overlap ("I mean, no wait").
 
     This count is approximate and a lower bound: corrections without a marker
     are missed, and Whisper may clean some markers away before we see them.
@@ -263,19 +292,23 @@ def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
         if found is None:
             index += 1
             continue
-        marker, needs_overlap = found
-        # Only the first marker of a chain is counted, but the whole chain is
-        # skipped so that the next marker is not counted again.
-        end = index + len(marker)
+        # Collect the whole chain of markers that follow each other.
+        chain = [found[0]]
+        has_strong = found[1]
+        end = index + len(found[0])
         while True:
             following = _match_marker(tokens, end)
             if following is None:
                 break
+            chain.append(following[0])
+            has_strong = has_strong or following[1]
             end += len(following[0])
-        counted = not needs_overlap or _overlaps(tokens, index, len(marker))
+        # A chain with any strong marker always counts. A chain of only weak
+        # markers needs the words around it to overlap.
+        counted = has_strong or _overlaps(tokens, index, len(chain[0]))
         if counted:
             total += 1
-            examples.append(" ".join(marker))
+            examples.append(" ".join(" ".join(marker) for marker in chain))
         index = end
     return SelfCorrectionCount(total=total, examples=examples)
 

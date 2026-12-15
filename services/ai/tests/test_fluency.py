@@ -64,19 +64,21 @@ def test_zero_time_span_gives_zero():
 
 # --- fillers ---
 
-REAL_RECORDING = (
-    "Umm, okay, so, oh, my hometown is North Hindi. Uh, actually, it's a, "
-    "it's a small place in Bangladesh. Umm, I think it's a very nice place "
-    "because, you know, there are many trees and green fields. The people "
+# A made-up sentence that has the same shape as a real recording: the same
+# hesitations and the same restarts, but no real names or personal details.
+MADE_UP_RECORDING = (
+    "Umm, okay, so, oh, my studio is on the third floor. Uh, actually, "
+    "it's a, it's a small room in the attic. Umm, I think it is a very nice place "
+    "because, you know, there are many plants and green corners. The people "
     "are, um, very friendly and helpful. And, and I really like the "
-    "environment there. It's not, not crowded like Dhaka. Umm, sometimes I "
-    "go there to spend with my family. I don't know how to explain, but, "
-    "uh, I really feel good when I'm there. So, yeah, I love my hometown."
+    "space there. It is not, not crowded like the old kitchen. Umm, sometimes I "
+    "go there to read with my friends. I do not know how to explain, but, "
+    "uh, I really feel calm when I am there. So, yeah, I love my studio."
 )
 
 
-def test_real_recording_has_seven_fillers():
-    result = count_fillers(words_from_text(REAL_RECORDING))
+def test_made_up_recording_has_seven_fillers():
+    result = count_fillers(words_from_text(MADE_UP_RECORDING))
     assert result.total == 7
     assert result.counts == {"umm": 3, "um": 1, "uh": 2, "you know": 1}
 
@@ -107,6 +109,24 @@ def test_you_or_know_alone_is_not_a_filler():
     assert count_fillers(words_from_text("you can know that")).total == 0
 
 
+def test_you_know_after_a_question_word_is_not_a_filler():
+    assert count_fillers(words_from_text("Do you know my friend")).total == 0
+
+
+def test_you_know_after_a_question_word_is_ignored():
+    for word in ("do", "did", "does", "would", "could", "should", "will", "can", "if"):
+        assert count_fillers(words_from_text(f"{word} you know")).total == 0
+
+
+def test_you_know_not_after_a_question_word_is_a_filler():
+    result = count_fillers(words_from_text("because, you know, it is far"))
+    assert result.counts == {"you know": 1}
+
+
+def test_digits_are_never_counted_as_a_filler():
+    assert count_fillers(words_from_text("I waited 200 hours, 10 minutes")).total == 0
+
+
 def test_no_words_gives_zero_fillers():
     result = count_fillers([])
     assert result.total == 0
@@ -116,16 +136,16 @@ def test_no_words_gives_zero_fillers():
 # --- repetitions ---
 
 REC9_TEXT = (
-    "Well, actually, I have, uh, I have some goals for my future, first of "
-    "all, I want to become a good software developer, uh, I mean, I want to "
-    "improve my skills and get, uh, get a good job, but sometimes, you know, "
-    "I feel a little confused, uh, about my career. There are so many things "
-    "to learn, and I don't know where, where to start sometimes."
+    "Well, actually, I have, uh, I have some plans for my studies, first of "
+    "all, I want to join a design course, uh, I mean, I want to "
+    "improve my drawing and get, uh, get a good portfolio, but sometimes, you know, "
+    "I feel a little lost, uh, about my studies. There are so many things "
+    "to learn, and I do not know where, where to start sometimes."
 )
 
 
-def test_real_recording_has_three_repeats():
-    result = count_repetitions(words_from_text(REAL_RECORDING))
+def test_made_up_recording_has_three_repeats():
+    result = count_repetitions(words_from_text(MADE_UP_RECORDING))
     assert result.total == 3
     assert result.examples == ["its a", "and", "not"]
 
@@ -161,6 +181,20 @@ def test_repeated_filler_is_not_a_repetition():
 
 def test_same_word_far_apart_is_not_a_repeat():
     assert count_repetitions(words_from_text("I want to go and I want to stay")).total == 0
+
+
+def test_a_year_in_a_sentence_is_not_a_repeat():
+    assert count_repetitions(words_from_text("I was born in 2001 in Dhaka")).total == 0
+
+
+def test_two_different_numbers_are_not_a_repeat():
+    assert count_repetitions(words_from_text("There are 10, there are 20")).total == 0
+
+
+def test_the_same_number_twice_is_a_repeat():
+    result = count_repetitions(words_from_text("10, 10"))
+    assert result.total == 1
+    assert result.examples == ["10"]
 
 
 def test_no_words_gives_zero_repetitions():
@@ -242,7 +276,31 @@ def test_filler_between_words_does_not_hide_the_marker():
 def test_adjacent_markers_count_once():
     result = count_self_corrections(words_from_text("no wait, or rather"))
     assert result.total == 1
-    assert result.examples == ["no wait"]
+    assert result.examples == ["no wait or rather"]
+
+
+def test_chain_with_a_strong_marker_counts_without_overlap():
+    result = count_self_corrections(words_from_text("I have three, I mean, no wait, four"))
+    assert result.total == 1
+    assert result.examples == ["i mean no wait"]
+
+
+def test_chain_starting_with_a_strong_marker_counts_without_overlap():
+    result = count_self_corrections(words_from_text("no wait, I mean, four"))
+    assert result.total == 1
+    assert result.examples == ["no wait i mean"]
+
+
+def test_chain_of_weak_and_strong_counts_without_overlap():
+    result = count_self_corrections(words_from_text("I mean, no wait"))
+    assert result.total == 1
+    assert result.examples == ["i mean no wait"]
+
+
+def test_chain_of_only_weak_markers_needs_overlap():
+    result = count_self_corrections(words_from_text("I mean, I mean, there are many tasks"))
+    assert result.total == 0
+    assert result.examples == []
 
 
 def test_no_words_gives_zero_self_corrections():
