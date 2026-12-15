@@ -88,8 +88,8 @@ export function toCourseDto(row: CourseRow): CourseDto {
         id: l.id,
         title: l.title,
         topics: l.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })),
-        // The schema has no video title yet, so the lesson title is used.
-        ...(youtubeId ? { video: { youtubeId, title: l.title } } : {}),
+        // A video without its own title shows the lesson title.
+        ...(youtubeId ? { video: { youtubeId, title: l.videoTitle || l.title } } : {}),
       };
     }),
     assignedUserIds: row.userAssignments.map((a) => a.userId),

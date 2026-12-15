@@ -10,10 +10,13 @@ import {
   videoUrlFor,
   withProgress,
 } from "./course-shapes";
-import { PrismaService } from "./prisma.service";
+import { PrismaService } from "../../prisma/prisma.service";
 
 /** Added to every old position before re-numbering, so the unique (parent, position) keys never clash. */
 const MOVE_ASIDE = 100_000;
+
+/** Saving a course runs one query per lesson and topic, so allow more than Prisma's 5 s default. */
+export const SAVE_TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
 
 @Injectable()
 export class CoursesService {
@@ -59,7 +62,7 @@ export class CoursesService {
       });
       await this.saveLessons(tx, course.id, input);
       return course.id;
-    });
+    }, SAVE_TRANSACTION);
     return this.get(id);
   }
 
@@ -69,7 +72,7 @@ export class CoursesService {
       if (!found) throw new NotFoundException("Course not found.");
       await tx.course.update({ where: { id: courseId }, data: { name: input.name, description: input.description } });
       await this.saveLessons(tx, courseId, input);
-    });
+    }, SAVE_TRANSACTION);
     return this.get(courseId);
   }
 
@@ -168,7 +171,12 @@ export class CoursesService {
     await tx.lessonTopic.updateMany({ where: { lesson: { courseId } }, data: { position: { increment: MOVE_ASIDE } } });
 
     for (const [position, l] of input.lessons.entries()) {
-      const data = { position, title: l.title, videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null };
+      const data = {
+        position,
+        title: l.title,
+        videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null,
+        videoTitle: l.video?.title || null,
+      };
       const lessonId = keepLesson(l.id)
         ? (await tx.lesson.update({ where: { id: l.id }, data })).id
         : (await tx.lesson.create({ data: { ...data, courseId } })).id;
