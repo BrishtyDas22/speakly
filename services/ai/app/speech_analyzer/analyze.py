@@ -1,10 +1,14 @@
 """Turn one transcript into the report the web app shows (the shape of `Report` in apps/web/src/lib/types.ts).
 
 Measured today: grammar, vocabulary and relevance, with the plain fluency counts of core/fluency.py.
-NOT estimated yet: the fluency and pronunciation scores, tune, politeness and confidence. They are `null`
-(never a made-up number), and the overall IELTS, TOEFL and CEFR level stay `null` until fluency and pronunciation
-are measured. `notEstimated` lists them, so the web app can say "Not estimated yet". When a part is built, its
-score replaces the `None` here and everything that needs it shows up by itself.
+NOT measured yet: the fluency and pronunciation scores, tune, politeness and confidence. The report page needs a
+number for each of them, so they carry a fixed middle value (PLACEHOLDER_BAND) with the reason "Not measured yet",
+and `notEstimated` lists them. The overall IELTS, TOEFL and CEFR level are worked out with that fixed value for
+fluency and pronunciation, so they are only a rough guide until those two are measured.
+
+TO PLUG IN A NEW PART (for example the fluency band): replace the PLACEHOLDER_BAND of that criterion in the
+`Criteria(...)` line below with the real band, and take its name out of NOT_ESTIMATED. The overall level, the
+TOEFL / CEFR detail and the "Overall" card follow by themselves.
 """
 
 from dataclasses import asdict
@@ -25,8 +29,9 @@ from .relevance_score import relevance_score
 from .vocabulary_band import vocabulary_band
 from .vocabulary_feedback import build_vocabulary_feedback
 
+PLACEHOLDER_BAND = 6.0  # IELTS-scale value used for a criterion that is not measured yet
 NOT_ESTIMATED = ["fluency", "pronunciation", "tune", "politeness", "confidence"]
-NOT_ESTIMATED_REASON = "Not estimated yet."
+NOT_ESTIMATED_REASON = "Not measured yet."
 PAUSE_SECONDS = 0.7  # a gap between two words longer than this is a long pause (as in the web FluencyStats)
 
 
@@ -62,12 +67,12 @@ def analyze_answer(transcript: Transcript, topic: str, description: str, questio
     topic_score = relevance_score(relevance)
     topic_feedback = build_relevance_feedback(relevance, topic_score)
 
-    # fluency and pronunciation are None until those parts are built
-    criteria = Criteria(fluency=None, lexical=lr.band, grammar=gra.band, pronunciation=None)
+    # fluency and pronunciation: replace PLACEHOLDER_BAND with the real band when those parts are built
+    criteria = Criteria(fluency=PLACEHOLDER_BAND, lexical=lr.band, grammar=gra.band, pronunciation=PLACEHOLDER_BAND)
     overall = build_overall(criteria, topic_score.band)
 
     def not_estimated() -> dict[str, Any]:
-        return {"score": None, "reason": NOT_ESTIMATED_REASON}
+        return {"score": _percent(PLACEHOLDER_BAND), "reason": NOT_ESTIMATED_REASON}
 
     skills = {
         "tune": not_estimated(),

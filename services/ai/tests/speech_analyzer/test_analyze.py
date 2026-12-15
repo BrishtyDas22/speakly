@@ -67,7 +67,7 @@ def test_the_report_has_every_field_the_web_report_needs(monkeypatch):
     assert [f["title"] for f in report["feedback"]] == [
         "Overall", "Grammar", "Vocabulary", "Staying on topic", "Your strongest area",
     ]  # fmt: skip
-    assert report["ielts"] is None  # fluency and pronunciation are not measured yet
+    assert report["ielts"] is not None
     assert all({"score", "reason"} <= set(s) for s in report["skills"].values())
 
 
@@ -109,34 +109,29 @@ def test_endpoint_rejects_bad_questions():
     assert response.status_code == 422
 
 
-def test_what_is_not_measured_is_null_and_says_so(monkeypatch):
+def test_what_is_not_measured_has_a_fixed_value_and_says_so(monkeypatch):
     patch_checks(monkeypatch)
 
     report = analyze.analyze_answer(transcript(), "Your hometown", "", [])
 
     assert report["notEstimated"] == ["fluency", "pronunciation", "tune", "politeness", "confidence"]
-    assert report["criteria"]["fluency"] is None
-    assert report["criteria"]["pronunciation"] is None
-    assert report["criteria"]["grammar"] is not None
+    assert report["criteria"]["fluency"] == report["criteria"]["pronunciation"] == 6.0
     for name in report["notEstimated"]:
-        assert report["skills"][name] == {"score": None, "reason": "Not estimated yet."}
-    assert isinstance(report["skills"]["grammar"]["score"], int)
-    assert isinstance(report["skills"]["relevance"]["score"], int)
-    assert (report["ielts"], report["toefl"], report["level"]) == (None, None, None)
-    assert report["toeflDetail"]["delivery"] is None
-    assert report["toeflDetail"]["languageUse"] is not None
-    assert report["cefrDetail"]["phonology"] is None
-    assert report["cefrDetail"]["accuracy"] is not None
+        assert report["skills"][name] == {"score": 67, "reason": "Not measured yet."}
+    assert report["skills"]["grammar"]["reason"] != "Not measured yet."
+    assert report["skills"]["relevance"]["reason"] != "Not measured yet."
 
 
-def test_the_overall_card_says_it_is_not_estimated(monkeypatch):
+def test_the_overall_level_is_worked_out_with_the_fixed_values(monkeypatch):
     patch_checks(monkeypatch)
 
     report = analyze.analyze_answer(transcript(), "Your hometown", "", [])
 
-    overall = report["feedback"][0]
-    assert overall["title"] == "Overall"
-    assert "not estimated yet" in overall["text"]
+    assert 4 <= report["ielts"] <= 9
+    assert report["level"] is not None
+    assert report["toeflDetail"]["delivery"] is not None  # (6.0 + 6.0) / 2
+    assert report["feedback"][0]["title"] == "Overall"
+    assert "Your estimated level is" in report["feedback"][0]["text"]
 
 
 def test_fluency_counts_come_from_the_fluency_code(monkeypatch):
