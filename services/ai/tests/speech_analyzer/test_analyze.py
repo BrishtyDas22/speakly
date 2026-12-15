@@ -67,26 +67,8 @@ def test_the_report_has_every_field_the_web_report_needs(monkeypatch):
     assert [f["title"] for f in report["feedback"]] == [
         "Overall", "Grammar", "Vocabulary", "Staying on topic", "Your strongest area",
     ]  # fmt: skip
-    assert 4 <= report["ielts"] <= 9
+    assert report["ielts"] is None  # fluency and pronunciation are not measured yet
     assert all({"score", "reason"} <= set(s) for s in report["skills"].values())
-
-
-def test_placeholders_are_named_and_the_real_parts_are_not(monkeypatch):
-    patch_checks(monkeypatch)
-
-    report = analyze.analyze_answer(transcript(), "Your hometown", "", [])
-
-    assert report["placeholders"] == ["fluency", "pronunciation", "tune", "politeness", "confidence"]
-    assert report["skills"]["fluency"]["reason"] == "Not measured yet."
-    assert report["skills"]["grammar"]["reason"] != "Not measured yet."
-
-
-def test_simple_fluency_counts_come_from_the_word_timings(monkeypatch):
-    patch_checks(monkeypatch)
-
-    fluency = analyze.analyze_answer(transcript(), "t", "", [])["fixes"]["fluency"]
-
-    assert fluency == {"wpm": 6, "longPauses": 1, "fillers": 1, "linkers": []}
 
 
 def test_endpoint_returns_the_report(monkeypatch):
@@ -125,3 +107,44 @@ def test_endpoint_rejects_bad_questions():
     response = client.post("/speech/analyze", files=FILES, data={"topic": "x", "questions": "not json"})
 
     assert response.status_code == 422
+
+
+def test_what_is_not_measured_is_null_and_says_so(monkeypatch):
+    patch_checks(monkeypatch)
+
+    report = analyze.analyze_answer(transcript(), "Your hometown", "", [])
+
+    assert report["notEstimated"] == ["fluency", "pronunciation", "tune", "politeness", "confidence"]
+    assert report["criteria"]["fluency"] is None
+    assert report["criteria"]["pronunciation"] is None
+    assert report["criteria"]["grammar"] is not None
+    for name in report["notEstimated"]:
+        assert report["skills"][name] == {"score": None, "reason": "Not estimated yet."}
+    assert isinstance(report["skills"]["grammar"]["score"], int)
+    assert isinstance(report["skills"]["relevance"]["score"], int)
+    assert (report["ielts"], report["toefl"], report["level"]) == (None, None, None)
+    assert report["toeflDetail"]["delivery"] is None
+    assert report["toeflDetail"]["languageUse"] is not None
+    assert report["cefrDetail"]["phonology"] is None
+    assert report["cefrDetail"]["accuracy"] is not None
+
+
+def test_the_overall_card_says_it_is_not_estimated(monkeypatch):
+    patch_checks(monkeypatch)
+
+    report = analyze.analyze_answer(transcript(), "Your hometown", "", [])
+
+    overall = report["feedback"][0]
+    assert overall["title"] == "Overall"
+    assert "not estimated yet" in overall["text"]
+
+
+def test_fluency_counts_come_from_the_fluency_code(monkeypatch):
+    patch_checks(monkeypatch)
+
+    fluency = analyze.analyze_answer(transcript(), "t", "", [])["fixes"]["fluency"]
+
+    assert fluency["fillers"] == 1  # "um"
+    assert fluency["longPauses"] == 1  # the gap between "My" and "um"
+    assert fluency["wpm"] > 0
+    assert fluency["linkers"] == []

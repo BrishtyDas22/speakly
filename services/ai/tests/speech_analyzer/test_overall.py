@@ -86,13 +86,60 @@ def test_overall_card_names_the_weakest_area():
 
 def test_strongest_area_card_names_best_and_weakest():
     card = build_best_strength_feedback(Criteria(7.5, 6.5, 5.5, 6.5))
+    assert card is not None
 
     assert card.title == "Your strongest area"
-    assert "Fluency & Coherence was your best score (7.5)" in card.text
+    assert "Fluency & Coherence was your best measured score (7.5)" in card.text
     assert "grammatical range & accuracy (5.5)" in card.text
 
 
 def test_even_scores_get_their_own_text():
     card = build_best_strength_feedback(Criteria(6, 6, 6, 6))
+    assert card is not None
 
     assert "even (6.0 each)" in card.text
+
+
+# ---- criteria that are not measured yet (None): never a made-up number ----
+
+
+def test_overall_is_not_estimated_while_a_criterion_is_missing():
+    overall = build_overall(Criteria(fluency=None, lexical=6.5, grammar=6.0, pronunciation=None), topic_band=7)
+
+    assert (overall.ielts, overall.toefl, overall.level) == (None, None, None)
+
+
+def test_the_parts_that_can_be_worked_out_are_still_given():
+    overall = build_overall(Criteria(fluency=None, lexical=6.5, grammar=6.0, pronunciation=None), topic_band=7)
+
+    assert overall.toefl_detail.delivery is None
+    assert overall.toefl_detail.language_use == 4.0  # (6.5 + 6) / 2 = 6.25 -> 6.5
+    assert overall.toefl_detail.topic_development == 4.5  # topic band 7
+    assert overall.cefr_detail.range == "B2"  # 6.5
+    assert overall.cefr_detail.accuracy == "B2"  # grammar 6.0
+    assert (overall.cefr_detail.fluency, overall.cefr_detail.coherence, overall.cefr_detail.phonology) == (
+        None,
+        None,
+        None,
+    )
+
+
+def test_the_overall_card_says_what_is_missing():
+    c = Criteria(fluency=None, lexical=6.5, grammar=6.0, pronunciation=None)
+
+    card = build_overall_feedback(build_overall(c, 7), c)
+
+    assert card.tone == "work"
+    assert "not estimated yet because fluency and pronunciation are not measured yet" in card.text
+
+
+def test_the_strongest_area_only_looks_at_measured_criteria():
+    card = build_best_strength_feedback(Criteria(fluency=None, lexical=6.5, grammar=6.0, pronunciation=None))
+
+    assert card is not None
+    assert "Lexical Resource was your best measured score (6.5)" in card.text
+    assert "grammatical range & accuracy (6.0)" in card.text
+
+
+def test_no_strongest_area_when_nothing_is_measured():
+    assert build_best_strength_feedback(Criteria(None, None, None, None)) is None
