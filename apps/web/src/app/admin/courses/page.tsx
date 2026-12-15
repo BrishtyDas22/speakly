@@ -10,12 +10,12 @@ import { EmptyState, ErrorState, TableSkeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useQuery } from "@/lib/hooks";
 import { formatDate } from "@/lib/level";
-import { adminApi } from "@/lib/mock/api";
+import { courseAdminApi } from "@/lib/courses-api";
 import type { Course } from "@/lib/types";
 
 export default function CourseLibraryPage() {
   const toast = useToast();
-  const { data, loading, error, reload } = useQuery(() => adminApi.courses(), []);
+  const { data, loading, error, reload } = useQuery(() => courseAdminApi.courses(), []);
   const [assign, setAssign] = useState<Course | null>(null);
   const [view, setView] = useState<Course | null>(null);
   const [del, setDel] = useState<Course | null>(null);
@@ -24,11 +24,16 @@ export default function CourseLibraryPage() {
   const remove = async () => {
     if (!del) return;
     setBusy(true);
-    await adminApi.deleteCourse(del.id);
-    setBusy(false);
-    toast(`Deleted “${del.name}”`);
-    setDel(null);
-    reload();
+    try {
+      await courseAdminApi.deleteCourse(del.id);
+      toast(`Deleted “${del.name}”`);
+      setDel(null);
+      reload();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't delete the course.", "error");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
