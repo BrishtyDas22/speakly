@@ -60,7 +60,8 @@ class GrammarError:
     rule_id: str  # stable id of the rule, used to look up our own "why"
     message: str  # LanguageTool's own explanation
     sentence: str  # the whole sentence, for examples in the feedback
-    offset: int  # position in the text
+    sentence_start: int  # position of the sentence in the text
+    offset: int  # position of the mistake in the text
     length: int
 
 
@@ -126,18 +127,19 @@ def check_grammar(text: str, client: httpx.Client | None = None) -> GrammarResul
 
     sentences = _sentences(text)
 
-    def sentence_at(offset: int) -> tuple[int, str]:
-        index, found = 0, text
+    def sentence_at(offset: int) -> tuple[int, int, str]:
+        """(index, start, text) of the sentence that holds `offset`."""
+        found = (0, 0, text)
         for i, (start, sentence) in enumerate(sentences):
             if start <= offset:
-                index, found = i, sentence
-        return index, found
+                found = (i, start, sentence)
+        return found
 
     errors: list[GrammarError] = []
     sentences_with_errors: set[int] = set()
     for match in matches:
         offset, length = match["offset"], match["length"]
-        index, sentence = sentence_at(offset)
+        index, sentence_start, sentence = sentence_at(offset)
         sentences_with_errors.add(index)
         suggestions = match.get("replacements") or []
         errors.append(
@@ -147,6 +149,7 @@ def check_grammar(text: str, client: httpx.Client | None = None) -> GrammarResul
                 rule_id=match["rule"]["id"],
                 message=match.get("message", ""),
                 sentence=sentence,
+                sentence_start=sentence_start,
                 offset=offset,
                 length=length,
             )

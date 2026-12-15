@@ -40,6 +40,18 @@ def test_maps_a_match_to_an_error():
     assert error.rule_id == "IT_VBZ"
     assert error.message == "Use has after It."
     assert error.sentence == "It have many hills."
+    assert error.sentence_start == 0
+
+
+def test_a_mistake_in_a_later_sentence_knows_where_its_sentence_starts():
+    # "have" starts at position 13, inside the second sentence, which starts at 10
+    text = "Hi there. It have hills."
+
+    result = check_grammar(text, client_returning([match(13, 4, "IT_VBZ", "has")]))
+
+    assert result.errors[0].said == "have"
+    assert result.errors[0].sentence == "It have hills."
+    assert result.errors[0].sentence_start == 10
 
 
 def test_correct_is_empty_when_there_is_no_suggestion():
