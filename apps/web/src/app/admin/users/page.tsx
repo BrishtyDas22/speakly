@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { formatDate } from "@/lib/level";
 import { DEFAULT_SORT, filterAndSort, type Sort, type SortKey, type UserFilters } from "@/lib/user-list";
-import { listUsersAction } from "@/lib/admin-api";
+import { listUsers } from "@/lib/admin-api";
 
 const PAGE_SIZE = 20;
 
@@ -34,7 +34,7 @@ const COLUMNS: { key: SortKey; label: string; className?: string }[] = [
 ];
 
 export default function AdminUsersPage() {
-  const { data, loading, error, reload } = useQuery(() => listUsersAction(), []);
+  const { data, loading, error, reload } = useQuery(() => listUsers(), []);
   const [filters, setFilters] = useState<UserFilters>({ q: "", team: "all", status: "all" });
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [page, setPage] = useState(0);

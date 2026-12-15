@@ -11,7 +11,7 @@ async function load<T>(path: string, message: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function listUsersAction() {
+export function listUsers() {
   return load<{ users: UserListRow[]; teams: { id: string; name: string }[] }>("/admin/users", "Couldn't load users.");
 }
 
