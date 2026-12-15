@@ -1,5 +1,6 @@
 // Calls to the admin-users API.
 import type { Team } from "./team-list";
+import type { Report } from "./types";
 import type { UserListRow } from "./user-list";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -16,6 +17,28 @@ export function listUsersAction() {
 
 export function listTeamsAction() {
   return load<{ teams: Team[]; users: UserListRow[] }>("/admin/teams", "Couldn't load teams.");
+}
+
+/** Like `load`, but "no such row" is null, so the page can say so. */
+async function find<T>(path: string, message: string): Promise<T | null> {
+  const res = await fetch(`${API}${path}`, { cache: "no-store" }).catch(() => null);
+  if (res?.status === 404) return null;
+  if (!res?.ok) throw new Error(message);
+  return res.json() as Promise<T>;
+}
+
+export function getUserDetailAction(id: string) {
+  return find<{
+    user: UserListRow & { joinedAt: string };
+    teams: { id: string; name: string }[];
+    reports: Report[]; // oldest first
+    courses: { id: string; name: string; total: number; done: number }[];
+  }>(`/admin/users/${encodeURIComponent(id)}`, "Couldn't load this user.");
+}
+
+export function getUserReportAction(userId: string, reportId: string) {
+  const path = `/admin/users/${encodeURIComponent(userId)}/reports/${encodeURIComponent(reportId)}`;
+  return find<Report>(path, "Couldn't load this report.");
 }
 
 type Failure = { ok: false; error: string; field?: "name" | "description" };
@@ -53,4 +76,17 @@ export function updateTeamAction(id: string, name: string, description: string) 
 export async function deleteTeamAction(id: string) {
   const r = await write("DELETE", `/admin/teams/${id}`);
   return r.ok ? { ok: true as const } : r;
+}
+
+async function saveMembers(userIds: string[], teamId: string | null) {
+  const r = await write("PUT", "/admin/users/team", { userIds, teamId });
+  return r.ok ? { ok: true as const } : r;
+}
+
+export function setTeamAction(id: string, teamId: string | null) {
+  return saveMembers([id], teamId);
+}
+
+export function addMembersAction(userIds: string[], teamId: string) {
+  return saveMembers(userIds, teamId);
 }
