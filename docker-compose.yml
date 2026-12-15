@@ -38,6 +38,8 @@ services:
     environment:
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
       AI_CORS_ORIGINS: ${AI_CORS_ORIGINS:-http://localhost:3000}
+      # Speech Analyzer grammar check. Start it with: --profile languagetool
+      LANGUAGETOOL_URL: ${LANGUAGETOOL_URL:-http://languagetool:8010}
     volumes:
       - ai_models:/models
     healthcheck:
