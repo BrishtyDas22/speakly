@@ -24,4 +24,4 @@
 - [ ] New logic has at least 1–2 unit tests
 - [ ] No secrets, `.env` files, model files or personal data
 - [ ] Prisma schema changed? A new migration is included, and no old migration was edited
-- [ ] PR is small (under ~500 changed lines) and about one thing
+- [ ] PR is small (under ~2000 changed lines) and about one thing
