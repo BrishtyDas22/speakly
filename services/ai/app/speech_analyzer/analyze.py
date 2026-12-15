@@ -22,7 +22,7 @@ from app.core.vocabulary import analyze_vocabulary
 
 from .grammar_band import grammar_band
 from .grammar_feedback import build_grammar_feedback
-from .overall import Criteria, build_overall
+from .overall import CRITERIA, Criteria, build_overall
 from .overall_feedback import build_best_strength_feedback, build_overall_feedback
 from .relevance_feedback import build_relevance_feedback
 from .relevance_score import relevance_score
@@ -33,6 +33,11 @@ PLACEHOLDER_BAND = 6.0  # IELTS-scale value used for a criterion that is not mea
 NOT_ESTIMATED = ["fluency", "pronunciation", "tune", "politeness", "confidence"]
 NOT_ESTIMATED_REASON = "Not measured yet."
 PAUSE_SECONDS = 0.7  # a gap between two words longer than this is a long pause (as in the web FluencyStats)
+
+
+def _first_sentence(text: str) -> str:
+    """The first sentence of a feedback text, as one line for a skill card (with a single full stop)."""
+    return text.split(". ")[0].rstrip(".") + "."
 
 
 def _percent(band: float) -> int:
@@ -79,14 +84,16 @@ def analyze_answer(transcript: Transcript, topic: str, description: str, questio
         "fluency": not_estimated(),
         "relevance": {"score": topic_score.score, "reason": topic_score.reason},
         "pronunciation": not_estimated(),
-        "grammar": {"score": _percent(gra.band), "reason": gra_feedback.text.split(". ")[0] + "."},
-        "vocabulary": {"score": _percent(lr.band), "reason": lr_feedback.text.split(". ")[0] + "."},
+        "grammar": {"score": _percent(gra.band), "reason": _first_sentence(gra_feedback.text)},
+        "vocabulary": {"score": _percent(lr.band), "reason": _first_sentence(lr_feedback.text)},
         "politeness": not_estimated(),
         "confidence": not_estimated(),
     }
 
-    strongest = build_best_strength_feedback(criteria)
-    feedback = [build_overall_feedback(overall, criteria), gra_feedback, lr_feedback, topic_feedback]
+    # Only criteria that are really measured can be the strongest or the weakest area.
+    measured = [name for name in CRITERIA if name not in NOT_ESTIMATED]
+    strongest = build_best_strength_feedback(criteria, measured)
+    feedback = [build_overall_feedback(overall, criteria, measured), gra_feedback, lr_feedback, topic_feedback]
     if strongest:
         feedback.append(strongest)
 

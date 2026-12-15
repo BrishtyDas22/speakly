@@ -143,3 +143,22 @@ def test_fluency_counts_come_from_the_fluency_code(monkeypatch):
     assert fluency["longPauses"] == 1  # the gap between "My" and "um"
     assert fluency["wpm"] > 0
     assert fluency["linkers"] == []
+
+
+def test_skill_reasons_end_with_one_full_stop(monkeypatch):
+    patch_checks(monkeypatch)
+
+    skills = analyze.analyze_answer(transcript(), "Your hometown", "", [])["skills"]
+
+    assert not skills["grammar"]["reason"].endswith("..")
+    assert not skills["vocabulary"]["reason"].endswith("..")
+
+
+def test_the_overall_card_does_not_name_a_stand_in_criterion(monkeypatch):
+    patch_checks(monkeypatch)
+
+    feedback = analyze.analyze_answer(transcript(), "Your hometown", "", [])["feedback"]
+
+    text = " ".join(f["text"] for f in feedback if f["title"] in ("Overall", "Your strongest area"))
+    assert "fluency" not in text.lower()
+    assert "pronunciation" not in text.lower()

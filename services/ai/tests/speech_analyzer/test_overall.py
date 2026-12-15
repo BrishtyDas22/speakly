@@ -143,3 +143,16 @@ def test_the_strongest_area_only_looks_at_measured_criteria():
 
 def test_no_strongest_area_when_nothing_is_measured():
     assert build_best_strength_feedback(Criteria(None, None, None, None)) is None
+
+
+def test_a_criterion_with_only_a_stand_in_value_is_never_named_best_or_weakest():
+    c = Criteria(fluency=6.0, lexical=7.0, grammar=8.0, pronunciation=6.0)  # fluency, pronunciation: stand-ins
+    only = ["lexical", "grammar"]
+
+    overall = build_overall_feedback(build_overall(c, 7), c, only)
+    strongest = build_best_strength_feedback(c, only)
+
+    assert "lexical resource" in overall.text
+    assert strongest is not None
+    assert "Grammatical Range & Accuracy was your best measured score (8.0)" in strongest.text
+    assert "fluency" not in strongest.text.lower()

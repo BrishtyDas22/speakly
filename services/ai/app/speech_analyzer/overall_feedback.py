@@ -3,6 +3,7 @@
 Shape as in apps/web/src/lib/types.ts: FeedbackPoint {title, tone: "good" | "work", text}.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .overall import CRITERIA_LABELS, Criteria, Overall
@@ -17,9 +18,15 @@ class FeedbackPoint:
     text: str
 
 
-def _best_and_worst(criteria: Criteria) -> tuple[tuple[str, float], tuple[str, float]] | None:
-    """(name, band) of the best and the weakest MEASURED criterion. A tie goes to the earlier one in CRITERIA."""
-    entries = list(criteria.measured().items())
+def _best_and_worst(
+    criteria: Criteria, only: Sequence[str] | None = None
+) -> tuple[tuple[str, float], tuple[str, float]] | None:
+    """(name, band) of the best and the weakest MEASURED criterion. A tie goes to the earlier one in CRITERIA.
+
+    `only` limits the choice to those criteria: a criterion that only has a fixed stand-in value must not be named
+    as the best or the weakest area.
+    """
+    entries = [(n, v) for n, v in criteria.measured().items() if only is None or n in only]
     if not entries:
         return None
     return max(entries, key=lambda e: e[1]), min(entries, key=lambda e: e[1])
@@ -30,8 +37,8 @@ def _missing(criteria: Criteria) -> str:
     return " and ".join(names)
 
 
-def build_overall_feedback(overall: Overall, criteria: Criteria) -> FeedbackPoint:
-    pair = _best_and_worst(criteria)
+def build_overall_feedback(overall: Overall, criteria: Criteria, only: Sequence[str] | None = None) -> FeedbackPoint:
+    pair = _best_and_worst(criteria, only)
     if overall.ielts is None or overall.toefl is None or pair is None:
         missing = _missing(criteria)
         reason = f" because {missing} {'is' if ' and ' not in missing else 'are'} not measured yet" if missing else ""
@@ -51,9 +58,9 @@ def build_overall_feedback(overall: Overall, criteria: Criteria) -> FeedbackPoin
     )
 
 
-def build_best_strength_feedback(criteria: Criteria) -> FeedbackPoint | None:
+def build_best_strength_feedback(criteria: Criteria, only: Sequence[str] | None = None) -> FeedbackPoint | None:
     """None when nothing is measured. With only some criteria measured, it says so."""
-    pair = _best_and_worst(criteria)
+    pair = _best_and_worst(criteria, only)
     if pair is None:
         return None
     best, worst = pair

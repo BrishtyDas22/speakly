@@ -63,7 +63,7 @@ def test_feedback_quotes_the_off_topic_lines():
     res = result(0.3, 60, off=["I bought a phone.", "Football is fun.", "A third line here."])
     fb = build_relevance_feedback(res, relevance_score(res, SETTINGS))
 
-    assert "“I bought a phone.” and “Football is fun.”" in fb.text
+    assert "“I bought a phone” and “Football is fun”" in fb.text
     assert "third line" not in fb.text
 
 
@@ -80,3 +80,11 @@ def test_feedback_without_sentences_asks_for_full_sentences():
 
     assert fb.tone == "work"
     assert "full sentences" in fb.text
+
+
+def test_a_quoted_off_topic_sentence_does_not_end_with_two_full_stops():
+    res = result(0.3, 60, off=["I bought a phone."])
+    fb = build_relevance_feedback(res, relevance_score(res, SETTINGS))
+
+    assert "“I bought a phone”." in fb.text
+    assert ".”." not in fb.text
