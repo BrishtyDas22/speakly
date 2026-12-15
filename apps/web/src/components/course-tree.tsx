@@ -41,10 +41,13 @@ export function CourseTree({
   draft,
   onChange,
   flash,
+  renderLessonExtra,
 }: {
   draft: CourseDraft;
   onChange: (d: CourseDraft) => void;
   flash?: number;
+  /** Optional extra content at the top of each lesson (e.g. the lesson video field) */
+  renderLessonExtra?: (lessonIndex: number) => React.ReactNode;
 }) {
   const update = (fn: (d: CourseDraft) => void) => {
     const next: CourseDraft = JSON.parse(JSON.stringify(draft));
@@ -110,6 +113,7 @@ export function CourseTree({
             </button>
           </div>
           <div className="space-y-3 p-3">
+            {renderLessonExtra?.(li)}
             {lesson.topics.map((topic, ti) => (
               <div key={topic.id} className="rounded-xl bg-canvas/70 p-3">
                 <div className="flex items-center gap-2">

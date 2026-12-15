@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useSearchParam } from "@/lib/hooks";
 import { adminApi, type CourseDraft } from "@/lib/mock/api";
+import { LessonVideoField } from "../_components/lesson-video-field";
 
 interface Msg {
   from: "ai" | "admin";
@@ -200,7 +201,23 @@ export default function AiCourseBuilderPage() {
                   <Skeleton className="h-40" />
                 </div>
               ) : draft ? (
-                <CourseTree draft={draft} onChange={setDraft} flash={flash} />
+                <CourseTree
+                  draft={draft}
+                  onChange={setDraft}
+                  flash={flash}
+                  renderLessonExtra={(li) => (
+                    <LessonVideoField
+                      video={draft.lessons[li].video}
+                      lessonTitle={draft.lessons[li].title}
+                      onChange={(video) =>
+                        setDraft({
+                          ...draft,
+                          lessons: draft.lessons.map((l, i) => (i === li ? { ...l, video } : l)),
+                        })
+                      }
+                    />
+                  )}
+                />
               ) : (
                 <EmptyState
                   icon={LuWandSparkles}
