@@ -46,3 +46,53 @@ grammar:
       6: 3    # GRA 6: "a mix of simple and complex structures, but with limited flexibility"
       5: 2    # GRA 5: "a limited range of more complex structures"
       # fewer than 2 -> band 4, GRA 4: "subordinate structures are rare"
+
+vocabulary:
+  # Lexical Resource (LR). Four measures, each turned into a band; LR is their average.
+  # The CEFR list rates many everyday words low, so ordinary speech scores only 0-10% B2+. The B2+ limits are
+  # therefore much lower than the descriptors may suggest.
+
+  b2_plus_pct:
+    # Share of the words that are B2 or higher.
+    better: higher
+    limits:
+      9: 20   # LR 9: "precise and natural use of a very wide vocabulary"
+      8: 14   # LR 8: "a wide vocabulary including less common words"
+      7: 9    # LR 7: "uses vocabulary flexibly, with some less common words"
+      6: 5    # LR 6: "a wide enough vocabulary to talk at length"
+      5: 2    # LR 5: "limited flexibility"
+      # below 2 -> band 4, LR 4: "basic vocabulary, only for familiar topics"
+
+  rare_words_per_100:
+    # Less common words (wordfreq) per 100 words spoken.
+    better: higher
+    limits:
+      9: 6    # LR 9: "idiomatic language used naturally and precisely"
+      8: 4    # LR 8: "less common and idiomatic items, occasional inaccuracy"
+      7: 2.5  # LR 7: "some less common and idiomatic items"
+      6: 1.5  # LR 6: "generally paraphrases successfully"
+      5: 0.5  # LR 5: "manages to talk about familiar and unfamiliar topics, but with limited flexibility"
+      # below 0.5 -> band 4
+
+  variety:
+    # Guiraud's index: different words / square root of all words. Does not grow with answer length as fast as a
+    # plain count does, but very short answers (under ~50 words) still score unreliably.
+    better: higher
+    limits:
+      9: 8.5  # LR 9: "a very wide range"
+      8: 7.5  # LR 8: "a wide vocabulary resource"
+      7: 6.5  # LR 7: "flexible vocabulary"
+      6: 5.5  # LR 6: "wide enough"
+      5: 4.5  # LR 5: "limited flexibility"
+      # below 4.5 -> band 4: the same words again and again
+
+  overused_words:
+    # How many different plain words (very, good, nice ...) were used 3 or more times.
+    better: lower
+    limits:
+      9: 0    # LR 9: no repetition of basic words
+      8: 1    # LR 8: "occasional" weaknesses only
+      7: 2    # LR 7: "some" unnatural repetition
+      6: 3    # LR 6: "attempts to paraphrase but not always successful"
+      5: 4    # LR 5: "frequent repetition of the same basic words"
+      # more than 4 -> band 4
