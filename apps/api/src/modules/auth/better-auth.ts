@@ -1,0 +1,40 @@
+import { Logger } from "@nestjs/common";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import type { PrismaService } from "../../prisma/prisma.service";
+import { resetEmail, type SendEmail } from "./email";
+
+/**
+ * Better Auth on our database. No HTTP route is mounted: only AuthService calls it,
+ * so the rules there cannot be bypassed.
+ */
+export function createAuth(prisma: PrismaService, opts: { secret: string; webOrigin: string; sendEmail: SendEmail }) {
+  return betterAuth({
+    secret: opts.secret,
+    baseURL: opts.webOrigin,
+    database: prismaAdapter(prisma, { provider: "postgresql" }),
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: 3600,
+      revokeSessionsOnPasswordReset: true,
+      // Our own page, not Better Auth's `url`, which needs the HTTP route we don't mount.
+      // Not awaited: waiting would make the answer slower when the account exists.
+      sendResetPassword: ({ user, token }) => {
+        opts
+          .sendEmail(resetEmail(user.email, new URL(`/reset-password?token=${token}`, opts.webOrigin).href))
+          .catch((e) => new Logger("Auth").error(`Reset email failed: ${e}`));
+        return Promise.resolve();
+      },
+    },
+    // Our table names; Better Auth's defaults would be session, account and verification.
+    user: { modelName: "user" },
+    session: { modelName: "authSession" },
+    account: { modelName: "authAccount" },
+    verification: { modelName: "authVerification" },
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
