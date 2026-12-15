@@ -3,34 +3,9 @@ import type { Cefr } from "./types";
 
 export type UserStatus = "invited" | "expired" | "active" | "deactivated";
 
-export const STATUS_LABELS: Record<UserStatus, string> = {
-  invited: "Invited",
-  expired: "Invitation expired",
-  active: "Active",
-  deactivated: "Deactivated",
-};
-
 export const STATUS_TONES = { invited: "sky", expired: "neutral", active: "green", deactivated: "red" } as const;
 
 export const NO_USER = "This user no longer exists.";
-
-export type UserAction = "resend" | "team" | "revoke" | "deactivate" | "reactivate";
-
-export const ACTION_LABELS: Record<UserAction, string> = {
-  resend: "Resend invite",
-  team: "Change team",
-  revoke: "Revoke invite",
-  deactivate: "Deactivate",
-  reactivate: "Reactivate",
-};
-
-/** What the row menu and the detail page offer, in this order (SRS 3.6). */
-export const ACTIONS_BY_STATUS: Record<UserStatus, UserAction[]> = {
-  invited: ["resend", "team", "revoke"],
-  expired: ["resend", "team", "revoke"],
-  active: ["team", "deactivate"],
-  deactivated: ["reactivate", "team"],
-};
 
 /** null in a learning field means "—". */
 export interface UserListRow {
