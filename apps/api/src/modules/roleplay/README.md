@@ -76,7 +76,7 @@ Overall score = weighted average of available categories (`REPORT_WEIGHTS`, defa
 
 ## Rules the backend enforces (not the LLM)
 
-5 questions = 2 warm-up, 2 explanation (≥ 25 s + a reason), 1 ending · max 2 nudges per question, then it moves on ·
+5 questions = 2 warm-up, 2 explanation (≥ 25 s or ≥ 55 words, + a reason), 1 ending · max 2 nudges per question, then it moves on ·
 each learner cycles through all topics before any repeats · if the engine is down, simple local rules keep the session going ·
 learner text is never logged.
 

@@ -313,6 +313,7 @@ export class RoleplayService {
       type: turn.questionType,
       durationS,
       minSeconds: turn.minSeconds,
+      minWords: cfg.minExplainWords,
       transcript,
       nudgesUsed: turn.nudgesUsed,
       maxNudges: cfg.maxNudges,

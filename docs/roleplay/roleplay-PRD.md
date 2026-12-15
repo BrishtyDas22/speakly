@@ -103,7 +103,7 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 | F3  | Topic validation and safety       | Vague topics trigger clarification; unsafe topics are rejected                                                                                                                                                      | Must     |
 | F4  | Adaptive follow-up questions      | Each next question uses the learner's previous answer and the conversation so far                                                                                                                                   | Must     |
 | F5  | Fixed-length sessions             | 5 main questions in both modes (2 warm-up, 2 explanation, 1 closing), enforced by the backend                                                                                                                       | Must     |
-| F6  | **Answer-depth rule and nudges**  | Explanation questions need an answer plus a reason and enough speaking time (default 25 s); otherwise the AI asks the learner to say more, up to 2 nudges per question                                              | Must     |
+| F6  | **Answer-depth rule and nudges**  | Explanation questions need an answer plus a reason and enough speech (default 25 s of speaking or 55 words); otherwise the AI asks the learner to say more, up to 2 nudges per question                             | Must     |
 | F7  | Short and unclear answer handling | Too-short, off-topic or unintelligible answers get a rephrased question (counted within the 2 nudges)                                                                                                               | Must     |
 | F8  | Session persistence               | Sessions, turns, attempts, transcripts and audio references stored and retrievable by id                                                                                                                            | Must     |
 | F9  | Audio storage and WAV conversion  | Raw audio stored per answer; converted to WAV 16 kHz mono for assessment                                                                                                                                            | Must     |
@@ -214,7 +214,7 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 - **AC-4.2 (US-4.2):** The nudge refers to the learner's own answer and asks for the missing part (the reason or more detail), in one friendly sentence.
 - **AC-4.3 (US-4.3):** After 2 nudges on one question, the session moves to the next question regardless.
 - **AC-4.4 (US-4.4):** Answers of "I don't know" or fewer than 4 words, and off-topic answers, trigger a rephrase or a steer back that counts within the same 2 nudges.
-- **AC-4.5 (US-4.5):** On an explanation question, an answer is accepted only if its server-measured speaking time is at least the configured minimum (default 25 seconds) and the answer contains the main answer plus a reason. Short-type questions (for example yes/no openers) have no time minimum.
+- **AC-4.5 (US-4.5):** On an explanation question, an answer is accepted only if its server-measured speaking time is at least the configured minimum (default 25 seconds) or the answer has at least the configured number of words (default 55), and the answer contains the main answer plus a reason. Short-type questions (for example yes/no openers) have no time minimum.
 
 ### E5: Session and data
 

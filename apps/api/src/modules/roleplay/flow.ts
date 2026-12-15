@@ -30,6 +30,8 @@ export interface LocalDecisionInput {
   type: QuestionType;
   durationS: number;
   minSeconds: number | null;
+  /** Words that also meet the speaking-time rule (MIN_EXPLAIN_WORDS). */
+  minWords: number;
   transcript: string;
   nudgesUsed: number;
   maxNudges: number;
@@ -56,7 +58,8 @@ export interface LocalDecision {
 export function localDecision(i: LocalDecisionInput): LocalDecision {
   const words = wordCount(i.transcript);
   const needsDepth = i.type === "explain";
-  const durationOk = !needsDepth || i.durationS >= (i.minSeconds ?? 0);
+  // Enough speech = long enough OR enough words. The "has a reason" fallback below is a separate check.
+  const durationOk = !needsDepth || i.durationS >= (i.minSeconds ?? 0) || words >= i.minWords;
   const hasReason = !needsDepth || words >= 20;
   const sufficient = words >= 4 && durationOk && hasReason;
   const quality: AnswerQuality =
