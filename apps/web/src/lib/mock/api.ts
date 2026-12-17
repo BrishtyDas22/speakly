@@ -186,8 +186,7 @@ function keepRealReport(report: Report): Report {
 
 export const speechApi = {
   /** Analyse a failed session again with the recording the API already has (no new upload). */
-  retry: async (input: { userId: string; sessionId: string; recording: Recording }) =>
-    keepRealReport(await retryToApi(input)),
+  retry: async (input: { sessionId: string; recording: Recording }) => keepRealReport(await retryToApi(input)),
   /** All Speech Analyzer topics for the topic picker. */
   topics: () =>
     call(
@@ -231,7 +230,7 @@ export const speechApi = {
     // One of the 20 Speech Analyzer topics (not a course topic): the API analyses it and saves the real report.
     const speechTopicId = input.courseId ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
     if (SPEECH_REAL && speechTopicId) {
-      return keepRealReport(await submitToApi({ userId: input.userId, speechTopicId, recording: input.recording }));
+      return keepRealReport(await submitToApi({ speechTopicId, recording: input.recording }));
     }
     const transcript = await transcribeRecording(input.recording);
     const db = getDb();

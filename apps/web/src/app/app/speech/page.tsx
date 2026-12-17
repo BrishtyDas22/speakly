@@ -93,7 +93,7 @@ export default function SpeechAnalyzerPage() {
     setPhase("analyzing");
     try {
       const report = failedSessionId
-        ? await speechApi.retry({ userId: user.id, sessionId: failedSessionId, recording })
+        ? await speechApi.retry({ sessionId: failedSessionId, recording })
         : await speechApi.submit({
             userId: user.id,
             topic: active.topic,

@@ -6,19 +6,19 @@ Topics, one recording per topic, sending audio to the AI service, saving the rep
 
 ## How a session works
 
-1. `POST /users/:userId/speech/sessions` (multipart: `audio`, `speechTopicId`, `durationSec`) stores the recording,
+1. `POST /speech/sessions` (multipart: `audio`, `speechTopicId`, `durationSec`) stores the recording,
    creates a `SpeechSession` with status `queued` and answers **202** at once.
 2. In the background the API sends the recording and the topic to the AI service (`POST /speech/analyze`).
    Status goes `queued` → `processing` → `done` (with a `reportId`) or `failed` (with `errorCode` and `errorMessage`).
-3. `GET /users/:userId/speech/sessions/:id` shows the status. The Analyzing page asks it every second or two.
-4. `POST /users/:userId/speech/sessions/:id/retry` puts a `failed` session back in the queue (409 for any other status).
+3. `GET /speech/sessions/:id` shows the status. The Analyzing page asks it every second or two.
+4. `POST /speech/sessions/:id/retry` puts a `failed` session back in the queue (409 for any other status).
 
 Error codes: `NO_SPEECH`, `AI_UNAVAILABLE`, `TIMEOUT`, `AI_ERROR`, `INTERRUPTED` (the API restarted while it ran), `INTERNAL`.
 
 The 20 topics are in `prisma/seed-data/speech-topics.json` and are added to the database when the API starts
 (a topic that is already there is not changed).
 
-The learner's id is in the URL for now, as in the courses part. When login is built it comes from the session.
+Learners only (`@RequireRole("user")`). The learner is the one who is logged in (the session cookie), never an id in the URL: another learner's session answers 404, no login answers 401. A POST must also come from `WEB_ORIGIN`.
 
 ## Settings (environment)
 
