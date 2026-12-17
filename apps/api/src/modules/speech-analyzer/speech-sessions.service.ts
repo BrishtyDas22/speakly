@@ -4,7 +4,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { SpeechAiClient, SpeechAiError } from "./speech-ai.client";
 import { SpeechAudioService, type UploadedAudio } from "./speech-audio.service";
 import { type CreateInput, type SessionDto, toSessionDto } from "./speech-shapes";
-import { speechConfig } from "./speech.config";
+import { relevanceOf, xpForSession } from "./speech-xp";
 
 /**
  * One Speech Analyzer session: the learner uploads one recording for a topic, we answer at once with a
@@ -102,7 +102,10 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
               speechTopicId: session.speechTopicId,
               durationSec: session.durationSec,
               audioDurationSec: session.durationSec,
-              xp: speechConfig().xp,
+              xp: xpForSession({
+                questions: session.speechTopic.questions.length,
+                relevance: relevanceOf(analysis.skills),
+              }),
               level: analysis.level,
               ielts: analysis.ielts,
               toefl: analysis.toefl,

@@ -22,7 +22,9 @@ export function speechConfig() {
     // Not the same folder as Role Play, even when AUDIO_STORAGE_DIR is set for it.
     audioDir: process.env.SPEECH_AUDIO_DIR ?? join(process.cwd(), "storage", "speech-audio"),
 
-    // What a finished session earns. TODO(xp): the real rule is decided in the XP step.
-    xp: num("SPEECH_SESSION_XP", 100),
+    // XP rule (see speech-xp.ts): per answer + a bonus for a full session, only when on topic.
+    xpPerAnswer: num("SPEECH_XP_PER_ANSWER", 20),
+    xpFullSession: num("SPEECH_XP_FULL_SESSION", 50),
+    xpMinRelevance: num("SPEECH_XP_MIN_RELEVANCE", 40),
   };
 }

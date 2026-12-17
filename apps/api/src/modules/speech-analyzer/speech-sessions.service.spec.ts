@@ -101,7 +101,7 @@ describe("run", () => {
         userId: "u1",
         type: "speech",
         ielts: 6.5,
-        xp: 100,
+        xp: 90, // 2 questions x 20 + 50 for the full session
         questions: { create: [has({ position: 1 }), has({ position: 2 })] },
       }),
     });
@@ -123,6 +123,15 @@ describe("run", () => {
       where: { id: "s1" },
       data: { status: "failed", errorCode: "NO_SPEECH", errorMessage: "We could not hear any speech." },
     });
+  });
+
+  it("gives no XP when the recording is not about the topic", async () => {
+    const offTopic = { ...analysis, skills: { relevance: { score: 5, reason: "x" } } };
+    const { service, report } = setup({ analyze: jest.fn().mockResolvedValue(offTopic) });
+
+    await service.run("s1");
+
+    expect(report.create).toHaveBeenCalledWith({ data: has({ xp: 0 }) });
   });
 
   it("marks the session failed when something unexpected happens", async () => {
