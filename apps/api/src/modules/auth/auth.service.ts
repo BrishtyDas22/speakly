@@ -60,6 +60,8 @@ export class AuthService {
   ) {
     const secret = process.env.BETTER_AUTH_SECRET;
     if (!secret) throw new Error("BETTER_AUTH_SECRET is not set.");
+    if (process.env.APP_ENV !== "development" && secret.startsWith("change-me"))
+      throw new Error("BETTER_AUTH_SECRET is still the example value. Set a long random one.");
     this.auth = createAuth(prisma, { secret, webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000", sendEmail });
   }
 
@@ -165,10 +167,16 @@ export class AuthService {
     return this.startSession(row, input.password, headers);
   }
 
-  /** The signed-in person, with the account status re-checked every time. */
-  async getSessionUser(headers: Headers): Promise<SessionUser | null> {
-    const session = await this.auth.api.getSession({ headers });
+  /**
+   * The signed-in person, with the account status re-checked every time. When Better Auth renews the session,
+   * `onSetCookie` gets the new cookie lines: the caller must pass them to the browser or the login ends after 7 days.
+   */
+  async getSessionUser(headers: Headers, onSetCookie?: (cookies: string[]) => void): Promise<SessionUser | null> {
+    const res = await this.auth.api.getSession({ headers, returnHeaders: true });
+    const session = res.response;
     if (!session) return null;
+    const cookies = res.headers.getSetCookie();
+    if (cookies.length) onSetCookie?.(cookies);
     const row = await this.prisma.user.findUnique({ where: { id: session.user.id } });
     if (row && (row.role === "admin" || row.status === "active")) return toSessionUser(row);
     await this.prisma.authSession.deleteMany({ where: { userId: session.user.id } });

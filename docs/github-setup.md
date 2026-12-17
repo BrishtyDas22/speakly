@@ -118,5 +118,5 @@ GitHub নিজের PR নিজেকে approve করতে দেয় �
 
 ## পরে লাগবে
 
-- **Deploy secrets** (Neon `DATABASE_URL`, `JWT_SECRET`): Settings → Secrets and variables → Actions। কোডে কখনো নয়।
+- **Deploy secrets** (Neon `DATABASE_URL`, `BETTER_AUTH_SECRET`): Settings → Secrets and variables → Actions। কোডে কখনো নয়।
 - Deploy প্ল্যাটফর্ম ঠিক হলে `main`-এ merge হলে auto-deploy workflow যোগ করা যাবে।

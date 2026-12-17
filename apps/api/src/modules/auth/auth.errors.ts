@@ -1,6 +1,6 @@
 import { HttpException } from "@nestjs/common";
 
-/** Codes, statuses and texts follow the API contract (sections 2 and 4). `invalid_input` always brings its own text. */
+/** Error codes with their HTTP status and text (listed in the README). `invalid_input` always brings its own text. */
 const ERRORS = {
   invalid_input: [400, "That input is not valid."],
   account_exists: [409, "An account with this email already exists."],
