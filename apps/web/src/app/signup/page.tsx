@@ -31,10 +31,14 @@ function SignupForm() {
   useEffect(() => {
     if (!invite) return;
     api<{ email: string }>("/auth/invite/check", { method: "POST", body: { token: invite } })
-      .then((r) => setForm((f) => ({ ...f, email: r.email })))
+      .then((r) => {
+        setForm((f) => ({ ...f, email: r.email }));
+        setInviteOk(true);
+      })
       .catch((err: Error) => setError(err.message));
   }, [invite]);
 
+  const [inviteOk, setInviteOk] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });
 
@@ -76,7 +80,7 @@ function SignupForm() {
             autoComplete="email"
             className={inputClass}
             placeholder="you@example.com"
-            readOnly={!!invite && !!form.email}
+            readOnly={inviteOk}
             value={form.email}
             onChange={set("email")}
           />
