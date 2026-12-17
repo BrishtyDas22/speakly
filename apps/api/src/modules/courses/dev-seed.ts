@@ -3,6 +3,7 @@
 //   pnpm build && ALLOW_DEV_SEED=1 node dist/modules/courses/dev-seed.js
 import { PrismaService } from "../../prisma/prisma.service";
 import { videoUrlFor } from "./course-shapes";
+import { grammarCourses } from "./grammar-library";
 
 const TEAMS = [
   { id: "t1", name: "Team Falcon", description: "Morning batch — software engineers" },
@@ -155,6 +156,7 @@ const COURSES: {
       },
     ],
   },
+  ...grammarCourses(),
 ];
 
 async function seed(prisma: PrismaService): Promise<void> {
