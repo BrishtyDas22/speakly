@@ -19,7 +19,9 @@ RUN useradd --create-home --uid 1000 app \
 
 WORKDIR /app
 
-# Dependencies first, so code changes do not reinstall them
+# Dependencies first, so code changes do not reinstall them.
+# torch (grammar model) comes from the CPU index: the default build brings about 2 GB of CUDA libraries.
+RUN pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 

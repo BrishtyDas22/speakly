@@ -13,3 +13,9 @@ wordfreq==3.1.1
 PyYAML==6.0.2
 # Speech Analyzer: MiniLM sentence meaning (relevance). ONNX, so no torch (~much smaller image)
 fastembed==0.10.0
+# Speech Analyzer: grammar model (T5), the second grammar check after LanguageTool.
+# torch is NOT listed here: the Dockerfile installs the CPU build (the default one is about 2 GB with CUDA).
+# Outside Docker: pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+transformers==5.27.1
+sentencepiece==0.2.3
+protobuf==7.37.0

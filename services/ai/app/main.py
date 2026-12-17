@@ -6,11 +6,13 @@ Models are pretrained only (no training in v1) and are loaded from MODEL_CACHE_D
 """
 
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core import grammar_model
 from app.core.transcribe import get_model
 from app.routers import roleplay, speech_analyzer
 
@@ -26,6 +28,8 @@ def cors_origins() -> list[str]:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     get_model()  # load the Whisper model once, at startup
+    # The grammar model is loaded in the background: its first download is long and must not block /health.
+    threading.Thread(target=grammar_model.warm_up, name="grammar-model", daemon=True).start()
     yield
 
 

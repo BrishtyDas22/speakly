@@ -64,7 +64,10 @@ def _fluency_stats(transcript: Transcript) -> dict[str, Any]:
 
 
 def analyze_answer(transcript: Transcript, topic: str, description: str, questions: list[str]) -> dict[str, Any]:
-    """Measure the transcript and build the report. Raises GrammarUnavailable when LanguageTool is down."""
+    """Measure the transcript and build the report.
+
+    Raises GrammarUnavailable when LanguageTool or the grammar model is not available.
+    """
     text = transcript.text
 
     grammar = check_grammar(text)

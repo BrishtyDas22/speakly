@@ -1,4 +1,7 @@
-"""Grammar check of a spoken answer, with a self-hosted LanguageTool server.
+"""Grammar check of a spoken answer: a self-hosted LanguageTool server, then a pretrained model.
+
+The model (see grammar_model.py) finds what the written rules miss, such as a tense that does not match.
+A mistake both of them point at is counted once.
 
 LanguageTool is made for writing, so the rules that only make sense on paper (spelling, capital letters,
 punctuation, spacing, style) are switched off. Whisper adds the punctuation and capitals itself, so they say
@@ -10,6 +13,8 @@ import re
 from dataclasses import dataclass, field
 
 import httpx
+
+from app.core import grammar_model
 
 DEFAULT_URL = "http://localhost:8010"
 TIMEOUT_SECONDS = 60.0
@@ -50,7 +55,7 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 class GrammarUnavailable(Exception):
-    """The LanguageTool server could not be reached or gave an unusable answer."""
+    """LanguageTool or the grammar model could not be used. The analysis cannot go on without them."""
 
 
 @dataclass
@@ -95,6 +100,47 @@ def _sentences(text: str) -> list[tuple[int, str]]:
 def _complex_signs(text: str) -> list[str]:
     lowered = text.lower()
     return [m for m in COMPLEX_MARKERS if re.search(rf"\b{re.escape(m)}\b", lowered)]
+
+
+MODEL_RULE_ID = "AI_CORRECTION"
+MIN_WORDS_FOR_MODEL = 3  # a fragment such as "Yes, sure." has no grammar to check
+
+
+def _model_errors(sentences: list[tuple[int, str]], found: list[GrammarError]) -> list[tuple[int, GrammarError]]:
+    """The mistakes only the model sees, as (index of its sentence, error). Raises GrammarUnavailable."""
+    wanted = [
+        (i, start, sentence)
+        for i, (start, sentence) in enumerate(sentences)
+        if len(_WORD.findall(sentence)) >= MIN_WORDS_FOR_MODEL
+    ]
+    try:
+        corrected = grammar_model.correct_sentences([sentence for _, _, sentence in wanted])
+    except grammar_model.GrammarModelUnavailable as error:
+        raise GrammarUnavailable("The grammar model did not give a usable answer.") from error
+
+    result: list[tuple[int, GrammarError]] = []
+    for (index, start, sentence), fixed in zip(wanted, corrected, strict=True):
+        for edit in grammar_model.find_edits(sentence, fixed):
+            offset = start + edit.start
+            length = edit.end - edit.start
+            if any(offset < f.offset + f.length and f.offset < offset + length for f in found):
+                continue  # LanguageTool already points at this part
+            result.append(
+                (
+                    index,
+                    GrammarError(
+                        said=edit.said,
+                        correct=edit.correct,
+                        rule_id=MODEL_RULE_ID,
+                        message=f"Say “{edit.correct}” instead of “{edit.said}”.",
+                        sentence=sentence,
+                        sentence_start=start,
+                        offset=offset,
+                        length=length,
+                    ),
+                )
+            )
+    return result
 
 
 def check_grammar(text: str, client: httpx.Client | None = None) -> GrammarResult:
@@ -154,6 +200,11 @@ def check_grammar(text: str, client: httpx.Client | None = None) -> GrammarResul
                 length=length,
             )
         )
+
+    for index, error in _model_errors(sentences, errors):
+        sentences_with_errors.add(index)
+        errors.append(error)
+    errors.sort(key=lambda e: e.offset)
 
     sentence_count = max(len(sentences), 1)
     return GrammarResult(
