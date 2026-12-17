@@ -8,7 +8,9 @@
     "start": "node dist/main.js",
     "lint": "prisma generate && eslint .",
     "typecheck": "prisma generate && tsc --noEmit",
-    "test": "prisma generate && jest --passWithNoTests",
+    "test": "prisma generate && jest --passWithNoTests --runInBand",
+    "admin:create": "node dist/modules/auth/create-admin.js",
+    "admin:reset-password": "node dist/modules/auth/reset-admin-password.js",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate --no-hints",
@@ -59,7 +61,7 @@
     },
     "testEnvironment": "node",
     "transformIgnorePatterns": [
-      "node_modules/(?!(\\.pnpm/)?(better-auth|@better-auth|@better-fetch|nanostores|jose|@noble|better-call|rou3|defu)[^/]*)"
+      "node_modules/(?!(\\.pnpm/)?(better-auth|@better-auth|@better-fetch|nanostores|jose|@noble|better-call|rou3|defu|kysely)[^/]*)"
     ],
     "moduleNameMapper": {
       "^(\\.{1,2}/.*)\\.js$": "$1"

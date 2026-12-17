@@ -233,7 +233,9 @@ class Engine:
         min_seconds = cq.min_seconds if cq.min_seconds is not None else s.min_explain_seconds
         words = word_count(req.answer.transcript)
         needs_depth = cq.type == "explain"
-        duration_ok = (not needs_depth) or req.answer.duration_s >= min_seconds
+        # "Enough speech" is met by speaking long enough OR by saying enough words (a fast speaker is not penalised).
+        # The LLM still judges whether the answer has a reason, so filler words do not pass.
+        duration_ok = (not needs_depth) or req.answer.duration_s >= min_seconds or words >= s.min_explain_words
 
         current_stage = stage_for(req.turn_index, req.total_turns)
         next_stage = None if req.is_last_turn else stage_for(req.turn_index + 1, req.total_turns)
@@ -250,6 +252,7 @@ class Engine:
                     next_stage=next_stage,
                     duration_ok=duration_ok,
                     min_seconds=min_seconds,
+                    min_words=s.min_explain_words,
                     word_count=words,
                     max_nudges=max_nudges,
                 ),
