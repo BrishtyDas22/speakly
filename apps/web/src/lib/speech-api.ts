@@ -32,6 +32,20 @@ async function call(path: string, init?: RequestInit): Promise<SessionAnswer> {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * The analysis of a saved session failed. The API still has the recording, so the page can ask it to
+ * try again with retryToApi (no new upload).
+ */
+export class SpeechSessionFailed extends Error {
+  constructor(
+    message: string,
+    readonly sessionId: string,
+  ) {
+    super(message);
+    this.name = "SpeechSessionFailed";
+  }
+}
+
+/**
  * Upload the recording, wait until the analysis is done and return the report.
  * Throws the reason when the analysis fails, so the page can show it.
  */
@@ -56,15 +70,25 @@ export async function submitToApi(input: {
   form.append("durationSec", String(Math.round(recording.durationSec)));
   const started = await call(`/users/${input.userId}/speech/sessions`, { method: "POST", body: form });
 
+  return waitForReport(input.userId, started, recording);
+}
+
+/** Ask the API to analyse a failed session again with the recording it already has, then wait for the report. */
+export async function retryToApi(input: { userId: string; sessionId: string; recording: Recording }): Promise<Report> {
+  const started = await call(`/users/${input.userId}/speech/sessions/${input.sessionId}/retry`, { method: "POST" });
+  return waitForReport(input.userId, started, input.recording);
+}
+
+async function waitForReport(userId: string, started: SessionAnswer, recording: Recording): Promise<Report> {
   const deadline = Date.now() + GIVE_UP_MS;
   let session = started;
   while (session.status !== "done") {
     if (session.status === "failed") {
-      throw new Error(session.errorMessage ?? "The analysis failed. Please try again.");
+      throw new SpeechSessionFailed(session.errorMessage ?? "The analysis failed. Please try again.", started.id);
     }
     if (Date.now() > deadline) throw new Error("The analysis is taking too long. Please try again.");
     await wait(POLL_MS);
-    session = await call(`/users/${input.userId}/speech/sessions/${started.id}`);
+    session = await call(`/users/${userId}/speech/sessions/${started.id}`);
   }
 
   if (!session.report) throw new Error("The analysis finished, but the report is missing. Please try again.");
