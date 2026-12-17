@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Recording, Report } from "./types";
-import { submitToApi } from "./speech-api";
+import { retryToApi, SpeechSessionFailed, submitToApi } from "./speech-api";
 
 const recording: Recording = { url: "blob:rec", durationSec: 61.4 };
 const report = { id: "r1", topic: "Your hometown", ielts: 6.5 } as unknown as Report;
@@ -53,6 +53,15 @@ describe("submitToApi", () => {
     );
   });
 
+  it("tells which session failed, so it can be retried", async () => {
+    stubFetch(json(202, { id: "s1", status: "failed", errorMessage: "The AI service is not available." }));
+
+    const error = await submitToApi({ userId: "u1", speechTopicId: "hometown", recording }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(SpeechSessionFailed);
+    expect(error).toMatchObject({ sessionId: "s1", message: "The AI service is not available." });
+  });
+
   it("throws the API's own message when the upload is refused", async () => {
     stubFetch(json(400, { message: "The recording must be between 30 and 600 seconds long." }));
 
@@ -63,5 +72,36 @@ describe("submitToApi", () => {
     await expect(
       submitToApi({ userId: "u1", speechTopicId: "hometown", recording: { url: null, durationSec: 40 } }),
     ).rejects.toThrow("no audio");
+  });
+});
+
+describe("retryToApi", () => {
+  it("retries the saved session without a new upload and returns the report", async () => {
+    vi.useFakeTimers();
+    const api = stubFetch(json(200, { id: "s1", status: "queued" }), json(200, { id: "s1", status: "done", report }));
+
+    const promise = retryToApi({ userId: "u1", sessionId: "s1", recording });
+    await vi.advanceTimersByTimeAsync(5000);
+    const result = await promise;
+
+    const [url, init] = api.mock.calls[0];
+    expect(url).toMatch(/\/users\/u1\/speech\/sessions\/s1\/retry$/);
+    expect((init as RequestInit).method).toBe("POST");
+    expect((init as RequestInit).body).toBeUndefined(); // the API already has the audio
+    expect(result).toMatchObject({ id: "r1", audio: { url: "blob:rec" } });
+  });
+
+  it("fails with the same session id when the retry fails too", async () => {
+    stubFetch(json(200, { id: "s1", status: "failed", errorMessage: "We could not hear any speech." }));
+
+    await expect(retryToApi({ userId: "u1", sessionId: "s1", recording })).rejects.toMatchObject({
+      sessionId: "s1",
+    });
+  });
+
+  it("shows the API's message when the session cannot be retried", async () => {
+    stubFetch(json(409, { message: "Only a failed session can be retried." }));
+
+    await expect(retryToApi({ userId: "u1", sessionId: "s1", recording })).rejects.toThrow("Only a failed session");
   });
 });
