@@ -20,7 +20,7 @@ describe("grammar library (demo data)", () => {
 
   it("gives every lesson a video and one speaking topic with 3 questions, and credits the videos", () => {
     for (const c of courses) {
-      expect(c.description).toContain("VOA Learning English");
+      expect(c.description).toContain("learningenglish.voanews.com");
       for (const l of c.lessons) {
         expect(l.video?.youtubeId).toHaveLength(11);
         expect(l.topics).toHaveLength(1);

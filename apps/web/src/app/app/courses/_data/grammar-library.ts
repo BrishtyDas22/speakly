@@ -1,7 +1,7 @@
 import type { Course } from "@/lib/types";
 
 // A library of grammar video courses: 9 modules, one course each, one video per lesson.
-// Videos: VOA Learning English, "Everyday Grammar" (credit required, shown in each course description).
+// Videos: VOA Learning English, "Everyday Grammar" (public domain, credit to learningenglish.voanews.com shown in each course description).
 // Every lesson also gets one speaking topic so the learner can practise what the video taught.
 // The same list is in apps/api/src/modules/courses/grammar-library.ts (demo data for the real database): keep them in sync.
 
@@ -130,7 +130,7 @@ const questions = (title: string) => [
 ];
 
 const description = (m: GrammarModule) =>
-  `${m.title}: ${m.lessons.length} short video lessons, each with a speaking task. Videos: VOA Learning English (Everyday Grammar).`;
+  `${m.title}: ${m.lessons.length} short video lessons, each with a speaking task. Videos: VOA Learning English (Everyday Grammar), learningenglish.voanews.com.`;
 
 /** One course per module. Given to every demo team, so the demo learner sees them. */
 export function grammarCourses(createdAt: string): Course[] {

@@ -1,5 +1,6 @@
-// Demo courses for your own database, the same ones the web app shows with mock data
-// (same ids, so the web demo login works against the real API). Run from apps/api:
+// Demo courses for YOUR OWN LOCAL database only (same ids as the web mock data, so the web demo
+// login works against the real API). It deletes and recreates the demo users, teams and courses,
+// so NEVER run it on the shared Neon database. Run from apps/api:
 //   pnpm build && ALLOW_DEV_SEED=1 node dist/modules/courses/dev-seed.js
 import { PrismaService } from "../../prisma/prisma.service";
 import { videoUrlFor } from "./course-shapes";

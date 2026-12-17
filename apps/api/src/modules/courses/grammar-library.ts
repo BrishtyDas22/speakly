@@ -1,5 +1,5 @@
 // A library of grammar video courses: 9 modules, one course each, one video per lesson.
-// Videos: VOA Learning English, "Everyday Grammar" (credit required, shown in each course description).
+// Videos: VOA Learning English, "Everyday Grammar" (public domain, credit to learningenglish.voanews.com shown in each course description).
 // Every lesson also gets one speaking topic so the learner can practise what the video taught.
 // The same list is in apps/web/src/app/app/courses/_data/grammar-library.ts (the mock demo data): keep them in sync.
 
@@ -132,7 +132,7 @@ export function grammarCourses() {
   return GRAMMAR_MODULES.map((m) => ({
     id: `g-${m.id}`,
     name: `Grammar: ${m.title}`,
-    description: `${m.title}: ${m.lessons.length} short video lessons, each with a speaking task. Videos: VOA Learning English (Everyday Grammar).`,
+    description: `${m.title}: ${m.lessons.length} short video lessons, each with a speaking task. Videos: VOA Learning English (Everyday Grammar), learningenglish.voanews.com.`,
     source: "composed" as const,
     userIds: [] as string[],
     teamIds: ["t1", "t2", "t3"],
