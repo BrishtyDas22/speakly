@@ -22,15 +22,18 @@ The learner's id is in the URL for now, as in the courses part. When login is bu
 
 ## Settings (environment)
 
-| Name                                        | Default                 | Meaning                                                    |
-| ------------------------------------------- | ----------------------- | ---------------------------------------------------------- |
-| `AI_SERVICE_URL`                            | `http://localhost:8000` | the AI service                                             |
-| `SPEECH_AI_TIMEOUT_MS`                      | 300000                  | how long to wait for one analysis                          |
-| `SPEECH_MIN_SECONDS` / `SPEECH_MAX_SECONDS` | 30 / 600                | allowed length of a recording                              |
-| `SPEECH_MAX_MB`                             | 50                      | largest upload                                             |
-| `SPEECH_AUDIO_DIR`                          | `storage/speech-audio`  | where recordings are stored                                |
-| `SPEECH_XP_PER_ANSWER`                      | 20                      | XP for each answered question                              |
-| `SPEECH_XP_FULL_SESSION`                    | 50                      | bonus XP for a full session                                |
-| `SPEECH_XP_MIN_RELEVANCE`                   | 40                      | below this relevance score (0–100) the session earns no XP |
+| Name                                        | Default                 | Meaning                                                        |
+| ------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| `AI_SERVICE_URL`                            | `http://localhost:8000` | the AI service                                                 |
+| `SPEECH_AI_TIMEOUT_MS`                      | 300000                  | how long to wait for one analysis                              |
+| `SPEECH_MIN_SECONDS` / `SPEECH_MAX_SECONDS` | 30 / 600                | allowed length of a recording                                  |
+| `SPEECH_MAX_MB`                             | 50                      | largest upload                                                 |
+| `SPEECH_AUDIO_DIR`                          | `storage/speech-audio`  | where recordings are stored                                    |
+| `SPEECH_MAX_PARALLEL`                       | 2                       | analyses running at once; the others wait as `queued`          |
+| `SPEECH_MAX_ACTIVE_PER_USER`                | 1                       | recordings of one learner waiting or being analysed (else 429) |
+| `SPEECH_MAX_PER_DAY`                        | 20                      | new recordings of one learner in 24 hours (else 429)           |
+| `SPEECH_XP_PER_ANSWER`                      | 20                      | XP for each answered question                                  |
+| `SPEECH_XP_FULL_SESSION`                    | 50                      | bonus XP for a full session                                    |
+| `SPEECH_XP_MIN_RELEVANCE`                   | 40                      | below this relevance score (0–100) the session earns no XP     |
 
 Changing files in another part's folder needs a written "ok" from that owner in the PR.

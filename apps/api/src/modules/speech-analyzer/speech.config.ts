@@ -22,6 +22,11 @@ export function speechConfig() {
     // Not the same folder as Role Play, even when AUDIO_STORAGE_DIR is set for it.
     audioDir: process.env.SPEECH_AUDIO_DIR ?? join(process.cwd(), "storage", "speech-audio"),
 
+    // How much one server will take on. The AI does Whisper on the CPU, so it is kept small.
+    maxParallel: num("SPEECH_MAX_PARALLEL", 2), // analyses running at the same time; the rest wait as queued
+    maxActivePerUser: num("SPEECH_MAX_ACTIVE_PER_USER", 1), // recordings of one learner waiting or being analysed
+    maxPerDay: num("SPEECH_MAX_PER_DAY", 20), // new recordings of one learner in 24 hours
+
     // XP rule (see speech-xp.ts): per answer + a bonus for a full session, only when on topic.
     xpPerAnswer: num("SPEECH_XP_PER_ANSWER", 20),
     xpFullSession: num("SPEECH_XP_FULL_SESSION", 50),

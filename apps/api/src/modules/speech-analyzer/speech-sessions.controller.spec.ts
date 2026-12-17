@@ -31,6 +31,8 @@ describe("Speech session routes", () => {
     speechSession: {
       create: jest.fn().mockResolvedValue(row),
       findFirst: jest.fn().mockResolvedValue(row),
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }), // the background run stops at once
     },
   };

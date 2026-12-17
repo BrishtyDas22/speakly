@@ -1,10 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { ConflictException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnApplicationBootstrap,
+} from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { SpeechAiClient, SpeechAiError } from "./speech-ai.client";
 import { SpeechAudioService, type UploadedAudio } from "./speech-audio.service";
 import { type CreateInput, type SessionDto, toSessionDto } from "./speech-shapes";
+import { SpeechRunQueue } from "./speech-run-queue";
 import { relevanceOf, xpForSession } from "./speech-xp";
+import { speechConfig } from "./speech.config";
 
 /**
  * One Speech Analyzer session: the learner uploads one recording for a topic, we answer at once with a
@@ -13,6 +23,7 @@ import { relevanceOf, xpForSession } from "./speech-xp";
 @Injectable()
 export class SpeechSessionsService implements OnApplicationBootstrap {
   private readonly log = new Logger("SpeechSessions");
+  private readonly queue = new SpeechRunQueue(() => speechConfig().maxParallel);
 
   constructor(
     private readonly db: PrismaService,
@@ -20,13 +31,22 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
     private readonly ai: SpeechAiClient,
   ) {}
 
-  /** A restart stops any analysis that was running, so those sessions are failed and can be retried. */
+  /**
+   * A restart stops any analysis that was running, so those sessions are failed and can be retried.
+   * Sessions that were still waiting lost their place in the queue, so they are queued again.
+   */
   async onApplicationBootstrap(): Promise<void> {
     try {
       await this.db.speechSession.updateMany({
         where: { status: "processing" },
         data: { status: "failed", errorCode: "INTERRUPTED", errorMessage: "The analysis was interrupted. Try again." },
       });
+      const waiting = await this.db.speechSession.findMany({
+        where: { status: "queued" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      for (const { id } of waiting) this.start(id);
     } catch {
       this.log.warn("could not clean up interrupted sessions"); // the database may not be up yet
     }
@@ -37,14 +57,43 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
     if (!user) throw new NotFoundException("User not found.");
     const topic = await this.db.speechTopic.findUnique({ where: { id: input.speechTopicId } });
     if (!topic || !topic.isActive) throw new NotFoundException("Topic not found.");
+    await this.checkLimits(userId); // before the audio is saved, so a refused upload leaves no file
 
     const id = randomUUID();
     const audioPath = await this.audio.save(id, file);
     const row = await this.db.speechSession.create({
       data: { id, userId, speechTopicId: topic.id, audioPath, durationSec: input.durationSec },
     });
-    void this.run(row.id);
+    this.start(row.id);
     return toSessionDto(row);
+  }
+
+  /** One learner cannot keep the AI busy with many recordings, or farm XP with endless ones. */
+  private async checkLimits(userId: string): Promise<void> {
+    const { maxActivePerUser, maxPerDay } = speechConfig();
+    const active = await this.db.speechSession.count({
+      where: { userId, status: { in: ["queued", "processing"] } },
+    });
+    if (active >= maxActivePerUser) {
+      throw new HttpException(
+        "Your last recording is still being analysed. Please wait for it to finish.",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const today = await this.db.speechSession.count({
+      where: { userId, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+    });
+    if (today >= maxPerDay) {
+      throw new HttpException(
+        "You have reached the limit of recordings for today. Please try again tomorrow.",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /** Puts a queued session in line for the AI. Never throws: run() saves a problem on the session. */
+  private start(id: string): void {
+    void this.queue.run(() => this.run(id));
   }
 
   async get(userId: string, id: string): Promise<SessionDto> {
@@ -67,7 +116,7 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
       if (!exists) throw new NotFoundException("Session not found.");
       throw new ConflictException("Only a failed session can be retried.");
     }
-    void this.run(id);
+    this.start(id);
     return this.get(userId, id);
   }
 

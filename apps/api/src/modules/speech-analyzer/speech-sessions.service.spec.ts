@@ -31,6 +31,8 @@ function setup(ai: Partial<SpeechAiClient> = {}) {
     create: jest.fn().mockResolvedValue(row),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     findFirst: jest.fn().mockResolvedValue(row),
+    findMany: jest.fn().mockResolvedValue([]),
+    count: jest.fn().mockResolvedValue(0),
     findUniqueOrThrow: jest.fn().mockResolvedValue({ ...row, status: "processing", speechTopic: topic }),
     update: jest.fn().mockResolvedValue({}),
   };
@@ -53,6 +55,12 @@ function setup(ai: Partial<SpeechAiClient> = {}) {
 
 const file = { mimetype: "audio/webm", size: 10, buffer: Buffer.from("a") };
 
+afterEach(() => {
+  delete process.env.SPEECH_MAX_ACTIVE_PER_USER;
+  delete process.env.SPEECH_MAX_PER_DAY;
+  delete process.env.SPEECH_MAX_PARALLEL;
+});
+
 describe("create", () => {
   it("saves the recording, queues the session and starts the analysis", async () => {
     const { service, audio, speechSession } = setup();
@@ -66,6 +74,32 @@ describe("create", () => {
     });
     expect(dto).toMatchObject({ id: "s1", status: "queued", reportId: null });
     expect(run).toHaveBeenCalledWith("s1");
+  });
+
+  it("refuses a new recording while the learner still has one waiting or being analysed", async () => {
+    const { service, audio, speechSession } = setup();
+    speechSession.count.mockResolvedValueOnce(1); // active sessions
+
+    await expect(service.create("u1", { speechTopicId: "hometown", durationSec: 60 }, file)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(speechSession.count).toHaveBeenCalledWith({
+      where: { userId: "u1", status: { in: ["queued", "processing"] } },
+    });
+    expect(audio.save).not.toHaveBeenCalled(); // a refused upload leaves no file
+    expect(speechSession.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a new recording after the daily limit", async () => {
+    process.env.SPEECH_MAX_PER_DAY = "3";
+    const { service, audio } = setup();
+    const count = (service as unknown as { db: { speechSession: { count: jest.Mock } } }).db.speechSession.count;
+    count.mockResolvedValueOnce(0).mockResolvedValueOnce(3); // none active, 3 today
+
+    await expect(service.create("u1", { speechTopicId: "hometown", durationSec: 60 }, file)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(audio.save).not.toHaveBeenCalled();
   });
 
   it("does not save anything for an unknown topic", async () => {
@@ -183,5 +217,44 @@ describe("retry", () => {
 
     await expect(service.retry("u2", "s1")).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.get("u2", "s1")).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("onApplicationBootstrap", () => {
+  it("fails what was running and queues what was waiting again, oldest first", async () => {
+    const { service, speechSession } = setup();
+    const run = jest.spyOn(service, "run").mockResolvedValue();
+    speechSession.findMany.mockResolvedValue([{ id: "a" }, { id: "b" }]);
+
+    await service.onApplicationBootstrap();
+
+    expect(speechSession.updateMany).toHaveBeenCalledWith({
+      where: { status: "processing" },
+      data: has({ status: "failed", errorCode: "INTERRUPTED" }),
+    });
+    expect(speechSession.findMany).toHaveBeenCalledWith({
+      where: { status: "queued" },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    expect(run.mock.calls.map(([id]) => id)).toEqual(["a", "b"]); // oldest first
+  });
+
+  it("starts as many waiting sessions as the limit allows and keeps the rest waiting", async () => {
+    process.env.SPEECH_MAX_PARALLEL = "1";
+    const { service, speechSession } = setup();
+    const run = jest.spyOn(service, "run").mockReturnValue(new Promise(() => undefined)); // never finishes
+    speechSession.findMany.mockResolvedValue([{ id: "a" }, { id: "b" }]);
+
+    await service.onApplicationBootstrap();
+
+    expect(run.mock.calls.map(([id]) => id)).toEqual(["a"]);
+  });
+
+  it("does not stop the start of the server when the database is not up", async () => {
+    const { service, speechSession } = setup();
+    speechSession.updateMany.mockRejectedValue(new Error("db down"));
+
+    await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
   });
 });
