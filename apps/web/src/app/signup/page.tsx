@@ -1,20 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { LuArrowRight } from "react-icons/lu";
 import { AuthLayout } from "@/components/auth-layout";
 import { Button, inputClass } from "@/components/ui/primitives";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-// Signup is for Users only — admin accounts are created on the backend.
+// Signup is for Users only: the admin account is made by a command on the server.
 export default function SignupPage() {
+  // useSearchParams needs a Suspense boundary for the static build.
+  return (
+    <Suspense>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+function SignupForm() {
   const { signup } = useAuth();
+  const invite = useSearchParams().get("invite") ?? "";
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // An invitation link locks the email to the invited one; a bad link shows why.
+  useEffect(() => {
+    if (!invite) return;
+    api<{ email: string }>("/auth/invite/check", { method: "POST", body: { token: invite } })
+      .then((r) => setForm((f) => ({ ...f, email: r.email })))
+      .catch((err: Error) => setError(err.message));
+  }, [invite]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });
@@ -24,7 +43,7 @@ export default function SignupPage() {
     setError(null);
     setLoading(true);
     try {
-      await signup(form.name, form.email, form.password);
+      await signup(form.name, form.email, form.password, invite || undefined);
       router.replace("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed.");
@@ -57,6 +76,7 @@ export default function SignupPage() {
             autoComplete="email"
             className={inputClass}
             placeholder="you@example.com"
+            readOnly={!!invite && !!form.email}
             value={form.email}
             onChange={set("email")}
           />
@@ -66,10 +86,11 @@ export default function SignupPage() {
           <input
             type="password"
             required
-            minLength={6}
+            minLength={8}
+            maxLength={128}
             autoComplete="new-password"
             className={inputClass}
-            placeholder="At least 6 characters"
+            placeholder="8 to 128 characters"
             value={form.password}
             onChange={set("password")}
           />

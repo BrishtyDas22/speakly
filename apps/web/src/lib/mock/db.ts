@@ -1,4 +1,4 @@
-import type { Db } from "../types";
+import type { Db, User } from "../types";
 import { buildSeed } from "./seed";
 
 /*
@@ -50,4 +50,23 @@ export function subscribeDb(fn: () => void) {
   return () => {
     listeners.delete(fn);
   };
+}
+
+/**
+ * Temporary bridge until the learner pages read from the API: the browser demo data learns the real user id.
+ * A demo learner keeps their history (matched by email).
+ */
+export function adoptUser(user: User) {
+  const db = getDb();
+  if (db.users.some((u) => u.id === user.id)) return;
+  const old = db.users.find((u) => u.email.toLowerCase() === user.email.toLowerCase());
+  if (!old) db.users.push({ ...user, teamId: null });
+  else {
+    const swap = (id: string) => (id === old.id ? user.id : id);
+    db.reports.forEach((r) => (r.userId = swap(r.userId)));
+    db.chats.forEach((c) => (c.userId = swap(c.userId)));
+    db.courses.forEach((c) => (c.assignedUserIds = c.assignedUserIds.map(swap)));
+    old.id = user.id;
+  }
+  saveDb();
 }

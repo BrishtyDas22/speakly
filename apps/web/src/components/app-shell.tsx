@@ -73,8 +73,8 @@ export function AppShell({
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
 
-  const onLogout = () => {
-    logout();
+  const onLogout = async () => {
+    await logout().catch(() => {}); // server unreachable: still leave the page
     router.replace("/login");
   };
 

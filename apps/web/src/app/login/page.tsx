@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LuArrowRight, LuShieldCheck, LuUser } from "react-icons/lu";
+import { LuArrowRight } from "react-icons/lu";
 import { AuthLayout } from "@/components/auth-layout";
 import { Button, inputClass } from "@/components/ui/primitives";
 import { homeFor, useAuth } from "@/lib/auth";
-import { DEMO_ADMIN_EMAIL, DEMO_USER_EMAIL } from "@/lib/mock/seed";
 
 export default function LoginPage() {
   const { login, user, ready } = useAuth();
@@ -32,12 +31,6 @@ export default function LoginPage() {
       setError(err instanceof Error ? err.message : "Login failed.");
       setLoading(false);
     }
-  };
-
-  const fill = (e: string) => {
-    setEmail(e);
-    setPassword("demo1234");
-    setError(null);
   };
 
   return (
@@ -86,24 +79,6 @@ export default function LoginPage() {
           Create an account
         </Link>
       </p>
-
-      <div className="mt-10 rounded-2xl border border-dashed border-ink/15 p-4">
-        <p className="mb-3 text-xs font-semibold tracking-wide text-ink-faint uppercase">Demo accounts (mock data)</p>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => fill(DEMO_USER_EMAIL)}
-            className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-left text-sm font-semibold shadow-soft ring-1 ring-ink/5 hover:ring-brand-300"
-          >
-            <LuUser className="size-4 text-brand-600" /> User
-          </button>
-          <button
-            onClick={() => fill(DEMO_ADMIN_EMAIL)}
-            className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-left text-sm font-semibold shadow-soft ring-1 ring-ink/5 hover:ring-brand-300"
-          >
-            <LuShieldCheck className="size-4 text-ink" /> Admin
-          </button>
-        </div>
-      </div>
     </AuthLayout>
   );
 }
