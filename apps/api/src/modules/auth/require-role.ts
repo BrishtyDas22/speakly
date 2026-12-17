@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { ApiError } from "./auth.errors";
 import { AuthService, type Role, type SessionUser } from "./auth.service";
 import { OriginGuard } from "./origin.guard";
@@ -27,7 +27,8 @@ export class RoleGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const role = this.reflector.getAllAndOverride<Role>(ROLE_KEY, [context.getHandler(), context.getClass()]);
     const req = context.switchToHttp().getRequest<AuthedRequest>();
-    const user = await this.auth.getSessionUser(requestHeaders(req));
+    const res = context.switchToHttp().getResponse<Response>();
+    const user = await this.auth.getSessionUser(requestHeaders(req), (c) => res.append("set-cookie", c));
     if (!user) throw new ApiError("not_logged_in");
     if (user.role !== role) throw new ApiError("forbidden");
     req.user = user;

@@ -52,8 +52,8 @@ export class AuthController {
   }
 
   @Get("me")
-  async me(@Req() req: Request) {
-    const user = await this.auth.getSessionUser(requestHeaders(req));
+  async me(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const user = await this.auth.getSessionUser(requestHeaders(req), (c) => res.append("set-cookie", c));
     if (!user) throw new ApiError("not_logged_in");
     return { user };
   }

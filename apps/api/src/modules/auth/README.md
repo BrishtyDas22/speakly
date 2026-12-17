@@ -14,7 +14,7 @@ list(@CurrentUser() user: SessionUser) {}
 
 `AuthModule` is global: no import needed. No session gives 401 `not_logged_in`; the other role gives 403 `forbidden`. A deactivated user gets 401 on the next request. On non-GET requests `@RequireRole` also checks that `Origin` equals `WEB_ORIGIN`.
 
-## Routes (the browser calls them as `/api/auth/...`)
+## Routes (the browser will call them as `/api/auth/...`; the rewrite in `next.config.ts` comes in the next PR)
 
 | Route                             | Body                                 | Answer                                 |
 | --------------------------------- | ------------------------------------ | -------------------------------------- |
@@ -42,7 +42,7 @@ Rules: password 8 to 128 characters, name 1 to 120. Login and signup: 5 tries pe
 
 ## The client IP
 
-The limits use the header `x-client-ip`. `requestHeaders()` always sets it from `req.ip` and overwrites whatever the caller sent. `req.ip` follows `TRUST_PROXY_HOPS` (default 1, the web app's rewrite). Set it to the real number of proxies in front of the API.
+The limits use the header `x-client-ip`. `requestHeaders()` always sets it from `req.ip` and overwrites whatever the caller sent. `req.ip` follows `TRUST_PROXY_HOPS` (default 1, the web app's rewrite). Set it to the real number of proxies in front of the API. **The API must not be reachable from the internet without that proxy**: with `TRUST_PROXY_HOPS=1`, anyone who reaches it directly can fake `x-forwarded-for` and skip the per-IP limits.
 
 ## The admin account
 
@@ -56,8 +56,8 @@ ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:reset-password   # also sign
 
 ## Environment
 
-`BETTER_AUTH_SECRET`, `MANAGER_EMAIL`, `APP_ENV`, `EMAIL_API_KEY`, `EMAIL_FROM`, `WEB_ORIGIN`, `TRUST_PROXY_HOPS`: see `.env.example`. The API does not start without `BETTER_AUTH_SECRET`.
+`BETTER_AUTH_SECRET`, `MANAGER_EMAIL`, `APP_ENV`, `EMAIL_API_KEY`, `EMAIL_FROM`, `WEB_ORIGIN`, `TRUST_PROXY_HOPS`: see `.env.example`. The API does not start without `BETTER_AUTH_SECRET`, nor with a secret starting with `change-me` unless `APP_ENV=development`. Sessions last 7 days and are renewed while in use: the new cookie is passed on by `@RequireRole` and `GET /auth/me`.
 
 ## Tests
 
-`auth.rules.spec.ts` always runs. The test script runs in band, because the two database specs each create the one admin. `auth.service.spec.ts` and `auth.http.spec.ts` need `DATABASE_URL_TEST` (a throwaway database with the migrations applied; they refuse to run if it already has an admin) and are skipped otherwise.
+`auth.rules.spec.ts` and `auth.guards.spec.ts` (no database) always run. The test script runs in band, because the two database specs each create the one admin. `auth.service.spec.ts` and `auth.http.spec.ts` need `DATABASE_URL_TEST` (a throwaway database with the migrations applied; they refuse to run if it already has an admin) and are skipped otherwise.
