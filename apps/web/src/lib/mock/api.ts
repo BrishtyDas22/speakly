@@ -428,6 +428,7 @@ function cloneLessons(lessons: Lesson[]): Lesson[] {
     video: l.video,
     notes: l.notes,
     gapExercise: l.gapExercise,
+    words: l.words,
     topics: l.topics.map((t) => ({ id: uid("t"), title: t.title, questions: [...t.questions] })),
   }));
 }

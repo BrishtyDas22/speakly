@@ -111,6 +111,8 @@ export interface Lesson {
   title: string;
   /** Optional fill-in-the-gaps exercise. Each gap is [right|wrong|wrong], right answer first */
   gapExercise?: string;
+  /** Optional word practice: the learner gives a short speech that uses these words */
+  words?: string[];
   topics: Topic[];
   /** Optional video the learner watches before the lesson's topics */
   video?: LessonVideo;
