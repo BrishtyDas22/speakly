@@ -182,6 +182,16 @@ export class CoursesService {
         ? (await tx.lesson.update({ where: { id: l.id }, data })).id
         : (await tx.lesson.create({ data: { ...data, courseId } })).id;
 
+      if (l.gapExercise) {
+        await tx.lessonGapExercise.upsert({
+          where: { lessonId },
+          create: { lessonId, text: l.gapExercise },
+          update: { text: l.gapExercise },
+        });
+      } else {
+        await tx.lessonGapExercise.deleteMany({ where: { lessonId } });
+      }
+
       for (const [tPos, t] of l.topics.entries()) {
         const topic = { lessonId, position: tPos, title: t.title, questions: t.questions };
         if (keepTopic(t.id)) await tx.lessonTopic.update({ where: { id: t.id }, data: topic });
