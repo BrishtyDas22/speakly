@@ -7,7 +7,7 @@ import { buildSeed } from "./seed";
  * Replace the api.ts layer with real fetch calls when the backend is ready.
  */
 
-const KEY = "speakly.mockdb.v4";
+const KEY = "speakly.mockdb.v6";
 let cache: Db | null = null;
 const listeners = new Set<() => void>();
 

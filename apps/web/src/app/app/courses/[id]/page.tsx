@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { courseApi } from "@/lib/courses-api";
 import { skipToNextLesson } from "../_components/lesson-nav";
+import { LessonGapExercise } from "../_components/lesson-gap-exercise";
 import { LessonVideo } from "../_components/lesson-video";
 
 export default function CourseDetailPage() {
@@ -121,6 +122,7 @@ export default function CourseDetailPage() {
                       onSkipLesson={li < data.lessons.length - 1 ? () => skipLesson(li) : undefined}
                     />
                   )}
+                  {lesson.gapExercise && <LessonGapExercise lessonId={lesson.id} text={lesson.gapExercise} />}
                   {lesson.topics.map((t) => {
                     const status = data.topicStatus[t.id];
                     return (

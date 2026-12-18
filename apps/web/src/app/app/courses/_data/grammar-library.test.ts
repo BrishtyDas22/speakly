@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gapCount } from "../_components/gap-text";
 import { GRAMMAR_MODULES, grammarCourses } from "./grammar-library";
 
 describe("grammar library (demo data)", () => {
@@ -18,11 +19,12 @@ describe("grammar library (demo data)", () => {
     expect(new Set(topicIds).size).toBe(topicIds.length);
   });
 
-  it("gives every lesson a video and one speaking topic with 3 questions, and credits the videos", () => {
+  it("gives every lesson a video, a fill-in-the-gaps exercise and one speaking topic with 3 questions, and credits the videos", () => {
     for (const c of courses) {
       expect(c.description).toContain("learningenglish.voanews.com");
       for (const l of c.lessons) {
         expect(l.video?.youtubeId).toHaveLength(11);
+        expect(gapCount(l.gapExercise ?? "")).toBeGreaterThanOrEqual(2);
         expect(l.topics).toHaveLength(1);
         expect(l.topics[0].questions).toHaveLength(3);
       }

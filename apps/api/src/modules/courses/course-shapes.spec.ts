@@ -24,6 +24,14 @@ const validBody = {
 };
 
 describe("parseCourseInput", () => {
+  it("keeps a fill-in-the-gaps text and drops an empty one", () => {
+    const gap = "He [plays|play] football.";
+    const withGap = { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: `  ${gap}  ` }] };
+    expect(parseCourseInput(withGap).lessons[0].gapExercise).toBe(gap);
+    const empty = { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: "  " }] };
+    expect(parseCourseInput(empty).lessons[0].gapExercise).toBeUndefined();
+  });
+
   it("accepts a valid course and trims text", () => {
     const input = parseCourseInput(validBody);
     expect(input.name).toBe("Job Interview Essentials");
@@ -49,6 +57,11 @@ describe("parseCourseInput", () => {
       "empty question",
       { ...validBody, lessons: [{ ...validBody.lessons[0], topics: [{ title: "T", questions: [""] }] }] },
       "Lesson 1, topic 1 question 1 is required.",
+    ],
+    [
+      "gap text without a gap",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: "No gaps [here] and [one|] either." }] },
+      "Lesson 1: the fill-in-the-gaps text needs at least one gap written like [plays|play].",
     ],
   ])("rejects %s", (_case, body, message) => {
     expect(() => parseCourseInput(body)).toThrow(new BadRequestException(message));
@@ -91,6 +104,7 @@ describe("toCourseDto", () => {
           title: "With video",
           videoUrl: videoUrlFor("03S22a4K18I"),
           videoTitle: "Simple Present",
+          gapExercise: { lessonId: "l1", text: "He [plays|play] football." },
           topics: [],
         },
         { id: "l2", courseId: "c1", position: 1, title: "No video", videoUrl: null, videoTitle: null, topics: [] },
@@ -113,6 +127,8 @@ describe("toCourseDto", () => {
     expect(dto.createdAt).toBe("2026-12-11T00:00:00.000Z");
     expect(dto.lessons[0].video).toEqual({ youtubeId: "03S22a4K18I", title: "Simple Present" });
     expect(dto.lessons[1]).not.toHaveProperty("video");
+    expect(dto.lessons[0].gapExercise).toBe("He [plays|play] football.");
+    expect(dto.lessons[1]).not.toHaveProperty("gapExercise");
     expect(dto.lessons[2].video).toEqual({ youtubeId: "EYi-RNiaZxw", title: "Untitled video" });
     expect(dto.assignedUserIds).toEqual(["u1"]);
     expect(dto.assignedTeamIds).toEqual(["team1"]);

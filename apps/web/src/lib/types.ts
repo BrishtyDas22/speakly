@@ -109,6 +109,8 @@ export interface Topic {
 export interface Lesson {
   id: string;
   title: string;
+  /** Optional fill-in-the-gaps exercise. Each gap is [right|wrong|wrong], right answer first */
+  gapExercise?: string;
   topics: Topic[];
   /** Optional video the learner watches before the lesson's topics */
   video?: LessonVideo;

@@ -20,6 +20,8 @@ export interface LessonDto {
   title: string;
   topics: TopicDto[];
   video?: LessonVideoDto;
+  /** Fill-in-the-gaps text. Each gap is written [right|wrong|wrong], right answer first. */
+  gapExercise?: string;
 }
 
 export interface CourseDto {
@@ -48,12 +50,16 @@ export interface CourseInput {
     id?: string;
     title: string;
     video?: LessonVideoDto;
+    gapExercise?: string;
     topics: { id?: string; title: string; questions: string[] }[];
   }[];
 }
 
 export const courseInclude = {
-  lessons: { orderBy: { position: "asc" }, include: { topics: { orderBy: { position: "asc" } } } },
+  lessons: {
+    orderBy: { position: "asc" },
+    include: { topics: { orderBy: { position: "asc" } }, gapExercise: true },
+  },
   userAssignments: { select: { userId: true } },
   teamAssignments: { select: { teamId: true } },
 } satisfies Prisma.CourseInclude;
@@ -90,6 +96,7 @@ export function toCourseDto(row: CourseRow): CourseDto {
         topics: l.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })),
         // A video without its own title shows the lesson title.
         ...(youtubeId ? { video: { youtubeId, title: l.videoTitle || l.title } } : {}),
+        ...(l.gapExercise ? { gapExercise: l.gapExercise.text } : {}),
       };
     }),
     assignedUserIds: row.userAssignments.map((a) => a.userId),
@@ -134,6 +141,9 @@ function list(v: unknown, field: string, max: number): unknown[] {
   return v;
 }
 
+/** A gap is [right|wrong|wrong]: at least two options, none empty. */
+const GAP = /\[[^[\]|]+(?:\|[^[\]|]+)+\]/;
+
 function optionalId(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined;
 }
@@ -162,7 +172,17 @@ export function parseCourseInput(body: unknown): CourseInput {
         questions: list(t.questions, `${tat} questions`, 20).map((q, qi) => text(q, `${tat} question ${qi + 1}`, 500)),
       };
     });
-    return { id: optionalId(l.id), title: text(l.title, `${at} title`, 200), video, topics };
+    const gapExercise = text(l.gapExercise ?? "", `${at} fill-in-the-gaps text`, 2000, false);
+    if (gapExercise && !GAP.test(gapExercise)) {
+      fail(`${at}: the fill-in-the-gaps text needs at least one gap written like [plays|play].`);
+    }
+    return {
+      id: optionalId(l.id),
+      title: text(l.title, `${at} title`, 200),
+      video,
+      gapExercise: gapExercise || undefined,
+      topics,
+    };
   });
 
   return {

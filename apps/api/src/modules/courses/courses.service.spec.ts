@@ -21,6 +21,7 @@ function setup() {
       update: jest.fn().mockImplementation(({ where }: { where: { id: string } }) => Promise.resolve({ id: where.id })),
       create: jest.fn().mockResolvedValue({ id: "L-new" }),
     },
+    lessonGapExercise: { upsert: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     lessonTopic: {
       deleteMany: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({}),
@@ -87,6 +88,24 @@ describe("CoursesService.update (saving lessons)", () => {
     expect(tx.lessonTopic.update).not.toHaveBeenCalled();
     expect(tx.lesson.create).toHaveBeenCalledTimes(1);
     expect(tx.lessonTopic.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a fill-in-the-gaps exercise and removes it when the lesson has none", async () => {
+    const { service, tx } = setup();
+    await service.update(
+      "c1",
+      input([
+        { id: "L2", title: "With gaps", gapExercise: "He [plays|play] football.", topics: [] },
+        { id: "L1", title: "Without", topics: [] },
+      ]),
+    );
+    expect(tx.lessonGapExercise.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.lessonGapExercise.upsert).toHaveBeenCalledWith({
+      where: { lessonId: "L2" },
+      create: { lessonId: "L2", text: "He [plays|play] football." },
+      update: { text: "He [plays|play] football." },
+    });
+    expect(tx.lessonGapExercise.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "L1" } });
   });
 
   it("refuses the same lesson or topic twice", async () => {

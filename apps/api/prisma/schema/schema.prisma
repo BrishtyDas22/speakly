@@ -265,8 +265,18 @@ model Lesson {
   course        Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
   topics        LessonTopic[]
   videoProgress LessonVideoProgress[]
+  gapExercise   LessonGapExercise?
 
   @@unique([courseId, position])
+}
+
+/// A fill-in-the-gaps exercise of a lesson (one per lesson). The text has each gap written as
+/// [right|wrong|wrong], with the right answer first. The web app shuffles the options.
+model LessonGapExercise {
+  lessonId String @id
+  text     String
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 }
 
 /// How far a learner watched a lesson video. One row per user, lesson and video,

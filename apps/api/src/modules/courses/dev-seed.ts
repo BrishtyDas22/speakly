@@ -29,6 +29,7 @@ interface SeedLesson {
   title: string;
   video?: { youtubeId: string; title: string };
   topics: SeedTopic[];
+  gapExercise?: string;
 }
 
 const about = (subject: string) => [
@@ -194,6 +195,7 @@ async function seed(prisma: PrismaService): Promise<void> {
                 questions: t.questions,
               })),
             },
+            gapExercise: l.gapExercise ? { create: { text: l.gapExercise } } : undefined,
           })),
         },
       },

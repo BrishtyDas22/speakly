@@ -1,8 +1,8 @@
+import { GRAMMAR_GAPS } from "./grammar-gaps";
 // A library of grammar video courses: 9 modules, one course each, one video per lesson.
 // Videos: VOA Learning English, "Everyday Grammar" (public domain, credit to learningenglish.voanews.com shown in each course description).
 // Every lesson also gets one speaking topic so the learner can practise what the video taught.
 // The same list is in apps/web/src/app/app/courses/_data/grammar-library.ts (the mock demo data): keep them in sync.
-
 export interface GrammarModule {
   id: string;
   title: string;
@@ -139,6 +139,7 @@ export function grammarCourses() {
     lessons: m.lessons.map((l) => ({
       id: l.id,
       title: l.title,
+      gapExercise: GRAMMAR_GAPS[l.id],
       video: { youtubeId: l.videoId, title: l.title },
       topics: [{ id: `${l.id}-t1`, title: `Practise: ${l.title}`, questions: questions(l.title) }],
     })),

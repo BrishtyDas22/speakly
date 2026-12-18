@@ -15,11 +15,12 @@ describe("grammar library (demo data)", () => {
     expect(new Set(lessons.map((l) => l.id)).size).toBe(lessons.length);
   });
 
-  it("gives every lesson a video and one speaking topic with 3 questions, and credits the videos", () => {
+  it("gives every lesson a video, a fill-in-the-gaps exercise and one speaking topic with 3 questions, and credits the videos", () => {
     for (const c of grammarCourses()) {
       expect(c.description).toContain("learningenglish.voanews.com");
       for (const l of c.lessons) {
         expect(l.video.youtubeId).toHaveLength(11);
+        expect(l.gapExercise?.match(/\[[^[\]|]+(?:\|[^[\]|]+)+\]/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
         expect(l.topics).toHaveLength(1);
         expect(l.topics[0].questions).toHaveLength(3);
       }
