@@ -34,6 +34,20 @@ describe("request", () => {
     await expect(request("POST", "/admin/courses", {})).rejects.toThrow("name must be text. lessons must be a list.");
   });
 
+  it("throws the message of the login part's error format", async () => {
+    reply(403, { error: { code: "forbidden", message: "You do not have access to this." } });
+    await expect(request("GET", "/admin/courses")).rejects.toThrow("You do not have access to this.");
+  });
+
+  it("calls the same-origin /api path and sends the login cookie", async () => {
+    reply(200, []);
+    await request("GET", "/admin/courses");
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/courses",
+      expect.objectContaining({ method: "GET", credentials: "same-origin" }) as unknown,
+    );
+  });
+
   it("falls back to a friendly message when the error has no body", async () => {
     reply(500);
     await expect(request("GET", "/admin/courses")).rejects.toThrow("Something went wrong. Please try again.");
@@ -48,7 +62,7 @@ describe("request", () => {
     reply(200, {});
     await request("POST", "/x", { a: 1 }, true);
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining("/x"),
+      "/api/x",
       expect.objectContaining({
         method: "POST",
         keepalive: true,
