@@ -261,6 +261,8 @@ model Lesson {
   videoUrl   String?
   /// Title shown above the video ("Watch first: ..."). Empty means the lesson title is used.
   videoTitle String?
+  /// Written explanation shown with the lesson (plain text, blank line = new paragraph). Empty means none.
+  notes      String?
 
   course        Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
   topics        LessonTopic[]

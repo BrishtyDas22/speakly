@@ -457,6 +457,7 @@ function cloneLessons(lessons: Lesson[]): Lesson[] {
     id: uid("l"),
     title: l.title,
     video: l.video,
+    notes: l.notes,
     topics: l.topics.map((t) => ({ id: uid("t"), title: t.title, questions: [...t.questions] })),
   }));
 }

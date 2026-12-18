@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { courseApi } from "@/lib/courses-api";
 import { skipToNextLesson } from "../_components/lesson-nav";
+import { LessonNotes } from "../_components/lesson-notes";
 import { LessonVideo } from "../_components/lesson-video";
 
 export default function CourseDetailPage() {
@@ -112,6 +113,7 @@ export default function CourseDetailPage() {
               </button>
               {isOpen && (
                 <div className="border-t border-line bg-canvas/40 px-3 py-2 sm:px-5">
+                  <LessonNotes notes={lesson.notes} />
                   {lesson.video && (
                     <LessonVideo
                       key={lesson.video.youtubeId}
