@@ -35,7 +35,8 @@ Errors: `{ "error": { "code", "message", "field"? } }`.
 | 400    | `invalid_input` (with `field`), `invite_invalid`, `invite_expired`, `link_invalid` |
 | 401    | `not_logged_in`, `bad_credentials`                                                 |
 | 403    | `forbidden`, `account_deactivated`                                                 |
-| 409    | `account_exists`, `invite_required`                                                |
+| 404    | `user_not_found`, `team_not_found` (admin user routes)                             |
+| 409    | `account_exists`, `invite_required`, `user_exists`, `wrong_status` (admin routes)  |
 | 429    | `too_many_attempts`                                                                |
 
 Rules: password 8 to 128 characters, name 1 to 120. Login and signup: 5 tries per 15 minutes per email and per IP. Reset: 3 per hour. Reset links last 1 hour, invitations 7 days, each works once. A reset ends all sessions.
