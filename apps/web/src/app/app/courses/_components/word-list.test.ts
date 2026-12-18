@@ -14,9 +14,9 @@ describe("parseWords", () => {
     expect(parseWords("take off\nlook after")).toEqual(["take off", "look after"]);
   });
 
-  it("returns nothing for empty input and stops at the limit", () => {
+  it("returns nothing for empty input and returns every word, so the caller can warn about the limit", () => {
     expect(parseWords(" \n , ")).toEqual([]);
     const many = Array.from({ length: MAX_WORDS + 5 }, (_, i) => `word${i}`).join("\n");
-    expect(parseWords(many)).toHaveLength(MAX_WORDS);
+    expect(parseWords(many)).toHaveLength(MAX_WORDS + 5);
   });
 });

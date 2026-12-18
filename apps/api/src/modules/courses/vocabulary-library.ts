@@ -132,8 +132,8 @@ export const VOCABULARY_THEMES: { id: string; title: string; words: string[] }[]
   },
 ];
 
-const questions = (title: string) => [
-  `Give a short speech (about one minute) that uses all ten ${title.toLowerCase()} words.`,
+const questions = (words: string[]) => [
+  `Give a short speech that uses these words: ${words.join(", ")}.`,
   "Which word was the hardest to use, and why?",
   "Use two of the words in a new sentence about your own life.",
 ];
@@ -152,7 +152,7 @@ export function vocabularyCourses() {
         id: `vocab-${t.id}`,
         title: t.title,
         words: t.words,
-        topics: [{ id: `vocab-${t.id}-t1`, title: `Speech: ${t.title} words`, questions: questions(t.title) }],
+        topics: [{ id: `vocab-${t.id}-t1`, title: `Speech: ${t.title} words`, questions: questions(t.words) }],
       })),
     },
   ];

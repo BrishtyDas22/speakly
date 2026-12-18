@@ -23,4 +23,12 @@ describe("vocabulary library (demo data)", () => {
       expect(l.topics[0].questions).toHaveLength(3);
     }
   });
+
+  it("puts all the words in the first question, so the speech page shows them, and gives no time", () => {
+    for (const l of courses[0].lessons) {
+      const first = l.topics[0].questions[0];
+      for (const w of l.words) expect(first).toContain(w);
+      expect(first).not.toMatch(/minute|second/i);
+    }
+  });
 });

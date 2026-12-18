@@ -1,7 +1,7 @@
 /** The most words a lesson's word practice can have. The API checks the same limit. */
 export const MAX_WORDS = 20;
 
-/** Words typed one per line or separated by commas: trimmed, no empty ones, each word kept once (ignoring capitals). */
+/** Words typed one per line or separated by commas: trimmed, no empty ones, each word kept once (ignoring capitals). All words are returned, the caller applies MAX_WORDS. */
 export function parseWords(input: string): string[] {
   const seen = new Set<string>();
   const words: string[] = [];
@@ -12,5 +12,5 @@ export function parseWords(input: string): string[] {
       words.push(word);
     }
   }
-  return words.slice(0, MAX_WORDS);
+  return words;
 }

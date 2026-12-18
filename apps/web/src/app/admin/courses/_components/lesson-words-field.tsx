@@ -17,6 +17,7 @@ export function LessonWordsField({
 }) {
   const [text, setText] = useState((words ?? []).join("\n"));
   const count = parseWords(text).length;
+  const tooMany = count > MAX_WORDS;
   return (
     <label className="block rounded-xl bg-brand-50/60 px-3 py-2 text-xs font-semibold text-ink-soft">
       <span className="flex items-center gap-1.5">
@@ -30,14 +31,19 @@ export function LessonWordsField({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          const next = parseWords(e.target.value);
+          const next = parseWords(e.target.value).slice(0, MAX_WORDS);
           onChange(next.length ? next : undefined);
         }}
         placeholder={"airport\npassport\nluggage"}
         className="mt-1.5 w-full resize-y rounded-lg border border-ink/10 bg-white px-3 py-2 text-sm font-normal focus:border-brand-400 focus:ring-2 focus:ring-brand-100 focus:outline-none"
       />
-      <span className="mt-0.5 block text-right font-normal text-ink-faint">
-        {count} word{count === 1 ? "" : "s"} (up to {MAX_WORDS})
+      <span
+        role={tooMany ? "alert" : undefined}
+        className={`mt-0.5 block text-right font-normal ${tooMany ? "font-semibold text-rose-600" : "text-ink-faint"}`}
+      >
+        {tooMany
+          ? `Only the first ${MAX_WORDS} words are saved. ${count - MAX_WORDS} more will be left out.`
+          : `${count} word${count === 1 ? "" : "s"} (up to ${MAX_WORDS})`}
       </span>
     </label>
   );
