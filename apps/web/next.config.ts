@@ -10,7 +10,12 @@ const nextConfig: NextConfig = {
   // Role Play: the browser reaches the Role Play backend through this proxy.
   async rewrites() {
     const api = process.env.ROLEPLAY_API_URL ?? "http://127.0.0.1:4000";
-    return [{ source: "/rp-api/:path*", destination: `${api}/roleplay/:path*` }];
+    // Only /api/auth/* is open: other API routes get a path here once they have @RequireRole.
+    const auth = process.env.API_URL ?? "http://127.0.0.1:4000";
+    return [
+      { source: "/rp-api/:path*", destination: `${api}/roleplay/:path*` },
+      { source: "/api/auth/:path*", destination: `${auth}/auth/:path*` },
+    ];
   },
 };
 
