@@ -1,10 +1,11 @@
 import { Body, Controller, Get, HttpCode, Param, Put } from "@nestjs/common";
+import { RequireRole } from "../auth/require-role";
 import { apiError } from "./team-input";
 import { UsersService } from "./users.service";
 
 const MAX_IDS = 200;
 
-// TODO(auth): guard with the admin role once the auth module exists.
+@RequireRole("admin")
 @Controller("admin/users")
 export class UsersController {
   constructor(private readonly users: UsersService) {}
