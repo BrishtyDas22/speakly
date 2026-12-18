@@ -18,11 +18,13 @@ describe("grammar library (demo data)", () => {
     expect(new Set(topicIds).size).toBe(topicIds.length);
   });
 
-  it("gives every lesson a video and one speaking topic with 3 questions, and credits the videos", () => {
+  it("gives every lesson a video, a written explanation and one speaking topic with 3 questions, and credits the videos", () => {
     for (const c of courses) {
       expect(c.description).toContain("learningenglish.voanews.com");
       for (const l of c.lessons) {
         expect(l.video?.youtubeId).toHaveLength(11);
+        expect(l.notes?.length ?? 0).toBeGreaterThan(40);
+        expect(l.notes?.length ?? 0).toBeLessThanOrEqual(5000);
         expect(l.topics).toHaveLength(1);
         expect(l.topics[0].questions).toHaveLength(3);
       }

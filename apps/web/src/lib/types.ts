@@ -112,6 +112,8 @@ export interface Lesson {
   topics: Topic[];
   /** Optional video the learner watches before the lesson's topics */
   video?: LessonVideo;
+  /** Written explanation shown with the lesson (plain text, a blank line starts a new paragraph) */
+  notes?: string;
 }
 
 export interface LessonVideo {

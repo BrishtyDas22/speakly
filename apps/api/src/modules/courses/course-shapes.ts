@@ -20,6 +20,8 @@ export interface LessonDto {
   title: string;
   topics: TopicDto[];
   video?: LessonVideoDto;
+  /** Written explanation, plain text (blank line = new paragraph). */
+  notes?: string;
 }
 
 export interface CourseDto {
@@ -48,6 +50,7 @@ export interface CourseInput {
     id?: string;
     title: string;
     video?: LessonVideoDto;
+    notes?: string;
     topics: { id?: string; title: string; questions: string[] }[];
   }[];
 }
@@ -90,6 +93,7 @@ export function toCourseDto(row: CourseRow): CourseDto {
         topics: l.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })),
         // A video without its own title shows the lesson title.
         ...(youtubeId ? { video: { youtubeId, title: l.videoTitle || l.title } } : {}),
+        ...(l.notes ? { notes: l.notes } : {}),
       };
     }),
     assignedUserIds: row.userAssignments.map((a) => a.userId),
@@ -162,7 +166,8 @@ export function parseCourseInput(body: unknown): CourseInput {
         questions: list(t.questions, `${tat} questions`, 20).map((q, qi) => text(q, `${tat} question ${qi + 1}`, 500)),
       };
     });
-    return { id: optionalId(l.id), title: text(l.title, `${at} title`, 200), video, topics };
+    const notes = text(l.notes ?? "", `${at} notes`, 5000, false);
+    return { id: optionalId(l.id), title: text(l.title, `${at} title`, 200), video, notes: notes || undefined, topics };
   });
 
   return {

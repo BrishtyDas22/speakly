@@ -24,6 +24,16 @@ const validBody = {
 };
 
 describe("parseCourseInput", () => {
+  it("keeps lesson notes trimmed and drops empty notes", () => {
+    const withNotes = {
+      ...validBody,
+      lessons: [{ ...validBody.lessons[0], notes: "  Use it for habits.\n\nExample: I walk.  " }],
+    };
+    expect(parseCourseInput(withNotes).lessons[0].notes).toBe("Use it for habits.\n\nExample: I walk.");
+    const empty = { ...validBody, lessons: [{ ...validBody.lessons[0], notes: "   " }] };
+    expect(parseCourseInput(empty).lessons[0].notes).toBeUndefined();
+  });
+
   it("accepts a valid course and trims text", () => {
     const input = parseCourseInput(validBody);
     expect(input.name).toBe("Job Interview Essentials");
@@ -49,6 +59,11 @@ describe("parseCourseInput", () => {
       "empty question",
       { ...validBody, lessons: [{ ...validBody.lessons[0], topics: [{ title: "T", questions: [""] }] }] },
       "Lesson 1, topic 1 question 1 is required.",
+    ],
+    [
+      "notes too long",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], notes: "x".repeat(5001) }] },
+      "Lesson 1 notes must be at most 5000 characters.",
     ],
   ])("rejects %s", (_case, body, message) => {
     expect(() => parseCourseInput(body)).toThrow(new BadRequestException(message));
@@ -91,9 +106,19 @@ describe("toCourseDto", () => {
           title: "With video",
           videoUrl: videoUrlFor("03S22a4K18I"),
           videoTitle: "Simple Present",
+          notes: "Use it for habits.",
           topics: [],
         },
-        { id: "l2", courseId: "c1", position: 1, title: "No video", videoUrl: null, videoTitle: null, topics: [] },
+        {
+          id: "l2",
+          courseId: "c1",
+          position: 1,
+          title: "No video",
+          videoUrl: null,
+          videoTitle: null,
+          notes: null,
+          topics: [],
+        },
         {
           id: "l3",
           courseId: "c1",
@@ -113,6 +138,8 @@ describe("toCourseDto", () => {
     expect(dto.createdAt).toBe("2026-12-11T00:00:00.000Z");
     expect(dto.lessons[0].video).toEqual({ youtubeId: "03S22a4K18I", title: "Simple Present" });
     expect(dto.lessons[1]).not.toHaveProperty("video");
+    expect(dto.lessons[0].notes).toBe("Use it for habits.");
+    expect(dto.lessons[1]).not.toHaveProperty("notes");
     expect(dto.lessons[2].video).toEqual({ youtubeId: "EYi-RNiaZxw", title: "Untitled video" });
     expect(dto.assignedUserIds).toEqual(["u1"]);
     expect(dto.assignedTeamIds).toEqual(["team1"]);
