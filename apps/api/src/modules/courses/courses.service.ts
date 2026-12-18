@@ -192,6 +192,16 @@ export class CoursesService {
         await tx.lessonGapExercise.deleteMany({ where: { lessonId } });
       }
 
+      if (l.words?.length) {
+        await tx.lessonWordPractice.upsert({
+          where: { lessonId },
+          create: { lessonId, words: l.words },
+          update: { words: l.words },
+        });
+      } else {
+        await tx.lessonWordPractice.deleteMany({ where: { lessonId } });
+      }
+
       for (const [tPos, t] of l.topics.entries()) {
         const topic = { lessonId, position: tPos, title: t.title, questions: t.questions };
         if (keepTopic(t.id)) await tx.lessonTopic.update({ where: { id: t.id }, data: topic });

@@ -24,6 +24,8 @@ export interface LessonDto {
   notes?: string;
   /** Fill-in-the-gaps text. Each gap is written [right|wrong|wrong], right answer first. */
   gapExercise?: string;
+  /** Word practice: the learner gets these words and gives a short speech that uses them. */
+  words?: string[];
 }
 
 export interface CourseDto {
@@ -54,6 +56,7 @@ export interface CourseInput {
     video?: LessonVideoDto;
     notes?: string;
     gapExercise?: string;
+    words?: string[];
     topics: { id?: string; title: string; questions: string[] }[];
   }[];
 }
@@ -61,7 +64,7 @@ export interface CourseInput {
 export const courseInclude = {
   lessons: {
     orderBy: { position: "asc" },
-    include: { topics: { orderBy: { position: "asc" } }, gapExercise: true },
+    include: { topics: { orderBy: { position: "asc" } }, gapExercise: true, wordPractice: true },
   },
   userAssignments: { select: { userId: true } },
   teamAssignments: { select: { teamId: true } },
@@ -101,6 +104,7 @@ export function toCourseDto(row: CourseRow): CourseDto {
         ...(youtubeId ? { video: { youtubeId, title: l.videoTitle || l.title } } : {}),
         ...(l.notes ? { notes: l.notes } : {}),
         ...(l.gapExercise ? { gapExercise: l.gapExercise.text } : {}),
+        ...(l.wordPractice?.words.length ? { words: l.wordPractice.words } : {}),
       };
     }),
     assignedUserIds: row.userAssignments.map((a) => a.userId),
@@ -150,6 +154,22 @@ const GAP_LIKE = /\[[^[\]]*\|[^[\]]*\]/g;
 /** A real gap: at least two options, and every option has a letter or digit-like character, not only spaces. */
 const GAP_OK = /^\[[^[\]|]*[^\s[\]|][^[\]|]*(?:\|[^[\]|]*[^\s[\]|][^[\]|]*)+\]$/;
 
+const MAX_WORDS = 20;
+
+/** The words of a word practice: trimmed, no empty ones, and a word is kept once (ignoring capital letters). */
+function parseWords(v: unknown, at: string): string[] {
+  const seen = new Set<string>();
+  const words: string[] = [];
+  for (const [i, w] of list(v ?? [], `${at} words`, MAX_WORDS).entries()) {
+    const word = text(w, `${at} word ${i + 1}`, 40);
+    if (!seen.has(word.toLowerCase())) {
+      seen.add(word.toLowerCase());
+      words.push(word);
+    }
+  }
+  return words;
+}
+
 function optionalId(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined;
 }
@@ -187,12 +207,14 @@ export function parseCourseInput(body: unknown): CourseInput {
     if (gaps.some((g) => !GAP_OK.test(g))) {
       fail(`${at}: every gap needs at least two options and none can be empty, like [plays|play].`);
     }
+    const words = parseWords(l.words, at);
     return {
       id: optionalId(l.id),
       title: text(l.title, `${at} title`, 200),
       video,
       notes: notes || undefined,
       gapExercise: gapExercise || undefined,
+      words: words.length ? words : undefined,
       topics,
     };
   });

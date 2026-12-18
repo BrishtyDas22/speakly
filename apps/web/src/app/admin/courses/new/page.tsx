@@ -15,6 +15,7 @@ import { adminApi, type CourseDraft } from "@/lib/mock/api";
 import { LessonGapField } from "../_components/lesson-gap-field";
 import { LessonNotesField } from "../_components/lesson-notes-field";
 import { LessonVideoField } from "../_components/lesson-video-field";
+import { LessonWordsField } from "../_components/lesson-words-field";
 
 interface Msg {
   from: "ai" | "admin";
@@ -235,6 +236,16 @@ export default function AiCourseBuilderPage() {
                           setDraft({
                             ...draft,
                             lessons: draft.lessons.map((l, i) => (i === li ? { ...l, gapExercise } : l)),
+                          })
+                        }
+                      />
+                      <LessonWordsField
+                        key={draft.lessons[li].id}
+                        words={draft.lessons[li].words}
+                        onChange={(words) =>
+                          setDraft({
+                            ...draft,
+                            lessons: draft.lessons.map((l, i) => (i === li ? { ...l, words } : l)),
                           })
                         }
                       />

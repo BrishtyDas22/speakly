@@ -16,6 +16,7 @@ import { skipToNextLesson } from "../_components/lesson-nav";
 import { LessonNotes } from "../_components/lesson-notes";
 import { LessonGapExercise } from "../_components/lesson-gap-exercise";
 import { LessonVideo } from "../_components/lesson-video";
+import { LessonWords } from "../_components/lesson-words";
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -125,6 +126,7 @@ export default function CourseDetailPage() {
                     />
                   )}
                   {lesson.gapExercise && <LessonGapExercise lessonId={lesson.id} text={lesson.gapExercise} />}
+                  <LessonWords words={lesson.words} />
                   {lesson.topics.map((t) => {
                     const status = data.topicStatus[t.id];
                     return (

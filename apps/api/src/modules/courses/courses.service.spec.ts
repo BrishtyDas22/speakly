@@ -21,6 +21,7 @@ function setup() {
       update: jest.fn().mockImplementation(({ where }: { where: { id: string } }) => Promise.resolve({ id: where.id })),
       create: jest.fn().mockResolvedValue({ id: "L-new" }),
     },
+    lessonWordPractice: { upsert: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     lessonGapExercise: { upsert: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     lessonTopic: {
       deleteMany: jest.fn().mockResolvedValue({}),
@@ -106,6 +107,24 @@ describe("CoursesService.update (saving lessons)", () => {
       update: { text: "He [plays|play] football." },
     });
     expect(tx.lessonGapExercise.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "L1" } });
+  });
+
+  it("saves the words of a word practice and removes them when the lesson has none", async () => {
+    const { service, tx } = setup();
+    await service.update(
+      "c1",
+      input([
+        { id: "L2", title: "With words", words: ["airport", "ticket"], topics: [] },
+        { id: "L1", title: "Without", topics: [] },
+      ]),
+    );
+    expect(tx.lessonWordPractice.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.lessonWordPractice.upsert).toHaveBeenCalledWith({
+      where: { lessonId: "L2" },
+      create: { lessonId: "L2", words: ["airport", "ticket"] },
+      update: { words: ["airport", "ticket"] },
+    });
+    expect(tx.lessonWordPractice.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "L1" } });
   });
 
   it("refuses the same lesson or topic twice", async () => {
