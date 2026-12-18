@@ -8,7 +8,7 @@ export const GRAMMAR_GAPS: Record<string, string> = {
   "tenses-03": "Right now I [am studying|study] English, and my sister [is cooking|cooks] dinner.",
   "tenses-04": "I called him [yesterday|tomorrow]. We met three years [ago|before]. She moved [last|next] month.",
   "tenses-05": "[Did|Do] you see the film yesterday? Yes, I [did|do]. Did she [call|called] you?",
-  "tenses-06": "I [was wondering|wonder] if you could help me. While I [was walking|walk] home, it started to rain.",
+  "tenses-06": "While I [was walking|walk] home, it started to rain. At nine last night, I [was cooking|cook] dinner.",
   "tenses-07": "I [used to|use to] play football every weekend. Did you [use|used] to live here?",
   "tenses-08": "I [visited|have visited] Paris in 2019. She [has lived|lived] here since 2020.",
   "tenses-09": "I have lived here [for|since] two years. She has worked here [since|for] Monday.",
@@ -29,7 +29,7 @@ export const GRAMMAR_GAPS: Record<string, string> = {
   "tenses-19": "By 2030 I will have [finished|finish] my degree. She will [have left|has left] by the time you arrive.",
   "tenses-20":
     "Next month I will have been [working|worked] here for five years. By June they will have been [living|live] there for a decade.",
-  "articles-01": "I saw [a|the] dog. [The|A] dog was very big. She waited for [an|a] hour.",
+  "articles-01": "I have [a|the] dog. [The|A] dog is called Max. She waited for [an|a] hour.",
   "articles-02": "[Dogs|The dogs] are loyal animals. I love [music|the music] in general.",
   "adjectives-01":
     "She has a [lovely big old|old lovely big] wooden table. He bought a [small round red|red small round] ball.",
@@ -46,7 +46,7 @@ export const GRAMMAR_GAPS: Record<string, string> = {
   "prepositions-01": "Who are you talking [to|at]? This is the man I told you [about|for].",
   "prepositions-02": "I am interested [in|at] music. She is good [at|in] maths. We are proud [of|for] our team.",
   "prepositions-03": "We talked [about|for] the exam. I talked [to|at] my teacher.",
-  "prepositions-04": "I asked [about|for] the price. He asked [for|about] help. She asked [him|to him] a question.",
+  "prepositions-04": "She asked [about|on] the delay. He asked [for|of] help. She asked [him|to him] a question.",
   "prepositions-05":
     "The book [on|in] the table is mine. She arrived [in|on] the morning. He lives [near|nearly] the station.",
   "prepositions-06":

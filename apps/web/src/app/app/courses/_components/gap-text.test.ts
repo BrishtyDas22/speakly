@@ -16,6 +16,8 @@ describe("parseGapText", () => {
 
   it("leaves brackets that are not gaps as plain text", () => {
     expect(parseGapText("A [note] and [one|] here.")).toEqual([{ kind: "text", text: "A [note] and [one|] here." }]);
+    expect(parseGapText("Say [ |play] now.")).toEqual([{ kind: "text", text: "Say [ |play] now." }]);
+    expect(gapCount("Say [plays| |play] now.")).toBe(0);
     expect(gapCount("No gaps.")).toBe(0);
     expect(gapCount(text)).toBe(2);
   });

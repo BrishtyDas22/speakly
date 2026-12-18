@@ -176,6 +176,7 @@ export class CoursesService {
         title: l.title,
         videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null,
         videoTitle: l.video?.title || null,
+        notes: l.notes || null,
       };
       const lessonId = keepLesson(l.id)
         ? (await tx.lesson.update({ where: { id: l.id }, data })).id

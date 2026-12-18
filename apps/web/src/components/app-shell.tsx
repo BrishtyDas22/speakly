@@ -73,9 +73,16 @@ export function AppShell({
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
 
-  const onLogout = () => {
-    logout();
-    router.replace("/login");
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const onLogout = async () => {
+    setLogoutError(null);
+    try {
+      await logout();
+      router.replace("/login");
+    } catch (e) {
+      // Still signed in (the server never answered): stay here and say so.
+      setLogoutError(e instanceof Error ? e.message : "Could not log out. Please try again.");
+    }
   };
 
   const sidebar = (
@@ -188,6 +195,15 @@ export function AppShell({
           <span className="hidden sm:inline">Logout</span>
         </button>
       </header>
+
+      {logoutError && (
+        <p
+          role="alert"
+          className="fixed top-20 right-4 z-50 max-w-sm rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700 shadow-lift ring-1 ring-rose-100"
+        >
+          {logoutError} You are still signed in.
+        </p>
+      )}
 
       <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</main>
     </div>

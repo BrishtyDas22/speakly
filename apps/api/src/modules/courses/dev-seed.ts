@@ -28,6 +28,7 @@ interface SeedLesson {
   id: string;
   title: string;
   video?: { youtubeId: string; title: string };
+  notes?: string;
   topics: SeedTopic[];
   gapExercise?: string;
 }
@@ -187,6 +188,7 @@ async function seed(prisma: PrismaService): Promise<void> {
             title: l.title,
             videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null,
             videoTitle: l.video?.title ?? null,
+            notes: l.notes ?? null,
             topics: {
               create: l.topics.map((t, tPosition) => ({
                 id: t.id,

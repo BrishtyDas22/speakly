@@ -94,37 +94,6 @@ function currentBand(userId: string) {
   return s.length ? s[s.length - 1].ielts! : 5;
 }
 
-// ---------- auth ----------
-
-export const authApi = {
-  login: (email: string, password: string) =>
-    call(() => {
-      if (!password) throw new Error("Please enter your password.");
-      const u = getDb().users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-      if (!u) throw new Error("No account found with this email.");
-      return u;
-    }, 600),
-  signup: (name: string, email: string, password: string) =>
-    call(() => {
-      const db = getDb();
-      if (password.length < 6) throw new Error("Password must be at least 6 characters.");
-      if (db.users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase()))
-        throw new Error("An account with this email already exists.");
-      const user: User = {
-        id: uid("u"),
-        name: name.trim(),
-        email: email.trim(),
-        role: "user",
-        teamId: null,
-        joinedAt: new Date().toISOString(),
-        avatarColor: "#7f4fff",
-      };
-      db.users.push(user);
-      saveDb();
-      return user;
-    }, 700),
-};
-
 // ---------- user: dashboard, profile, reports ----------
 
 export interface DashboardData {
@@ -457,6 +426,7 @@ function cloneLessons(lessons: Lesson[]): Lesson[] {
     id: uid("l"),
     title: l.title,
     video: l.video,
+    notes: l.notes,
     gapExercise: l.gapExercise,
     topics: l.topics.map((t) => ({ id: uid("t"), title: t.title, questions: [...t.questions] })),
   }));

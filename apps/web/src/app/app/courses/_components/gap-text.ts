@@ -6,7 +6,9 @@ export type GapPart =
   | { kind: "text"; text: string }
   | { kind: "gap"; index: number; options: string[]; answer: string };
 
-const GAP = /\[([^[\]|]+(?:\|[^[\]|]+)+)\]/g;
+// At least two options, and no option is only spaces.
+const OPTION = String.raw`[^[\]|]*[^\s[\]|][^[\]|]*`;
+const GAP = new RegExp(String.raw`\[(${OPTION}(?:\|${OPTION})+)\]`, "g");
 
 export function parseGapText(text: string): GapPart[] {
   const parts: GapPart[] = [];
