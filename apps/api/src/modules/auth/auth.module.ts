@@ -10,6 +10,6 @@ import { RoleGuard } from "./require-role";
 @Module({
   controllers: [AuthController],
   providers: [AuthService, OriginGuard, RoleGuard, { provide: SEND_EMAIL, useValue: sendEmail }],
-  exports: [AuthService],
+  exports: [AuthService, SEND_EMAIL],
 })
 export class AuthModule {}
