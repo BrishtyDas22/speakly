@@ -7,3 +7,8 @@ av==18.1.1
 # Role Play engine: calls the Gemini / Groq HTTP APIs, reads .env
 httpx==0.28.1
 python-dotenv==1.1.1
+# Voice assessment: relevance, politeness and tone models (ONNX; already installed through faster-whisper, pinned here because we import them)
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface-hub==2.8.0
+numpy==2.5.5
