@@ -23,6 +23,8 @@ export class UsersService {
           name: true,
           email: true,
           avatarColor: true,
+          status: true,
+          invitedAt: true,
           team: { select: REF },
           // shortcut: loads every report, move the sums into SQL once there are tens of thousands.
           reports: { select: { createdAt: true, xp: true, ielts: true, level: true }, orderBy: { createdAt: "asc" } },
@@ -30,7 +32,7 @@ export class UsersService {
       }),
       this.prisma.team.findMany({ select: REF, orderBy: { name: "asc" } }),
     ]);
-    return { users: learners.map(toUserRow), teams };
+    return { users: learners.map((l) => toUserRow(l)), teams };
   }
 
   async detail(id: string) {
@@ -42,6 +44,8 @@ export class UsersService {
         name: true,
         email: true,
         avatarColor: true,
+        status: true,
+        invitedAt: true,
         createdAt: true,
         teamId: true,
         team: { select: REF },

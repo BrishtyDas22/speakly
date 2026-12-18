@@ -3,7 +3,8 @@ import type { Team } from "./team-list";
 import type { Report } from "./types";
 import type { UserListRow } from "./user-list";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+// Same origin through the /api rewrite, so the admin's session cookie goes along.
+const API = "/api";
 
 async function load<T>(path: string, message: string): Promise<T> {
   const res = await fetch(`${API}${path}`, { cache: "no-store" }).catch(() => null);
