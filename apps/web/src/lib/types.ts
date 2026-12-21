@@ -144,6 +144,8 @@ export interface ChatMessage {
   durationSec?: number;
   transcript?: string;
   questionIndex?: number;
+  /** "choice" = a button press at the checkpoint (shown as plain text, no audio player). */
+  kind?: "choice";
   /** Dev only: what the engine decided (shown under AI bubbles while testing). */
   debug?: string;
 }
@@ -160,6 +162,14 @@ export interface RoleplayChat {
   messages: ChatMessage[];
   ended: boolean;
   reportId?: string;
+  /** Set once the required questions are done: "checkpoint" = waiting for continue/end, "extended" = bonus questions. */
+  phase?: "checkpoint" | "extended";
+  /** At the checkpoint: may the learner still answer by voice? false = only the buttons are left. */
+  checkpointVoice?: boolean;
+  /** Which bonus question the learner is on (1, 2, ...). */
+  bonusCount?: number;
+  /** The chat is over (the learner chose End, or the bonus cap was reached): the page now builds the report. */
+  autoEnd?: boolean;
 }
 
 export interface Db {

@@ -7,10 +7,10 @@ and what to change. Read [README.md](./README.md) first for how to run everythin
 
 Role Play is split in two:
 
-| Part                                                                                | Owner                      | What it does                                                                                                                                         |
-| ----------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Conversation (this folder + `services/ai/app/roleplay` + `apps/web` Role Play page) | Role Play team             | Picks the topic, asks 5 questions, repeats a question up to 2 times when the answer is too short or has no reason, stores everything in the database |
-| **Assessment (grammar, fluency, relevance, politeness, score)**                     | **assessment owner (you)** | Scores each learner answer                                                                                                                           |
+| Part                                                                                | Owner                      | What it does                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversation (this folder + `services/ai/app/roleplay` + `apps/web` Role Play page) | Role Play team             | Picks the topic, asks 5 required questions (then, if the learner chooses, any number of bonus questions), repeats a question up to 2 times when the answer is too short or has no reason, stores everything in the database |
+| **Assessment (grammar, fluency, relevance, politeness, score)**                     | **assessment owner (you)** | Scores each learner answer                                                                                                                                                                                                  |
 
 The conversation part ends at ONE clean plug-in point. Everything around it already works with fake ("mock") scores,
 so you only have to make your model reachable and match the field names.
@@ -64,6 +64,24 @@ turn: {
   seconds_audio: number }
 transcribe: { text }
 ```
+
+### Required rule: score EVERY answered question, not only the first 5
+
+A session has **5 required questions** and then the learner may choose to **continue** with bonus questions (position 6, 7, 8 ...) for as long
+as they want (the backend stops at `MAX_EXTRA_TURNS`, default 20). The marking must cover **all answered questions of the session**:
+
+- A learner who stops after question 5 is scored on 5 answers. A learner who continues to question 9 is scored on 9 answers.
+- Nothing in your model may assume "5 turns", `position <= 5`, or `stage` names. Bonus questions are ordinary turns: `RoleplayTurn.stage = extra`,
+  `questionType = short`, and each one gets its own `RoleplayAssessmentJob` with the same input shape as above.
+- The backend already does this: it creates one job per finished question (bonus ones too) and `computeReport()` in `../report.service.ts`
+  averages grammar / relevance / politeness over **all** turns that have a job. Keep it that way. If you change `computeReport`, keep it
+  working for any number of turns (`report.turns` has one entry per answered question).
+- A bonus question that was asked but not answered has no job and is not counted.
+- The session leaves `active` only when the learner ends the chat (`POST /roleplay/sessions/:id/finish`) or the bonus limit is reached.
+  Until then `GET .../result` returns `NOT_FINISHED`. After it, the report is built as soon as every job is finished.
+- Bonus questions have no "say more" nudge and no 25 s / 55 words rule; do not penalise a short bonus answer for length.
+- Open product question: should the overall score weigh required and bonus answers equally (today: yes)? If the PM wants a separate
+  "required questions" score, split `report.turns` by `position <= 5`.
 
 Errors: throw `RetryableAssessmentError` (network, HTTP 5xx: retried 2 times), `NotAssessableError` (bad or silent audio, HTTP 400:
 that question is shown as "not scored"), any other error fails that question only. A failed question never blocks the learner.

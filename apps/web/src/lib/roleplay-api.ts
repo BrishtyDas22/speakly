@@ -22,12 +22,18 @@ interface QuestionView {
   minSeconds: number | null;
 }
 
+interface CheckpointView {
+  text: string;
+  voice: boolean;
+}
+
 interface AnswerResponse {
   status: "ACTIVE" | "COMPLETED";
-  decision: "NUDGE" | "NEXT" | "COMPLETE";
+  decision: "NUDGE" | "NEXT" | "COMPLETE" | "CHECKPOINT";
   nudgesLeft?: number;
   reaction: string;
   question?: QuestionView;
+  checkpoint?: CheckpointView;
   debug: {
     quality: string;
     durationOk: boolean;
@@ -82,9 +88,11 @@ async function api<T>(email: string, path: string, init: RequestInit = {}): Prom
   return json as T;
 }
 
-const stageOf = (position: number) => (position <= 2 ? "warm-up" : position >= TOTAL_TURNS ? "ending" : "explanation");
+const stageOf = (position: number) =>
+  position <= 2 ? "warm-up" : position > TOTAL_TURNS ? "bonus" : position === TOTAL_TURNS ? "ending" : "explanation";
 const questionDebug = (q: QuestionView) =>
-  `Q${q.position}/${TOTAL_TURNS} · ${stageOf(q.position)} · ${q.type}` +
+  (q.position > TOTAL_TURNS ? `Bonus ${q.position - TOTAL_TURNS}` : `Q${q.position}/${TOTAL_TURNS}`) +
+  ` · ${stageOf(q.position)} · ${q.type}` +
   (q.minSeconds ? ` · needs ${q.minSeconds}s + a reason` : "") +
   (q.attempt > 1 ? ` · nudge ${q.attempt - 1}/2` : "");
 
@@ -158,7 +166,18 @@ export async function answerRealChat(chatId: string, rec: Recording): Promise<Ro
     `${r.decision.toLowerCase()} · ${d.quality} · time ${d.durationOk ? "ok" : "too short"}` +
     ` · reason ${d.hasReason ? "yes" : "no"} · ${d.provider}${d.fallback ? " · FALLBACK" : ""}`;
 
-  if (r.question) {
+  if (r.decision === "CHECKPOINT" && r.checkpoint) {
+    // The 5 required questions are done. The chat stays open: the learner chooses to continue or end.
+    chat.answeredCount = TOTAL_TURNS;
+    chat.phase = "checkpoint";
+    chat.checkpointVoice = r.checkpoint.voice;
+    chat.messages.push({
+      id: uid("m"),
+      from: "ai",
+      text: `${r.reaction} ${r.checkpoint.text}`.trim(),
+      debug: `${verdict} · required questions done`,
+    });
+  } else if (r.question) {
     const q = r.question;
     chat.messages.push({
       id: uid("m"),
@@ -167,13 +186,16 @@ export async function answerRealChat(chatId: string, rec: Recording): Promise<Ro
       questionIndex: q.position - 1,
       debug: `${verdict}\n${questionDebug(q)}`,
     });
-    if (r.decision === "NEXT") {
+    if (q.position > TOTAL_TURNS) {
+      chat.bonusCount = q.position - TOTAL_TURNS;
+    } else if (r.decision === "NEXT") {
       chat.answeredCount = q.position - 1;
       chat.questions[q.position - 1] = q.text;
     }
     localStorage.setItem(stateKey(chatId), JSON.stringify({ position: q.position, attempt: q.attempt }));
   } else {
-    chat.answeredCount = TOTAL_TURNS;
+    // The bonus-question limit was reached: the backend ended the chat.
+    chat.autoEnd = true;
     chat.messages.push({
       id: uid("m"),
       from: "ai",
@@ -183,6 +205,75 @@ export async function answerRealChat(chatId: string, rec: Recording): Promise<Ro
   }
   saveDb();
   return JSON.parse(JSON.stringify(chat)) as RoleplayChat;
+}
+
+interface CheckpointResponse {
+  status: "ACTIVE" | "COMPLETED";
+  decision: "CONTINUE" | "END" | "UNCLEAR";
+  reaction: string;
+  question?: QuestionView;
+  checkpoint?: CheckpointView;
+}
+
+/** The learner's choice at the checkpoint: by button (`choice`) or by voice (`rec` with its transcript). */
+export async function checkpointRealChat(
+  chatId: string,
+  input: { choice: "continue" | "end" } | { rec: Recording },
+): Promise<RoleplayChat> {
+  const chat = getDb().chats.find((x) => x.id === chatId);
+  if (!chat || chat.ended) throw new Error("This chat has already ended.");
+  const choice = "choice" in input ? input.choice : undefined;
+  const transcript = "rec" in input ? (input.rec.transcript ?? "").trim() : "";
+  const r = await api<CheckpointResponse>(emailOfChat(chatId), `sessions/${chatId}/checkpoint`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ choice, transcript }),
+  });
+
+  if ("rec" in input) {
+    chat.messages.push({
+      id: uid("m"),
+      from: "user",
+      audioUrl: input.rec.url,
+      durationSec: Math.round(input.rec.durationSec),
+      transcript: transcript || "(no speech recognised)",
+    });
+  } else {
+    chat.messages.push({
+      id: uid("m"),
+      from: "user",
+      kind: "choice",
+      transcript: input.choice === "continue" ? "Continue" : "End chat",
+    });
+  }
+
+  if (r.decision === "CONTINUE" && r.question) {
+    const q = r.question;
+    chat.phase = "extended";
+    chat.checkpointVoice = undefined;
+    chat.bonusCount = q.position - TOTAL_TURNS;
+    chat.messages.push({
+      id: uid("m"),
+      from: "ai",
+      text: `${r.reaction} ${q.text}`.trim(),
+      questionIndex: q.position - 1,
+      debug: questionDebug(q),
+    });
+    localStorage.setItem(stateKey(chatId), JSON.stringify({ position: q.position, attempt: q.attempt }));
+  } else if (r.decision === "UNCLEAR" && r.checkpoint) {
+    chat.checkpointVoice = r.checkpoint.voice;
+    chat.messages.push({ id: uid("m"), from: "ai", text: r.checkpoint.text, debug: "checkpoint · not understood" });
+  } else {
+    chat.autoEnd = true;
+    chat.messages.push({ id: uid("m"), from: "ai", text: r.reaction, debug: "checkpoint · end" });
+  }
+  saveDb();
+  return JSON.parse(JSON.stringify(chat)) as RoleplayChat;
+}
+
+/** Ends a chat whose required questions are done, so the backend starts the assessment and the report. */
+export async function finishRealChat(chatId: string): Promise<void> {
+  await api<unknown>(emailOfChat(chatId), `sessions/${chatId}/finish`, { method: "POST" });
 }
 
 /** Grammar / fluency / score of the session from the assessment queue (PENDING until every answer is scored). */

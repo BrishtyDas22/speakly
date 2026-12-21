@@ -3,13 +3,24 @@ import type { Prisma } from "../../generated/prisma/client";
 import { AssessmentQueue } from "./assessment/assessment.queue";
 import { AudioService, type UploadedAudio } from "./audio.service";
 import { EngineClient, EngineUnavailableError } from "./engine.client";
-import { localDecision, stageFor, typeFor } from "./flow";
+import {
+  CHECKPOINT_RETRY_TEXT,
+  CHECKPOINT_TEXT,
+  classifyCheckpoint,
+  CONTINUE_LEAD,
+  localDecision,
+  staticExtra,
+  stageFor,
+  typeFor,
+  type CheckpointChoice,
+} from "./flow";
 import { PrismaService } from "./prisma.service";
 import { ReportService } from "./report.service";
 import { roleplayConfig } from "./roleplay.config";
 import { RoleplayException } from "./roleplay.errors";
 import type {
   AnswerResponse,
+  CheckpointResponse,
   EngineNextResult,
   EngineQuestion,
   EngineScenario,
@@ -19,11 +30,21 @@ import type {
 import { TopicService } from "./topic.service";
 
 const FIRST_QUESTION_FALLBACK = "To start, can you tell me a little about this situation?";
-const HISTORY_LIMIT = 12;
+// Long enough to hold every question of a long chat, so the engine never repeats a bonus question.
+const HISTORY_LIMIT = 40;
+const CHECKPOINT_VOICE_TRIES = 2;
+const GOODBYE = "Thank you for practising with me! Let me put your feedback together.";
 
 export interface StartBody {
   mode: "surprise" | "custom";
   topic?: string;
+}
+
+export interface CheckpointBody {
+  /** Set by the buttons. */
+  choice?: string;
+  /** Set by voice: what the learner said. */
+  transcript?: string;
 }
 
 export interface AnswerBody {
@@ -126,6 +147,13 @@ export class RoleplayService {
       return { status: "REJECTED" as const, reasonCode: result.reason_code, message: result.message };
     }
 
+    // A chat whose 5 required questions are done counts as finished, not abandoned: close it with its report.
+    const unfinished = await this.prisma.roleplaySession.findMany({
+      where: { userId, status: "active", coreCompletedAt: { not: null } },
+      select: { id: true },
+    });
+    for (const old of unfinished) await this.finishSession(old.id);
+
     const q = result.first_question;
     const listener = q.listener ?? result.scenario.listener;
     const created = await this.prisma.$transaction(async (tx) => {
@@ -216,10 +244,171 @@ export class RoleplayService {
   async abandon(userId: string, id: string) {
     const session = await this.load(userId, id);
     if (session.status === "active") {
+      if (session.coreCompletedAt) {
+        await this.finishSession(id); // the required questions are done: this is a normal end
+        return { status: "COMPLETED" as const };
+      }
       await this.prisma.roleplaySession.update({ where: { id }, data: { status: "abandoned" } });
       await this.reports.buildIfReady(id);
     }
     return { status: "ABANDONED" as const };
+  }
+
+  /** The learner ends the chat after the 5 required questions (at the checkpoint or during bonus questions). */
+  async finish(userId: string, id: string) {
+    const session = await this.load(userId, id);
+    if (session.status === "active") {
+      if (!session.coreCompletedAt) {
+        throw new RoleplayException(
+          "CORE_NOT_FINISHED",
+          "Answer the main questions first, or abandon this chat.",
+          HttpStatus.CONFLICT,
+        );
+      }
+      await this.finishSession(id);
+    }
+    return { status: "COMPLETED" as const };
+  }
+
+  /** Moves an active session to "assessing" and builds the report when every answer is already scored. */
+  private async finishSession(id: string): Promise<void> {
+    const { count } = await this.prisma.roleplaySession.updateMany({
+      where: { id, status: "active" },
+      data: { status: "assessing", completedAt: new Date() },
+    });
+    if (count > 0) {
+      this.queue.kick();
+      await this.reports.buildIfReady(id);
+    }
+  }
+
+  // ───────────────────────────── checkpoint ─────────────────────────────
+
+  /**
+   * After the 5 required questions the learner chooses: continue (bonus questions) or end.
+   * The choice comes from the buttons (`choice`) or from what the learner said (`transcript`).
+   */
+  async checkpoint(userId: string, id: string, body: CheckpointBody): Promise<CheckpointResponse> {
+    const cfg = roleplayConfig();
+    const session = await this.load(userId, id);
+    const base = { totalTurns: session.totalTurns, turnsCompleted: session.turnsCompleted };
+
+    if (session.status !== "active") {
+      if (session.coreCompletedAt) return { ...base, status: "COMPLETED", decision: "END", reaction: "" };
+      throw new RoleplayException("SESSION_NOT_ACTIVE", "This session is already finished.", HttpStatus.CONFLICT);
+    }
+    const explicit = body.choice === "continue" || body.choice === "end" ? body.choice : null;
+    if (session.phase === "extended") {
+      // The same "continue" sent twice (a network retry) gets the bonus question that is already open.
+      const open = session.turns.find((t) => t.status === "open");
+      if (explicit === "continue" && open) {
+        return {
+          ...base,
+          status: "ACTIVE",
+          decision: "CONTINUE",
+          reaction: "",
+          question: this.questionView(open.position, open.nudgesUsed + 1, open.currentPrompt, open.questionType, null),
+        };
+      }
+    }
+    if (session.phase !== "checkpoint") {
+      throw new RoleplayException("WRONG_PHASE", "This chat is not waiting for that choice.", HttpStatus.CONFLICT);
+    }
+
+    const choice: CheckpointChoice = explicit ?? classifyCheckpoint(body.transcript ?? "");
+
+    if (choice === "unclear") {
+      const tries = session.checkpointTries + 1;
+      await this.prisma.roleplaySession.update({ where: { id }, data: { checkpointTries: tries } });
+      return {
+        ...base,
+        status: "ACTIVE",
+        decision: "UNCLEAR",
+        reaction: "",
+        checkpoint: { text: CHECKPOINT_RETRY_TEXT, voice: tries < CHECKPOINT_VOICE_TRIES },
+      };
+    }
+
+    if (choice === "end") {
+      await this.finishSession(id);
+      return { ...base, status: "COMPLETED", decision: "END", reaction: GOODBYE };
+    }
+
+    // continue: the engine writes the first bonus question from the learner's last answer
+    const last = session.turns[session.turns.length - 1];
+    const lastAttempt = last?.attempts.sort((a, b) => b.attemptNo - a.attemptNo)[0];
+    const scenario = session.scenario as unknown as EngineScenario;
+    let text = "";
+    let hint: string | null = null;
+    try {
+      const r = await this.engine.next({
+        scenario,
+        turn_index: session.totalTurns,
+        total_turns: session.totalTurns,
+        is_last_turn: false,
+        current_question: {
+          text: last.question,
+          type: last.questionType,
+          hint: last.hint ?? "",
+          min_seconds: last.minSeconds,
+        },
+        answer: { transcript: lastAttempt?.transcript ?? "", duration_s: lastAttempt?.durationS ?? 0 },
+        nudges_used_this_question: cfg.maxNudges,
+        max_nudges: cfg.maxNudges,
+        force_advance: true,
+        history: this.historyOf(session),
+      });
+      if (r.decision === "next" && r.question?.text) {
+        text = r.question.text;
+        hint = r.question.hint || null;
+      }
+    } catch (e) {
+      if (!(e instanceof EngineUnavailableError)) throw e;
+    }
+    if (!text) text = staticExtra(session.totalTurns + 1);
+
+    const position = session.totalTurns + 1;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "RoleplaySession" WHERE id = ${id} FOR UPDATE`;
+      const fresh = await tx.roleplaySession.findUnique({ where: { id }, select: { phase: true, status: true } });
+      if (!fresh || fresh.status !== "active" || fresh.phase !== "checkpoint") {
+        throw new RoleplayException("CONFLICT", "That choice was already handled.", HttpStatus.CONFLICT);
+      }
+      await tx.roleplayTurn.create({
+        data: {
+          sessionId: id,
+          position,
+          stage: "extra",
+          questionType: "short",
+          question: text,
+          hint,
+          listener: last.listener ?? scenario.listener,
+          minSeconds: null,
+          currentPrompt: text,
+          currentHint: hint,
+        },
+      });
+      await tx.roleplaySession.update({ where: { id }, data: { phase: "extended", checkpointTries: 0 } });
+    });
+    this.log.log(`session ${id} continues with bonus questions`);
+    return {
+      ...base,
+      status: "ACTIVE",
+      decision: "CONTINUE",
+      reaction: CONTINUE_LEAD,
+      question: this.questionView(position, 1, text, "short", null),
+    };
+  }
+
+  /** The last HISTORY_LIMIT messages of the chat, oldest first (what the engine sees). */
+  private historyOf(session: SessionFull) {
+    return session.turns
+      .flatMap((t) => [...t.attempts].sort((a, b) => a.attemptNo - b.attemptNo))
+      .flatMap((a) => [
+        { role: "ai" as const, text: a.aiQuestion },
+        { role: "user" as const, text: a.transcript ?? "" },
+      ])
+      .slice(-HISTORY_LIMIT);
   }
 
   async audioFor(userId: string, attemptId: string): Promise<{ path: string; contentType: string }> {
@@ -270,16 +459,14 @@ export class RoleplayService {
     const clientS = Math.max(0, body.durationMs / 1000);
     const durationS = Math.min(measured ?? clientS, cfg.audioMaxSeconds * 2);
 
-    const isLast = turn.position >= session.totalTurns;
-    const forceAdvance = turn.nudgesUsed >= cfg.maxNudges;
+    // Question 5 ends the required part (then the learner chooses). Bonus questions (6, 7, ...) have no nudges
+    // and no depth rule, and end only when the learner ends the chat or the cap is reached.
+    const isCoreLast = turn.position === session.totalTurns;
+    const isExtra = turn.position > session.totalTurns;
+    const isLast = isCoreLast || (isExtra && turn.position - session.totalTurns >= cfg.maxExtraTurns);
+    const forceAdvance = isExtra || turn.nudgesUsed >= cfg.maxNudges;
     const scenario = session.scenario as unknown as EngineScenario;
-    const history = session.turns
-      .flatMap((t) => t.attempts.sort((a, b) => a.attemptNo - b.attemptNo))
-      .flatMap((a) => [
-        { role: "ai" as const, text: a.aiQuestion },
-        { role: "user" as const, text: a.transcript ?? "" },
-      ])
-      .slice(-HISTORY_LIMIT);
+    const history = this.historyOf(session);
 
     // The engine decides; if it is down, simple rules decide, so the session never gets stuck.
     let fallback = false;
@@ -316,7 +503,7 @@ export class RoleplayService {
       minWords: cfg.minExplainWords,
       transcript,
       nudgesUsed: turn.nudgesUsed,
-      maxNudges: cfg.maxNudges,
+      maxNudges: isExtra ? 0 : cfg.maxNudges,
       isLastTurn: isLast,
       nextPosition: turn.position + 1,
       totalTurns: session.totalTurns,
@@ -399,6 +586,7 @@ export class RoleplayService {
           status: "ACTIVE",
           decision: "NUDGE",
           turnsCompleted: session.turnsCompleted,
+          totalTurns: session.totalTurns,
           nudgesLeft: Math.max(0, cfg.maxNudges - (turn.nudgesUsed + 1)),
           reaction,
           question: this.questionView(turn.position, attemptNo + 1, text, turn.questionType, turn.minSeconds),
@@ -410,12 +598,35 @@ export class RoleplayService {
         await tx.roleplayAssessmentJob.create({ data: { turnId: turn.id, attemptId: attempt.id } });
         const turnsCompleted = session.turnsCompleted + 1;
 
-        if (decision === "complete") {
+        if (decision === "complete" && isCoreLast) {
+          // The required questions are done. The chat stays open: the learner chooses to continue or end.
+          await tx.roleplaySession.update({
+            where: { id: sessionId },
+            data: { turnsCompleted, phase: "checkpoint", coreCompletedAt: new Date(), checkpointTries: 0 },
+          });
+          out = {
+            status: "ACTIVE",
+            decision: "CHECKPOINT",
+            turnsCompleted,
+            totalTurns: session.totalTurns,
+            reaction,
+            checkpoint: { text: CHECKPOINT_TEXT, voice: true },
+            debug,
+          };
+        } else if (decision === "complete") {
+          // The bonus-question cap was reached.
           await tx.roleplaySession.update({
             where: { id: sessionId },
             data: { turnsCompleted, status: "assessing", completedAt: new Date() },
           });
-          out = { status: "COMPLETED", decision: "COMPLETE", turnsCompleted, reaction, debug };
+          out = {
+            status: "COMPLETED",
+            decision: "COMPLETE",
+            turnsCompleted,
+            totalTurns: session.totalTurns,
+            reaction,
+            debug,
+          };
         } else {
           const position = turn.position + 1;
           const stage = stageFor(position, session.totalTurns, cfg.warmUpTurns);
@@ -442,6 +653,7 @@ export class RoleplayService {
             status: "ACTIVE",
             decision: "NEXT",
             turnsCompleted,
+            totalTurns: session.totalTurns,
             reaction,
             question: this.questionView(position, 1, text, type, minSeconds),
             debug,
@@ -509,15 +721,22 @@ export class RoleplayService {
       );
       messages.push({ role: "ai", text: open.currentPrompt });
     }
+    let checkpoint: { text: string; voice: boolean } | undefined;
+    if (session.status === "active" && session.phase === "checkpoint") {
+      checkpoint = { text: CHECKPOINT_TEXT, voice: session.checkpointTries < CHECKPOINT_VOICE_TRIES };
+      messages.push({ role: "ai", text: CHECKPOINT_TEXT });
+    }
     return {
       id: session.id,
       mode: session.mode,
       topicTitle: session.topicTitle,
       scenario: session.scenario,
       status: session.status,
+      phase: session.phase,
       turnsCompleted: session.turnsCompleted,
       totalTurns: session.totalTurns,
       question,
+      checkpoint,
       messages,
     };
   }

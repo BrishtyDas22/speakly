@@ -1,3 +1,4 @@
+import { EngineUnavailableError } from "./engine.client";
 import { RoleplayService } from "./roleplay.service";
 import type { EngineNextResult } from "./roleplay.types";
 
@@ -88,6 +89,9 @@ function setup(opts: {
   return { service, prisma, tx, engine, queue, answer };
 }
 
+/** First argument of the first call of a jest mock, typed. */
+const firstArg = <T>(fn: jest.Mock): T => (fn.mock.calls as [T][])[0][0];
+
 const createdPosition = (tx: { roleplayTurn: { create: jest.Mock } }): number =>
   (tx.roleplayTurn.create.mock.calls[0] as [{ data: { position: number } }])[0].data.position;
 
@@ -107,14 +111,38 @@ describe("RoleplayService: the flow limits do not trust the LLM", () => {
     expect(createdPosition(tx)).toBe(4);
   });
 
-  it("completes the session on the last question even if the LLM says 'next'", async () => {
+  it("stops at the checkpoint after question 5 even if the LLM says 'next' (the chat stays open)", async () => {
     const { answer, tx, queue } = setup({ position: 5, engine: { decision: "next" } });
     const res = await answer();
+    expect(res.decision).toBe("CHECKPOINT");
+    expect(res.status).toBe("ACTIVE");
+    expect(res.checkpoint?.voice).toBe(true);
+    expect(tx.roleplayTurn.create).not.toHaveBeenCalled();
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalledTimes(1);
+    const update = firstArg<{ data: { phase: string; status?: string } }>(tx.roleplaySession.update);
+    expect(update.data.phase).toBe("checkpoint");
+    expect(update.data.status).toBeUndefined();
+    expect(queue.kick).toHaveBeenCalled();
+  });
+
+  it("never nudges a bonus question and keeps going", async () => {
+    const { answer, tx } = setup({ position: 6, engine: { decision: "nudge" } });
+    const res = await answer();
+    expect(res.decision).toBe("NEXT");
+    expect(createdPosition(tx)).toBe(7);
+    const created = firstArg<{ data: { stage: string; questionType: string } }>(tx.roleplayTurn.create);
+    expect(created.data.stage).toBe("extra");
+    expect(created.data.questionType).toBe("short");
+  });
+
+  it("ends the chat when the bonus-question cap is reached", async () => {
+    process.env.MAX_EXTRA_TURNS = "2";
+    const { answer, tx } = setup({ position: 7, engine: { decision: "next" } });
+    const res = await answer();
+    delete process.env.MAX_EXTRA_TURNS;
     expect(res.decision).toBe("COMPLETE");
     expect(res.status).toBe("COMPLETED");
     expect(tx.roleplayTurn.create).not.toHaveBeenCalled();
-    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalledTimes(1);
-    expect(queue.kick).toHaveBeenCalled();
   });
 });
 
@@ -138,5 +166,131 @@ describe("RoleplayService: rate limits", () => {
     await expect(service.start("u1", { mode: "custom", topic: "ordering coffee" })).rejects.toMatchObject({
       code: "RATE_LIMITED",
     });
+  });
+});
+
+/** A session waiting at the checkpoint (5 questions answered). */
+function setupCheckpoint(opts: { phase?: string; checkpointTries?: number; engineDown?: boolean } = {}) {
+  const last = {
+    id: "t5",
+    position: 5,
+    question: "What did you enjoy most?",
+    hint: "",
+    listener: "friend",
+    questionType: "short",
+    minSeconds: null,
+    status: "done",
+    attempts: [{ attemptNo: 1, aiQuestion: "What did you enjoy most?", transcript: LONG_ANSWER, durationS: 30 }],
+  };
+  const session = {
+    id: "s1",
+    userId: "u1",
+    status: "active",
+    phase: opts.phase ?? "checkpoint",
+    checkpointTries: opts.checkpointTries ?? 0,
+    coreCompletedAt: new Date(),
+    totalTurns: 5,
+    turnsCompleted: 5,
+    scenario: { setting: "x", ai_role: "x", user_role: "x", goal: "x", level: "B1", listener: "friend" },
+    turns: [last],
+  };
+  const tx = {
+    $queryRaw: jest.fn(),
+    roleplaySession: {
+      findUnique: jest.fn().mockResolvedValue({ status: "active", phase: session.phase }),
+      update: jest.fn(),
+    },
+    roleplayTurn: { create: jest.fn() },
+  };
+  const prisma = {
+    roleplaySession: {
+      findFirst: jest.fn().mockResolvedValue(session),
+      update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+  };
+  const engine = {
+    next: opts.engineDown
+      ? jest.fn().mockRejectedValue(new EngineUnavailableError("down"))
+      : jest.fn().mockResolvedValue({
+          decision: "next",
+          reaction: "Nice.",
+          question: {
+            text: "What would you change?",
+            type: "short",
+            hint: "a change",
+            listener: "friend",
+            min_seconds: null,
+          },
+          stage: "extra",
+          answer_quality: "ok",
+          depth: { duration_ok: true, has_reason: true },
+          meta: { provider: "gemini", fallback: false },
+        }),
+  };
+  const queue = { kick: jest.fn() };
+  const reports = { buildIfReady: jest.fn() };
+  const service = new RoleplayService(
+    prisma as never,
+    engine as never,
+    {} as never,
+    {} as never,
+    queue as never,
+    reports as never,
+  );
+  return { service, prisma, tx, engine, reports };
+}
+
+describe("RoleplayService: checkpoint after the 5 required questions", () => {
+  it("'end' by button finishes the session and builds the report", async () => {
+    const { service, prisma, reports } = setupCheckpoint();
+    const res = await service.checkpoint("u1", "s1", { choice: "end" });
+    expect(res.decision).toBe("END");
+    expect(res.status).toBe("COMPLETED");
+    expect(prisma.roleplaySession.updateMany).toHaveBeenCalled();
+    expect(reports.buildIfReady).toHaveBeenCalledWith("s1");
+  });
+
+  it("'continue' said by voice opens bonus question 6 (stage extra, no depth rule)", async () => {
+    const { service, tx } = setupCheckpoint();
+    const res = await service.checkpoint("u1", "s1", { transcript: "yes let's continue" });
+    expect(res.decision).toBe("CONTINUE");
+    expect(res.question).toMatchObject({ position: 6, attempt: 1, text: "What would you change?", type: "short" });
+    const created = firstArg<{ data: { stage: string; minSeconds: number | null } }>(tx.roleplayTurn.create);
+    expect(created.data.stage).toBe("extra");
+    expect(created.data.minSeconds).toBeNull();
+    const upd = firstArg<{ data: { phase: string } }>(tx.roleplaySession.update);
+    expect(upd.data.phase).toBe("extended");
+  });
+
+  it("still continues with a static question when the engine is down", async () => {
+    const { service } = setupCheckpoint({ engineDown: true });
+    const res = await service.checkpoint("u1", "s1", { choice: "continue" });
+    expect(res.decision).toBe("CONTINUE");
+    expect(res.question?.text).toBeTruthy();
+  });
+
+  it("asks again when the voice answer is unclear, then leaves only the buttons", async () => {
+    const first = setupCheckpoint();
+    const r1 = await first.service.checkpoint("u1", "s1", { transcript: "hmm I am not sure" });
+    expect(r1.decision).toBe("UNCLEAR");
+    expect(r1.checkpoint?.voice).toBe(true);
+    const second = setupCheckpoint({ checkpointTries: 1 });
+    const r2 = await second.service.checkpoint("u1", "s1", { transcript: "banana" });
+    expect(r2.decision).toBe("UNCLEAR");
+    expect(r2.checkpoint?.voice).toBe(false);
+    expect(second.engine.next).not.toHaveBeenCalled();
+  });
+
+  it("refuses a choice when the chat is not at the checkpoint", async () => {
+    const { service } = setupCheckpoint({ phase: "core" });
+    await expect(service.checkpoint("u1", "s1", { choice: "end" })).rejects.toMatchObject({ code: "WRONG_PHASE" });
+  });
+
+  it("'finish' ends a chat whose required questions are done", async () => {
+    const { service, reports } = setupCheckpoint({ phase: "extended" });
+    await expect(service.finish("u1", "s1")).resolves.toEqual({ status: "COMPLETED" });
+    expect(reports.buildIfReady).toHaveBeenCalled();
   });
 });

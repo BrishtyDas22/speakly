@@ -1,10 +1,15 @@
-import { chooseTopic, localDecision, stageFor, typeFor } from "./flow";
+import { chooseTopic, classifyCheckpoint, localDecision, stageFor, typeFor } from "./flow";
 
 describe("flow", () => {
   it("5 questions = 2 warm-up, 2 explanation, 1 ending", () => {
     const stages = [1, 2, 3, 4, 5].map((p) => stageFor(p, 5));
     expect(stages).toEqual(["warm_up", "warm_up", "explanation", "explanation", "ending"]);
     expect(stages.map(typeFor)).toEqual(["short", "short", "explain", "explain", "short"]);
+  });
+
+  it("questions after the 5th are bonus ('extra') questions without the depth rule", () => {
+    expect([6, 7, 12].map((p) => stageFor(p, 5))).toEqual(["extra", "extra", "extra"]);
+    expect(typeFor("extra")).toBe("short");
   });
 
   const base = {
@@ -56,5 +61,30 @@ describe("chooseTopic", () => {
   });
   it("starts a new cycle when every topic was used", () => {
     expect(chooseTopic(topics, new Set(["a", "b", "c"]), 1).cycle).toBe(2);
+  });
+});
+
+describe("classifyCheckpoint", () => {
+  it.each([
+    ["yes", "continue"],
+    ["Yes, let's continue!", "continue"],
+    ["I want to keep going", "continue"],
+    ["sure, one more", "continue"],
+    ["no, I don't want to stop", "continue"],
+    ["I do not want to end yet, more please", "continue"],
+    ["I'm not done yet", "continue"],
+    ["I am not finished", "continue"],
+    ["I'm not done, more please", "continue"],
+    ["not enough, more", "continue"],
+    ["end", "end"],
+    ["No thanks, I'm done", "end"],
+    ["let's stop here", "end"],
+    ["yes, let's stop", "end"],
+    ["that's all", "end"],
+    ["", "unclear"],
+    ["hmm", "unclear"],
+    ["banana", "unclear"],
+  ])("%s -> %s", (said, expected) => {
+    expect(classifyCheckpoint(said)).toBe(expected);
   });
 });

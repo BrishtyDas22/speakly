@@ -4,7 +4,7 @@
 
 **Companion document:** `roleplay-SRS.md` (functional and non-functional requirements, system behavior, technical specifications).
 
-**Version:** 0.3. Updated to match the assessment service README (per-answer assessment, WAV audio, `listener` and `hint` inputs) and to add the answer-depth rule.
+**Version:** 0.4. Adds spoken questions (browser text-to-speech, a 2-second pause and a beep before recording), and the choice to continue with bonus questions after the 5 required ones. Earlier: matched the assessment service README (per-answer assessment, WAV audio, `listener` and `hint` inputs) and added the answer-depth rule.
 
 ---
 
@@ -22,18 +22,20 @@ The learner holds a spoken English conversation with an AI partner. After each s
 
 ### 1.3 Goals
 
-1. **Surprise Me:** a topic picked by the system from a large curated pool (210 topics at launch, easy to grow; each learner goes through the whole pool before any repeats), 5 main questions, each following from the previous answer.
-2. **Create My Own:** any learner topic, 5 main questions, each following from the previous answer. Both modes have the same shape: 2 easy warm-up questions, 2 explanation questions, 1 closing question. The only difference is who chooses the topic.
+1. **Surprise Me:** a topic picked by the system from a large curated pool (210 topics at launch, easy to grow; each learner goes through the whole pool before any repeats), 5 required questions, each following from the previous answer.
+2. **Create My Own:** any learner topic, 5 required questions, each following from the previous answer. Both modes have the same shape: 2 easy warm-up questions, 2 explanation questions, 1 closing question. The only difference is who chooses the topic.
 3. **Answer depth:** for explanation-type questions, keep the learner in the conversation until they give an answer with a reason and enough speaking time (at most 2 nudges per question).
-4. Run on **free-tier LLM services** during development, with a clear path to paid usage.
-5. Provide stable contracts so the frontend, backend, engine and assessment service can be built independently.
+4. **Spoken conversation:** the AI says each question aloud (listening practice), waits 2 seconds, plays a beep, and the learner's recording starts right after it, so there is no time to prepare an answer.
+5. **The learner owns the end of the chat.** The 5 required questions are the target the system must get from every learner. After them the AI asks "continue or end?"; if the learner continues, related bonus questions keep coming until the learner ends the chat. Marking covers every answered question.
+6. Run on **free-tier LLM services** during development, with a clear path to paid usage.
+7. Provide stable contracts so the frontend, backend, engine and assessment service can be built independently.
 
 ### 1.4 Non-goals
 
 - Grammar, relevance, politeness, fluency analysis and any scoring models (assessment team).
 - Pronunciation, vocabulary and tone assessment for conversation answers (assessment team; not implemented yet, see Limitations).
 - Grammar correction by the chatbot. The chatbot only checks that the answer is long and explained enough.
-- Text-to-speech (AI questions are text only).
+- A paid or server-side text-to-speech service. The AI voice comes from the learner's browser (Web Speech API); the question text is still shown (and can be hidden by the learner).
 - Languages other than English.
 - Frontend implementation (maintained by the overall team).
 
@@ -77,7 +79,7 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 | Follow-up questions judged relevant to the previous answer (sample review)               | 90% or more       |
 | Started sessions completed                                                               | 75% or more       |
 | Next question displayed after an answer (p95)                                            | 3 seconds or less |
-| Sessions ending at the wrong number of main questions                                    | 0                 |
+| Chats reaching the checkpoint with a number of required questions other than 5           | 0                 |
 | Duplicate turns or attempts from retried submissions                                     | 0                 |
 | Unsafe topics reaching a conversation                                                    | 0                 |
 | Explanation questions where the final answer meets the depth rule (after up to 2 nudges) | 85% or more       |
@@ -96,39 +98,43 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 
 ## 2. Features
 
-| ID  | Feature                           | Description                                                                                                                                                                                                         | Priority |
-| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| F1  | Surprise Me                       | Topic picked from a large curated pool (210+), cycling per learner without repeats; the opening question also gets a random angle so even a repeated topic feels new; scenario and first question generated from it | Must     |
-| F2  | Create My Own                     | Learner enters any topic; topic validated, then scenario and first question                                                                                                                                         | Must     |
-| F3  | Topic validation and safety       | Vague topics trigger clarification; unsafe topics are rejected                                                                                                                                                      | Must     |
-| F4  | Adaptive follow-up questions      | Each next question uses the learner's previous answer and the conversation so far                                                                                                                                   | Must     |
-| F5  | Fixed-length sessions             | 5 main questions in both modes (2 warm-up, 2 explanation, 1 closing), enforced by the backend                                                                                                                       | Must     |
-| F6  | **Answer-depth rule and nudges**  | Explanation questions need an answer plus a reason and enough speech (default 25 s of speaking or 55 words); otherwise the AI asks the learner to say more, up to 2 nudges per question                             | Must     |
-| F7  | Short and unclear answer handling | Too-short, off-topic or unintelligible answers get a rephrased question (counted within the 2 nudges)                                                                                                               | Must     |
-| F8  | Session persistence               | Sessions, turns, attempts, transcripts and audio references stored and retrievable by id                                                                                                                            | Must     |
-| F9  | Audio storage and WAV conversion  | Raw audio stored per answer; converted to WAV 16 kHz mono for assessment                                                                                                                                            | Must     |
-| F10 | Per-answer assessment             | After each final answer, the backend queues transcription and turn assessment on the assessment service                                                                                                             | Must     |
-| F11 | Report builder                    | Combines per-answer results into a session report                                                                                                                                                                   | Must     |
-| F12 | Resilience                        | LLM provider fallback and static fallback questions                                                                                                                                                                 | Must     |
-| F13 | Usage limits                      | Per-learner daily session and request limits                                                                                                                                                                        | Should   |
-| F14 | Topic history                     | No repeat of recent topics for the same learner                                                                                                                                                                     | Should   |
-| F15 | Scenario caching                  | Reuse generated scenarios for popular custom topics                                                                                                                                                                 | Could    |
-| F16 | Admin tool for topic pool         | Manage topics without a code deploy                                                                                                                                                                                 | Later    |
+| ID  | Feature                           | Description                                                                                                                                                                                                                                                              | Priority |
+| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| F1  | Surprise Me                       | Topic picked from a large curated pool (210+), cycling per learner without repeats; the opening question also gets a random angle so even a repeated topic feels new; scenario and first question generated from it                                                      | Must     |
+| F2  | Create My Own                     | Learner enters any topic; topic validated, then scenario and first question                                                                                                                                                                                              | Must     |
+| F3  | Topic validation and safety       | Vague topics trigger clarification; unsafe topics are rejected                                                                                                                                                                                                           | Must     |
+| F4  | Adaptive follow-up questions      | Each next question uses the learner's previous answer and the conversation so far                                                                                                                                                                                        | Must     |
+| F5  | Required questions                | 5 required questions in both modes (2 warm-up, 2 explanation, 1 closing), enforced by the backend; the learner may then continue (F17)                                                                                                                                   | Must     |
+| F6  | **Answer-depth rule and nudges**  | Explanation questions need an answer plus a reason and enough speech (default 25 s of speaking or 55 words); otherwise the AI asks the learner to say more, up to 2 nudges per question                                                                                  | Must     |
+| F7  | Short and unclear answer handling | Too-short, off-topic or unintelligible answers get a rephrased question (counted within the 2 nudges)                                                                                                                                                                    | Must     |
+| F8  | Session persistence               | Sessions, turns, attempts, transcripts and audio references stored and retrievable by id                                                                                                                                                                                 | Must     |
+| F9  | Audio storage and WAV conversion  | Raw audio stored per answer; converted to WAV 16 kHz mono for assessment                                                                                                                                                                                                 | Must     |
+| F10 | Per-answer assessment             | After each final answer, the backend queues transcription and turn assessment on the assessment service                                                                                                                                                                  | Must     |
+| F11 | Report builder                    | Combines per-answer results into a session report                                                                                                                                                                                                                        | Must     |
+| F12 | Resilience                        | LLM provider fallback and static fallback questions                                                                                                                                                                                                                      | Must     |
+| F13 | Usage limits                      | Per-learner daily session and request limits                                                                                                                                                                                                                             | Should   |
+| F14 | Topic history                     | No repeat of recent topics for the same learner                                                                                                                                                                                                                          | Should   |
+| F15 | Scenario caching                  | Reuse generated scenarios for popular custom topics                                                                                                                                                                                                                      | Could    |
+| F16 | Admin tool for topic pool         | Manage topics without a code deploy                                                                                                                                                                                                                                      | Later    |
+| F17 | Spoken questions                  | Each AI message is spoken aloud (browser text-to-speech). After it ends: 2 seconds of silence, a beep, then the learner's recording starts by itself. The learner can skip, pause, replay, and hide the question text                                                    | Must     |
+| F18 | Continue or end                   | After the 5 required questions the AI asks (aloud) whether to continue or end. Answered by voice or by buttons (buttons are always there and are the fallback). Continue gives related bonus questions until the learner ends the chat (limit 20); End starts the report | Must     |
 
 ---
 
 ## 3. Epics
 
-| Epic | Name                              | Features      | Outcome                                                        |
-| ---- | --------------------------------- | ------------- | -------------------------------------------------------------- |
-| E1   | Surprise Me conversation          | F1, F14       | Learner starts a random-topic conversation in one tap          |
-| E2   | Create My Own conversation        | F2, F3        | Learner practises any topic safely                             |
-| E3   | Adaptive conversation engine      | F4, F5        | Questions feel natural, relevant and bounded                   |
-| E4   | Answer depth                      | F6, F7        | Learners give proper, explained answers, without getting stuck |
-| E5   | Session and data management       | F8, F9        | Reliable storage of conversations and audio                    |
-| E6   | Assessment integration and report | F10, F11      | Each final answer is assessed and the learner gets a report    |
-| E7   | Reliability and protection        | F12, F13, F15 | Role Play stays available within free-tier limits              |
-| E8   | Content management (later)        | F16           | Topic pool maintained without code changes                     |
+| Epic | Name                                  | Features      | Outcome                                                                            |
+| ---- | ------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
+| E1   | Surprise Me conversation              | F1, F14       | Learner starts a random-topic conversation in one tap                              |
+| E2   | Create My Own conversation            | F2, F3        | Learner practises any topic safely                                                 |
+| E3   | Adaptive conversation engine          | F4, F5        | Questions feel natural, relevant and bounded                                       |
+| E4   | Answer depth                          | F6, F7        | Learners give proper, explained answers, without getting stuck                     |
+| E5   | Session and data management           | F8, F9        | Reliable storage of conversations and audio                                        |
+| E6   | Assessment integration and report     | F10, F11      | Each final answer is assessed and the learner gets a report                        |
+| E7   | Reliability and protection            | F12, F13, F15 | Role Play stays available within free-tier limits                                  |
+| E8   | Content management (later)            | F16           | Topic pool maintained without code changes                                         |
+| E9   | Spoken conversation                   | F17           | The learner listens, then speaks at once, with no time to prepare                  |
+| E10  | Continue after the required questions | F18           | The system gets its 5 answers; after that the learner decides how long to practise |
 
 ---
 
@@ -150,7 +156,7 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 
 - **US-3.1:** As a learner, I want each question to follow from my last answer, so that it feels like a real conversation.
 - **US-3.2:** As a learner, I want the conversation to progress from easy to deeper questions and end with a closing question, so that the session has a clear shape.
-- **US-3.3:** As a learner, I want the session to end after a predictable number of main questions (always 5), so that I know how long it takes.
+- **US-3.3:** As a learner, I want to know up front that there are 5 required questions, and then choose myself whether to continue, so that I decide how long I practise.
 - **US-3.4:** As a learner, I do not want the AI to correct my grammar or score me during the conversation, so that I can speak freely.
 
 ### E4: Answer depth
@@ -160,6 +166,21 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 - **US-4.3:** As a learner, I do not want to be stuck forever on one question, so that I can always move on after a few tries.
 - **US-4.4:** As a learner, if I say "I don't know" or drift off-topic, I want the question rephrased or steered back, so that I can try again.
 - **US-4.5:** As a product owner, I want learners to speak enough (about 25 seconds on explanation questions), so that the assessment has enough speech to evaluate.
+
+### E9: Spoken conversation
+
+- **US-9.1:** As a learner, I want to hear each question spoken, so that I also practise listening.
+- **US-9.2:** As a learner, I want a short pause and a beep after the question, and my recording to start by itself after the beep, so that I start speaking at once and do not use the time to prepare.
+- **US-9.3:** As a learner, I want to replay, skip or pause the spoken question, and hide the question text, so that I can control how I practise.
+- **US-9.4:** As a learner whose browser cannot speak or record automatically, I want to still be able to answer with the mic button, so that nothing is blocked.
+
+### E10: Continue after the required questions
+
+- **US-10.1:** As a learner, after the 5 required questions I want to be asked whether to continue or end, so that I decide.
+- **US-10.2:** As a learner, I want to answer that by voice or with a button, so that it works even when the voice is not understood.
+- **US-10.3:** As a learner who continues, I want more questions about the same topic until I end the chat, so that I can keep practising.
+- **US-10.4:** As a product owner, I want the 5 required questions always completed before the learner can stop, so that the system gets what it needs from every learner.
+- **US-10.5:** As a product owner, I want the marking to cover every answered question (required and bonus), so that a longer practice is marked as a whole.
 
 ### E5: Session and data
 
@@ -205,7 +226,7 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 
 - **AC-3.1 (US-3.1):** In a reviewed sample of 50 follow-ups, at least 90% reference an idea from the previous answer.
 - **AC-3.2 (US-3.2):** Main-question stages follow the order warm-up, warm-up, explanation, explanation, ending; warm-up and ending questions are short-type, explanation questions are explain-type.
-- **AC-3.3 (US-3.3):** A Surprise Me session and a Create My Own session both end after exactly 5 main questions answered, whatever the AI returns and however many nudges occurred.
+- **AC-3.3 (US-3.3):** A Surprise Me session and a Create My Own session both reach the "continue or end?" checkpoint after exactly 5 required questions answered, whatever the AI returns and however many nudges occurred. The chat does not end by itself at that point.
 - **AC-3.4 (US-3.4):** No AI message contains grammar corrections, scores or assessment language.
 
 ### E4: Answer depth
@@ -215,6 +236,22 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 - **AC-4.3 (US-4.3):** After 2 nudges on one question, the session moves to the next question regardless.
 - **AC-4.4 (US-4.4):** Answers of "I don't know" or fewer than 4 words, and off-topic answers, trigger a rephrase or a steer back that counts within the same 2 nudges.
 - **AC-4.5 (US-4.5):** On an explanation question, an answer is accepted only if its server-measured speaking time is at least the configured minimum (default 25 seconds) or the answer has at least the configured number of words (default 55), and the answer contains the main answer plus a reason. Short-type questions (for example yes/no openers) have no time minimum.
+
+### E9: Spoken conversation
+
+- **AC-9.1 (US-9.1):** Every AI message of an active chat (questions, nudges, the checkpoint question) is spoken in the browser when speech is supported.
+- **AC-9.2 (US-9.2):** After the spoken message ends, the page waits 2 seconds, plays a beep, and the recording starts after the beep has finished (the beep is not recorded). The microphone is not open while the AI speaks.
+- **AC-9.3 (US-9.3):** Each AI message has a replay button; Skip jumps to the beep; Pause stops the voice and leaves the mic button; "Hide text" replaces the question text with "Listen to the question" and the choice is remembered in the browser.
+- **AC-9.4 (US-9.4):** Without speech support, or without microphone permission, nothing starts automatically and the learner answers with the mic button as before. Opening an old chat never starts speaking by itself.
+
+### E10: Continue after the required questions
+
+- **AC-10.1 (US-10.1):** After the 5th required question is accepted, the response is `CHECKPOINT`, the session stays `ACTIVE`, and the AI asks "continue or end?" aloud and in text.
+- **AC-10.2 (US-10.2):** The choice can be spoken ("yes, let's continue", "no, I want to stop") or pressed. A voice answer that is not clearly one or the other is asked once more; after the second miss only the buttons remain. The system never guesses.
+- **AC-10.3 (US-10.3):** After "continue", bonus question 6, 7, 8 ... are asked: related to the topic, no repeats, no nudges, no speaking-time or reason rule. The chat ends only when the learner ends it or after 20 bonus questions.
+- **AC-10.4 (US-10.4):** The learner cannot end a chat through the checkpoint or "finish" before the 5 required questions are done (the existing "End chat" before that point still abandons the chat).
+- **AC-10.5 (US-10.5):** The report covers every answered question: 5 if the learner stops at the checkpoint, 5 + N if they continue. An unanswered bonus question is not counted.
+- **AC-10.6:** A chat whose required questions are done and that is left open (the learner closes the page or starts a new chat) is finished normally with its report, not marked abandoned.
 
 ### E5: Session and data
 
@@ -257,8 +294,10 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 - **Browser speech recognition:** Web Speech API works mainly in Chrome and Edge, needs internet, and may auto-correct speech. It is used only for the live transcript and the engine; the assessment uses its own transcription of the audio.
 - **Depth check is probabilistic.** The "answer plus reason" check relies on an LLM and may occasionally misjudge; the time rule is exact.
 - **Speaking-time rule measures total audio length,** including pauses; a learner could stay quiet to reach 25 seconds. We limit nudges to 2 and rely on the content check as well.
-- **English only; text-only AI questions; no TTS.**
-- **Fixed number of main questions per mode;** not configurable by the learner.
+- **English only.** The AI voice is the browser's own text-to-speech: it sounds different on each browser and device, and is not stored anywhere (only the question text is stored).
+- **Automatic recording needs the browser to allow it:** the first click of a chat unlocks sound and asks for the microphone once. Chrome and Edge are the supported browsers.
+- **Chat history is not yet read from the server.** The learner's own recordings are stored on the backend (see open question 3), but the Role Play page still keeps its chat list in the browser, and plays recordings from temporary browser links. Seeing the history and hearing the old recordings after logging in again (or on another device) needs the page to read it from the backend, together with real login.
+- **5 required questions per mode;** not configurable by the learner. Bonus questions are limited to 20 per chat (`MAX_EXTRA_TURNS`).
 - **One active session per learner.**
 - **Topic pool** is loaded from a seed file; no admin tool at launch.
 - **Frontend API names are proposed,** not yet checked against the existing frontend.
@@ -275,3 +314,6 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 6. Does the frontend need to change (nudge message display, sending `attempt`), and who does it?
 7. Privacy, retention and content-policy rules?
 8. Is Chrome/Edge-only voice input acceptable?
+9. Should the overall score weigh required and bonus answers equally (today: yes), or should the report also show a separate score for the 5 required answers?
+10. Should chat history and old recordings be playable after login (needs real login and a history view on the Role Play page)? For how long are recordings kept?
+11. Is the browser voice good enough, or do we want a server-side voice (consistent on every device, but costs money and needs audio storage)?
