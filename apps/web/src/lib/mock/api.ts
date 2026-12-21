@@ -272,7 +272,7 @@ const MOCK_BONUS_QUESTIONS = [
 /** Demo mode: a tiny version of the backend's checkpoint rule. */
 function mockCheckpointChoice(said: string): "continue" | "end" | "unclear" {
   const t = said.toLowerCase();
-  if (/\b(don'?t|do not|not)\s+(want\s+to\s+)?(stop|end|finish)\b/.test(t)) return "continue";
+  if (/\b(don'?t|do not|not)\s+(want\s+to\s+)?(stop|end|finish|finished|quit|done|enough)\b/.test(t)) return "continue";
   if (/\b(end|stop|finish|done|enough|no|nope|that'?s all)\b/.test(t)) return "end";
   if (/\b(continue|keep going|more|yes|yeah|sure|ok|okay|go on)\b/.test(t)) return "continue";
   return "unclear";

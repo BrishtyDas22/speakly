@@ -46,7 +46,7 @@ const END_WORDS =
   /\b(end|stop|finish|finished|done|quit|enough|no|nope|nah|exit|that'?s all|i'?m done|no more|not now)\b/;
 const CONTINUE_WORDS =
   /\b(continue|keep going|go on|go ahead|carry on|more|again|another|yes|yeah|yep|yup|sure|ok|okay|of course|let'?s go|why not)\b/;
-const NEGATED_STOP = /\b(don'?t|do not|not)\s+(want\s+to\s+)?(stop|end|finish|quit)\b/;
+const NEGATED_STOP = /\b(don'?t|do not|not)\s+(want\s+to\s+)?(stop|end|finish|finished|quit|done|enough)\b/;
 
 /**
  * What the learner said at the checkpoint. Plain words, no LLM: the choice ends or extends a session,
@@ -58,7 +58,7 @@ export function classifyCheckpoint(transcript: string): CheckpointChoice {
     .toLowerCase()
     .replace(/[^a-z' ]+/g, " ")
     .replace(/\bnot\s+(very\s+|really\s+)?sure\b/g, " ");
-  if (NEGATED_STOP.test(t)) return "continue"; // "no, I don't want to stop"
+  if (NEGATED_STOP.test(t)) return "continue"; // "I don't want to stop", "I'm not done yet"
   const wantsEnd = END_WORDS.test(t);
   const wantsMore = CONTINUE_WORDS.test(t);
   if (wantsEnd && wantsMore) {

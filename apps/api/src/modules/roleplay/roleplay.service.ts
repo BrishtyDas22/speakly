@@ -246,7 +246,7 @@ export class RoleplayService {
     if (session.status === "active") {
       if (session.coreCompletedAt) {
         await this.finishSession(id); // the required questions are done: this is a normal end
-        return { status: "ABANDONED" as const };
+        return { status: "COMPLETED" as const };
       }
       await this.prisma.roleplaySession.update({ where: { id }, data: { status: "abandoned" } });
       await this.reports.buildIfReady(id);
