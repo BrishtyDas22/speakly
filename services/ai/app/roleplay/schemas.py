@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 
 Listener = Literal["client", "manager", "colleague", "friend"]
 QuestionType = Literal["explain", "short"]
-Stage = Literal["warm_up", "explanation", "ending"]
+Stage = Literal["warm_up", "explanation", "ending", "extra"]
 AnswerQuality = Literal["ok", "too_short", "no_reason", "off_topic", "unintelligible"]
 
 LISTENERS = ("client", "manager", "colleague", "friend")

@@ -478,11 +478,19 @@ enum RoleplaySessionStatus {
   abandoned
 }
 
-/// warm_up = main questions 1-2, explanation = 3-4, ending = 5.
+/// warm_up = main questions 1-2, explanation = 3-4, ending = 5, extra = bonus questions after the learner chose to continue.
 enum RoleplayStage {
   warm_up
   explanation
   ending
+  extra
+}
+
+/// core = the 5 required questions, checkpoint = waiting for "continue or end?", extended = bonus questions until the learner ends.
+enum RoleplayPhase {
+  core
+  checkpoint
+  extended
 }
 
 /// explain needs an answer plus a reason and a minimum speaking time; short does not.
@@ -544,6 +552,11 @@ model RoleplaySession {
   totalTurns     Int                   @default(5)
   turnsCompleted Int                   @default(0)
   status         RoleplaySessionStatus @default(active)
+  phase          RoleplayPhase         @default(core)
+  /// Set when the 5 required questions are done: the system's target for the learner is met.
+  coreCompletedAt DateTime?
+  /// How many times the checkpoint answer was not understood (after 2 the learner must use the buttons).
+  checkpointTries Int                  @default(0)
   /// The finished report (scores come from the assessment service).
   report         Json?
   createdAt      DateTime              @default(now())

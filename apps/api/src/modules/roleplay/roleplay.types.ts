@@ -1,4 +1,4 @@
-export type Stage = "warm_up" | "explanation" | "ending";
+export type Stage = "warm_up" | "explanation" | "ending" | "extra";
 export type QuestionType = "explain" | "short";
 export type Listener = "client" | "manager" | "colleague" | "friend";
 export type AnswerQuality = "ok" | "too_short" | "no_reason" | "off_topic" | "unintelligible";
@@ -63,8 +63,12 @@ export interface QuestionView {
 
 export interface AnswerResponse {
   status: "ACTIVE" | "COMPLETED";
-  decision: "NUDGE" | "NEXT" | "COMPLETE";
+  /** CHECKPOINT = the 5 required questions are done; the learner now chooses to continue or end. */
+  decision: "NUDGE" | "NEXT" | "COMPLETE" | "CHECKPOINT";
   turnsCompleted: number;
+  totalTurns: number;
+  /** Set with CHECKPOINT: what the system asks (spoken and shown). */
+  checkpoint?: CheckpointView;
   nudgesLeft?: number;
   /** A short friendly reaction to the answer, shown before the question. */
   reaction: string;
@@ -78,6 +82,26 @@ export interface AnswerResponse {
     fallback: boolean;
     durationS: number;
   };
+}
+
+export interface CheckpointView {
+  text: string;
+  /** True while the learner may answer by voice; false = only the buttons are left. */
+  voice: boolean;
+}
+
+/** The answer to POST /sessions/:id/checkpoint. */
+export interface CheckpointResponse {
+  status: "ACTIVE" | "COMPLETED";
+  decision: "CONTINUE" | "END" | "UNCLEAR";
+  totalTurns: number;
+  turnsCompleted: number;
+  /** Spoken before the next question (CONTINUE) or a goodbye (END). */
+  reaction: string;
+  /** The first bonus question (CONTINUE). */
+  question?: QuestionView;
+  /** Asked again (UNCLEAR). */
+  checkpoint?: CheckpointView;
 }
 
 export interface CurrentUserInfo {

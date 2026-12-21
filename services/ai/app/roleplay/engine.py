@@ -49,7 +49,9 @@ def stage_for(position: int, total: int) -> Stage:
     """Stage of main question `position` (1-based) in a session of `total` questions."""
     if position <= WARM_UP_QUESTIONS:
         return "warm_up"
-    if position >= total:
+    if position > total:
+        return "extra"  # bonus questions after the learner chose to continue
+    if position == total:
         return "ending"
     return "explanation"
 
@@ -322,8 +324,13 @@ class Engine:
             question = self._question(nq.text, next_stage or "explanation", nq.hint, listener)
         else:
             fallback = True
+            static = (
+                fallbacks.extra_question(previous, req.turn_index)
+                if next_stage == "extra"
+                else fallbacks.NEXT_BY_STAGE[next_stage or "explanation"]
+            )
             question = self._question(
-                fallbacks.NEXT_BY_STAGE[next_stage or "explanation"],
+                static,
                 next_stage or "explanation",
                 "an answer with a reason or an example",
                 listener,

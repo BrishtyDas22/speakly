@@ -20,7 +20,7 @@ import type { UploadedAudio } from "./audio.service";
 import { CurrentUser, DevAuthGuard } from "./dev-auth.guard";
 import { roleplayConfig } from "./roleplay.config";
 import { RoleplayErrorFilter, RoleplayException } from "./roleplay.errors";
-import { RoleplayService, type StartBody } from "./roleplay.service";
+import { RoleplayService, type CheckpointBody, type StartBody } from "./roleplay.service";
 import type { CurrentUserInfo } from "./roleplay.types";
 
 /** Fields arrive as strings when the answer is sent as multipart (audio) or as JSON numbers otherwise. */
@@ -73,6 +73,18 @@ export class RoleplayController {
       },
       audio,
     );
+  }
+
+  @Post("sessions/:id/checkpoint")
+  @HttpCode(200)
+  checkpoint(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string, @Body() body: CheckpointBody) {
+    return this.service.checkpoint(user.id, id, body ?? {});
+  }
+
+  @Post("sessions/:id/finish")
+  @HttpCode(200)
+  finish(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string) {
+    return this.service.finish(user.id, id);
   }
 
   @Post("sessions/:id/abandon")

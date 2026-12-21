@@ -25,6 +25,8 @@ export function roleplayConfig() {
     // The agreed session shape: 5 main questions = 2 warm-up, 2 explanation, 1 ending.
     totalTurns: 5,
     warmUpTurns: 2,
+    // After the 5 required questions the learner may continue; the system ends the chat after this many bonus questions.
+    maxExtraTurns: num("MAX_EXTRA_TURNS", 20),
     maxNudges: num("MAX_NUDGES_PER_QUESTION", 2),
     minExplainSeconds: num("MIN_EXPLAIN_SECONDS", 25),
     // Saying this many words also meets the speaking-time rule (a fast speaker is not nudged for being quick).
