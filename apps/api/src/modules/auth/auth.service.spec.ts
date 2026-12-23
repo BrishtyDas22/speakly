@@ -6,6 +6,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { ApiError } from "./auth.errors";
 import type { Email } from "./email";
 import { AuthService, hashToken, type Role } from "./auth.service";
+import { purgeExpired } from "./rate-limit";
 
 const url = process.env.DATABASE_URL_TEST;
 const suite = url ? describe : describe.skip;
@@ -319,6 +320,32 @@ suite("auth", () => {
     for (let i = 0; i < 30; i++) await rejectsWith(tryEmail(i), "bad_credentials");
     await rejectsWith(tryEmail(30), "too_many_attempts");
   }, 60_000);
+
+  it("signup: 5 tries per email + IP, and a stranger cannot block the real person", async () => {
+    await newLearner("signup-taken");
+    const ip = from();
+    const again = () => service.signup({ name: "Test Learner", email: mail("signup-taken"), password: PASSWORD }, ip);
+    for (let i = 0; i < 5; i++) await again().catch(() => undefined);
+    await rejectsWith(again(), "too_many_attempts");
+    const other = from(); // the same email from another IP is not blocked by the first IP's tries
+    await expect(
+      service.signup({ name: "Test Learner", email: mail("signup-taken"), password: PASSWORD }, other),
+    ).rejects.not.toMatchObject({ response: { error: { code: "too_many_attempts" } } });
+  });
+
+  it("purgeExpired deletes finished windows and keeps running ones", async () => {
+    const past = `purge-old-${run}`;
+    const live = `purge-live-${run}`;
+    await prisma.authRateLimit.createMany({
+      data: [
+        { key: past, count: 3, resetAt: new Date(Date.now() - 1000) },
+        { key: live, count: 3, resetAt: new Date(Date.now() + 600_000) },
+      ],
+    });
+    await purgeExpired(prisma);
+    expect(await prisma.authRateLimit.count({ where: { key: past } })).toBe(0);
+    expect(await prisma.authRateLimit.count({ where: { key: live } })).toBe(1);
+  });
 
   it("successful logins do not use up the limit", async () => {
     await newLearner("regular");

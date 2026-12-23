@@ -7,7 +7,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { ApiError } from "./auth.errors";
 import { createAuth, hashIdentifier, type Auth } from "./better-auth";
 import { SEND_EMAIL, welcomeEmail, type SendEmail } from "./email";
-import { allowAttempt, clientIp, forgiveAttempt } from "./rate-limit";
+import { allowAttempt, clientIp, forgiveAttempt, type Check } from "./rate-limit";
 import { emailError, nameError, newPasswordError } from "./validate";
 
 export type Role = "user" | "admin";
@@ -94,13 +94,14 @@ export class AuthService {
     if (passwordErr) throw invalid(passwordErr, "password");
 
     const lower = email.toLowerCase();
-    if (
-      !(await allowAttempt(this.prisma, [
-        [`signup:email:${lower}`, 5],
-        [`signup:ip:${clientIp(headers)}`, 5],
-      ]))
-    )
-      throw new ApiError("too_many_attempts");
+    // Same shape as login: 5 per email + IP, so a stranger cannot block an invited person's signup.
+    const ip = clientIp(headers);
+    const checks: Check[] = [
+      [`signup:pair:${lower}:${ip}`, 5],
+      [`signup:ip:${ip}`, 30],
+      [`signup:email:${lower}`, 20],
+    ];
+    if (!(await allowAttempt(this.prisma, checks))) throw new ApiError("too_many_attempts");
 
     // The manager account is made by a command, never by signup.
     if (lower === process.env.MANAGER_EMAIL?.trim().toLowerCase()) throw new ApiError("account_exists");

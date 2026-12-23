@@ -6,6 +6,10 @@ import type { PrismaService } from "../../prisma/prisma.service";
 /** One counter: its key and how many attempts the window allows. */
 export type Check = readonly [key: string, limit: number];
 
+/** Delete counters whose window is over. Run now and then, so the table does not grow without end. */
+export const purgeExpired = (prisma: PrismaService) =>
+  prisma.authRateLimit.deleteMany({ where: { resetAt: { lt: new Date() } } });
+
 /** Count one attempt against every counter. False when any counter is over its limit. */
 export async function allowAttempt(prisma: PrismaService, checks: Check[], minutes = 15): Promise<boolean> {
   let allowed = true;
@@ -19,6 +23,7 @@ export async function allowAttempt(prisma: PrismaService, checks: Check[], minut
       RETURNING "count"`;
     if (row.count > limit) allowed = false;
   }
+  if (Math.random() < 0.02) await purgeExpired(prisma); // shortcut: no schedule, one call in 50 cleans up, add a cron if the table gets large
   return allowed;
 }
 
