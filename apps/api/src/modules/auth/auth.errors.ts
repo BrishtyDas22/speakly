@@ -16,6 +16,10 @@ const ERRORS = {
   link_invalid: [400, "This reset link is not valid or has expired."],
   not_logged_in: [401, "Please log in."],
   forbidden: [403, "You don't have access to this."],
+  user_exists: [409, "A user with this email already exists."],
+  user_not_found: [404, "This user no longer exists."],
+  team_not_found: [404, "This team no longer exists."],
+  wrong_status: [409, "That isn't possible for this user any more."],
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;

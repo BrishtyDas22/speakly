@@ -3,7 +3,14 @@ import type { Cefr } from "./types";
 
 export type UserStatus = "invited" | "expired" | "active" | "deactivated";
 
-export const STATUS_TONES = { invited: "sky", expired: "neutral", active: "green", deactivated: "red" } as const;
+export const STATUS_TONES = { invited: "blue", expired: "amber", active: "green", deactivated: "red" } as const;
+
+export const STATUS_LABELS: Record<UserStatus, string> = {
+  invited: "Invited",
+  expired: "Expired",
+  active: "Active",
+  deactivated: "Deactivated",
+};
 
 export const NO_USER = "This user no longer exists.";
 
