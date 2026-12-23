@@ -191,7 +191,7 @@ suite("auth http", () => {
     let last = 0;
     for (let i = 0; i < 6; i++) {
       const headers = { ...ipHeader("one-connection"), "x-client-ip": `fake-${randomUUID()}-${run}` };
-      last = (await post("/auth/login", { email: mail(`spoof${i}`), password: PASSWORD }, headers)).status;
+      last = (await post("/auth/login", { email: mail("spoof"), password: PASSWORD }, headers)).status;
     }
     expect(last).toBe(429);
   });

@@ -5,9 +5,9 @@ import { APIError } from "better-auth/api";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ApiError } from "./auth.errors";
-import { createAuth, type Auth } from "./better-auth";
+import { createAuth, hashIdentifier, type Auth } from "./better-auth";
 import { SEND_EMAIL, welcomeEmail, type SendEmail } from "./email";
-import { allowAttempt, clientIp, forgiveAttempt } from "./rate-limit";
+import { allowAttempt, clientIp, forgiveAttempt, type Check } from "./rate-limit";
 import { emailError, nameError, newPasswordError } from "./validate";
 
 export type Role = "user" | "admin";
@@ -94,8 +94,14 @@ export class AuthService {
     if (passwordErr) throw invalid(passwordErr, "password");
 
     const lower = email.toLowerCase();
-    if (!(await allowAttempt(this.prisma, [`signup:email:${lower}`, `signup:ip:${clientIp(headers)}`])))
-      throw new ApiError("too_many_attempts");
+    // Same shape as login: 5 per email + IP, so a stranger cannot block an invited person's signup.
+    const ip = clientIp(headers);
+    const checks: Check[] = [
+      [`signup:pair:${lower}:${ip}`, 5],
+      [`signup:ip:${ip}`, 30],
+      [`signup:email:${lower}`, 20],
+    ];
+    if (!(await allowAttempt(this.prisma, checks))) throw new ApiError("too_many_attempts");
 
     // The manager account is made by a command, never by signup.
     if (lower === process.env.MANAGER_EMAIL?.trim().toLowerCase()) throw new ApiError("account_exists");
@@ -145,9 +151,20 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     if (emailError(email) || !input.password || input.password.length > 128) throw new ApiError("bad_credentials");
 
+    // The 5-try lock counts email + IP together, so a stranger can only lock themselves out. The wider caps
+    // (per IP, per email) slow down guessing across many emails or from many IPs.
+    const ip = clientIp(headers);
     const emailKey = `login:email:${email}`;
-    const ipKey = `login:ip:${clientIp(headers)}`;
-    if (!(await allowAttempt(this.prisma, [emailKey, ipKey]))) throw new ApiError("too_many_attempts");
+    const pairKey = `login:pair:${email}:${ip}`;
+    const ipKey = `login:ip:${ip}`;
+    if (
+      !(await allowAttempt(this.prisma, [
+        [pairKey, 5],
+        [ipKey, 30],
+        [emailKey, 20],
+      ]))
+    )
+      throw new ApiError("too_many_attempts");
 
     const row = await this.prisma.user.findUnique({
       where: { email },
@@ -163,7 +180,7 @@ export class AuthService {
     if (role === "user" && row.status === "deactivated") throw new ApiError("account_deactivated");
     if (role === "user" && row.status !== "active") throw new ApiError("bad_credentials");
 
-    await forgiveAttempt(this.prisma, emailKey, ipKey);
+    await forgiveAttempt(this.prisma, [emailKey, pairKey], ipKey);
     return this.startSession(row, input.password, headers);
   }
 
@@ -194,7 +211,16 @@ export class AuthService {
     const lower = email.trim().toLowerCase();
     const emailErr = emailError(lower);
     if (emailErr) throw invalid(emailErr, "email");
-    if (!(await allowAttempt(this.prisma, [`reset:email:${lower}`, `reset:ip:${clientIp(headers)}`], 3, 60)))
+    if (
+      !(await allowAttempt(
+        this.prisma,
+        [
+          [`reset:email:${lower}`, 3],
+          [`reset:ip:${clientIp(headers)}`, 10],
+        ],
+        60,
+      ))
+    )
       throw new ApiError("too_many_attempts");
     const hasPassword = await this.prisma.authAccount.count({
       where: { user: { email: lower }, providerId: "credential", password: { not: null } },
@@ -208,7 +234,7 @@ export class AuthService {
   /** Whose reset link this is. Used, expired and made-up links throw `link_invalid`. */
   async checkReset(token: string): Promise<{ role: Role }> {
     const link = await this.prisma.authVerification.findFirst({
-      where: { identifier: `reset-password:${token}`, expiresAt: { gt: new Date() } },
+      where: { identifier: hashIdentifier(`reset-password:${token}`), expiresAt: { gt: new Date() } },
     });
     const row = link && (await this.prisma.user.findUnique({ where: { id: link.value } }));
     if (!row) throw new ApiError("link_invalid");

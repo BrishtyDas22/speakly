@@ -6,6 +6,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { ApiError } from "./auth.errors";
 import type { Email } from "./email";
 import { AuthService, hashToken, type Role } from "./auth.service";
+import { purgeExpired } from "./rate-limit";
 
 const url = process.env.DATABASE_URL_TEST;
 const suite = url ? describe : describe.skip;
@@ -270,9 +271,11 @@ suite("auth", () => {
         await loginCode(mail(who), PASSWORD, "admin");
     });
 
-    it("admin login: blocks the 6th try", async () => {
-      for (let i = 0; i < 5; i++) await login(mail("admin-limited"), PASSWORD, "admin").catch(() => undefined);
-      await rejectsWith(login(mail("admin-limited"), PASSWORD, "admin"), "too_many_attempts");
+    it("admin login: blocks the 6th try from one IP", async () => {
+      const ip = from();
+      const again = () => service.login({ email: mail("admin-limited"), password: PASSWORD }, ip, "admin");
+      for (let i = 0; i < 5; i++) await again().catch(() => undefined);
+      await rejectsWith(again(), "too_many_attempts");
     });
 
     it("reset link: the manager is told apart, so the page can link to /admin/login", async () => {
@@ -287,17 +290,61 @@ suite("auth", () => {
     expect(await service.getSessionUser(withCookie(r.headers))).toBeNull();
   });
 
-  it("blocks the 6th try on one email, even with the right password", async () => {
+  it("blocks the 6th try on one email from one IP, even with the right password", async () => {
     await newLearner("limited");
-    for (let i = 0; i < 5; i++) await loginCode(mail("limited"), "wrong-password");
-    await rejectsWith(login(mail("limited")), "too_many_attempts");
+    const ip = from();
+    const again = (password: string) => service.login({ email: mail("limited"), password }, ip, "user");
+    for (let i = 0; i < 5; i++) await rejectsWith(again("wrong-password"), "bad_credentials");
+    await rejectsWith(again(PASSWORD), "too_many_attempts");
   });
 
-  it("blocks the 6th try from one IP across emails", async () => {
+  it("a stranger's wrong passwords do not lock the real owner out", async () => {
+    await newLearner("target");
+    for (let i = 0; i < 5; i++) await loginCode(mail("target"), "wrong-password"); // each from a new IP
+    await rejectsWith(
+      service.login({ email: mail("target"), password: "wrong" }, from("same"), "user"),
+      "bad_credentials",
+    );
+    await login(mail("target")); // the owner, from another IP, still gets in
+  });
+
+  it("blocks the 21st try on one email from many IPs", async () => {
+    await newLearner("spread");
+    for (let i = 0; i < 20; i++) await loginCode(mail("spread"), "wrong-password");
+    await rejectsWith(login(mail("spread")), "too_many_attempts");
+  }, 60_000);
+
+  it("blocks the 31st try from one IP across emails, not the 30th", async () => {
     const ip = from("203.0.113.7");
-    for (let i = 0; i < 5; i++)
-      await service.login({ email: mail(`ip${i}`), password: PASSWORD }, ip, "user").catch(() => undefined);
-    await rejectsWith(service.login({ email: mail("ip5"), password: PASSWORD }, ip, "user"), "too_many_attempts");
+    const tryEmail = (i: number) => service.login({ email: mail(`ip${i}`), password: PASSWORD }, ip, "user");
+    for (let i = 0; i < 30; i++) await rejectsWith(tryEmail(i), "bad_credentials");
+    await rejectsWith(tryEmail(30), "too_many_attempts");
+  }, 60_000);
+
+  it("signup: 5 tries per email + IP, and a stranger cannot block the real person", async () => {
+    await newLearner("signup-taken");
+    const ip = from();
+    const again = () => service.signup({ name: "Test Learner", email: mail("signup-taken"), password: PASSWORD }, ip);
+    for (let i = 0; i < 5; i++) await again().catch(() => undefined);
+    await rejectsWith(again(), "too_many_attempts");
+    const other = from(); // the same email from another IP is not blocked by the first IP's tries
+    await expect(
+      service.signup({ name: "Test Learner", email: mail("signup-taken"), password: PASSWORD }, other),
+    ).rejects.not.toMatchObject({ response: { error: { code: "too_many_attempts" } } });
+  });
+
+  it("purgeExpired deletes finished windows and keeps running ones", async () => {
+    const past = `purge-old-${run}`;
+    const live = `purge-live-${run}`;
+    await prisma.authRateLimit.createMany({
+      data: [
+        { key: past, count: 3, resetAt: new Date(Date.now() - 1000) },
+        { key: live, count: 3, resetAt: new Date(Date.now() + 600_000) },
+      ],
+    });
+    await purgeExpired(prisma);
+    expect(await prisma.authRateLimit.count({ where: { key: past } })).toBe(0);
+    expect(await prisma.authRateLimit.count({ where: { key: live } })).toBe(1);
   });
 
   it("successful logins do not use up the limit", async () => {
@@ -364,11 +411,21 @@ suite("auth", () => {
       await rejectsWith(service.resetPassword(bad, NEW_PASSWORD), "link_invalid");
   });
 
-  it("blocks the 4th reset request, per email and per IP", async () => {
+  it("blocks the 4th reset request per email, and the 11th per IP", async () => {
     for (let i = 0; i < 3; i++) await service.requestReset(mail("reset-limited"), from());
     await rejectsWith(service.requestReset(mail("reset-limited"), from()), "too_many_attempts");
     const ip = from();
-    for (let i = 0; i < 3; i++) await service.requestReset(mail(`reset-ip${i}`), ip);
-    await rejectsWith(service.requestReset(mail("reset-ip3"), ip), "too_many_attempts");
+    for (let i = 0; i < 10; i++) await service.requestReset(mail(`reset-ip${i}`), ip);
+    await rejectsWith(service.requestReset(mail("reset-ip10"), ip), "too_many_attempts");
+  });
+
+  it("reset link: the database holds a hash, not the token", async () => {
+    const r = await newLearner("hashed");
+    const token = await resetToken(mail("hashed"));
+    const rows = await prisma.authVerification.findMany({ where: { value: r.user.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].identifier).not.toContain(token);
+    expect(await prisma.authVerification.count({ where: { identifier: { contains: token } } })).toBe(0);
+    expect(await service.resetPassword(token, NEW_PASSWORD)).toEqual({ role: "user" });
   });
 });
