@@ -103,7 +103,7 @@ export default function SpeechAnalyzerPage() {
         topic: active.topic,
         questions: active.questions,
         recording,
-                courseId: active.courseId,
+        courseId: active.courseId,
         topicId: active.topicId,
         // The tab decides which feedback the user gets. Course topics keep the default (fluency).
         category: fromCourse ? undefined : tab,
@@ -322,10 +322,7 @@ function TopicPicker({
       />
 
       {/* Tab bar: keyboard accessible, horizontally scrollable on mobile */}
-      <nav
-        aria-label="Practice area"
-        className="mb-5 flex items-center gap-1 overflow-x-auto scrollbar-hide pb-1"
-      >
+      <nav aria-label="Practice area" className="mb-5 flex items-center gap-1 overflow-x-auto scrollbar-hide pb-1">
         {SPEECH_CATEGORIES.map((cat, i) => {
           const isActive = activeTab === cat.id;
           return (
@@ -353,8 +350,7 @@ function TopicPicker({
                 } else {
                   return;
                 }
-                const el =
-                  e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[next];
+                const el = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[next];
                 el?.focus();
                 onTabChange(SPEECH_CATEGORIES[next].id);
               }}

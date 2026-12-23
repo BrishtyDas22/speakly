@@ -3,8 +3,8 @@
 import os
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 from inspect import signature
+from pathlib import Path
 
 from faster_whisper import WhisperModel
 

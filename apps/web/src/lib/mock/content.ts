@@ -58,7 +58,7 @@ export const SPEECH_CATEGORIES: SpeechCategoryInfo[] = [
 
 export const SPEECH_TOPICS: SpeechTopic[] = [
   // GRAMMAR (12 broad topics)
-    // GRAMMAR (12 broad topics)
+  // GRAMMAR (12 broad topics)
   {
     id: "grammar-tenses",
     topic: "Tenses",
@@ -786,7 +786,8 @@ export const SPEECH_TOPICS: SpeechTopic[] = [
   {
     id: "idioms-money",
     topic: "Idioms about money",
-    description: "Use money idioms: cost an arm and a leg, break the bank, save for a rainy day, tighten your belt, worth every penny.",
+    description:
+      "Use money idioms: cost an arm and a leg, break the bank, save for a rainy day, tighten your belt, worth every penny.",
     image: "coin,wallet",
     category: "idioms",
     questions: [
@@ -803,7 +804,8 @@ export const SPEECH_TOPICS: SpeechTopic[] = [
   {
     id: "idioms-feelings",
     topic: "Idioms about feelings",
-    description: "Express emotions with idioms: over the moon, down in the dumps, on cloud nine, butterflies in my stomach, a weight off my shoulders.",
+    description:
+      "Express emotions with idioms: over the moon, down in the dumps, on cloud nine, butterflies in my stomach, a weight off my shoulders.",
     image: "heart,mood",
     category: "idioms",
     questions: [
@@ -820,7 +822,8 @@ export const SPEECH_TOPICS: SpeechTopic[] = [
   {
     id: "idioms-work-phrasal",
     topic: "Phrasal verbs for work",
-    description: "Professional phrasal verbs: follow up, take on, hand over, burn out, step up, bring up, sort out, move forward.",
+    description:
+      "Professional phrasal verbs: follow up, take on, hand over, burn out, step up, bring up, sort out, move forward.",
     image: "briefcase,arrow",
     category: "idioms",
     questions: [
@@ -837,7 +840,8 @@ export const SPEECH_TOPICS: SpeechTopic[] = [
   {
     id: "idioms-describing-people",
     topic: "Idioms for describing people",
-    description: "Character idioms: down to earth, high maintenance, a people person, a go-getter, a team player, a dark horse.",
+    description:
+      "Character idioms: down to earth, high maintenance, a people person, a go-getter, a team player, a dark horse.",
     image: "users,profiles",
     category: "idioms",
     questions: [

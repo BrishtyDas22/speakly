@@ -140,8 +140,8 @@ export interface Report {
     score: number;
     band: string;
     cefr: Cefr;
-    words: Array<{word: string; expected: string; said: string; ok: boolean}>;
-    errors: Array<{word: string; expected: string; said: string; tip: string}>;
+    words: Array<{ word: string; expected: string; said: string; ok: boolean }>;
+    errors: Array<{ word: string; expected: string; said: string; tip: string }>;
     summary: string;
     tips: string[];
     transcript: string;

@@ -204,7 +204,7 @@ export function FeedbackReport({
       )}
 
       {/* 6. Fluency card (shown when transcript exists) */}
-            {/* 6. One card per tab: a tab only ever shows its own feedback */}
+      {/* 6. One card per tab: a tab only ever shows its own feedback */}
       {report.fluency && (!report.category || report.category === "fluency") && (
         <FluencyCard fluency={report.fluency} />
       )}

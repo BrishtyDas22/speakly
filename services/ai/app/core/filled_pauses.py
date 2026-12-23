@@ -4,27 +4,28 @@ word tails from Whisper timestamps + audio energy + simple periodicity.
 Pure functions, stdlib only (wave + numpy).  No ML, no extra dependencies.
 Never raise on short/silent files – return [].
 """
+
 from __future__ import annotations
 
 import math
 import wave
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import numpy as np
 
 # ── Constants (easy to calibrate) ──────────────────────────────────────────
-FRAME_MS = 25          # analysis frame length
-HOP_MS = 10            # hop between frames
-MIN_GAP = 0.35         # minimum gap (s) between words to consider a filler
-STRETCH_TAIL_MIN = 0.5 # minimum extra duration (s) to look at word tail
-MIN_FILLER = 0.25      # minimum filler length (s) to accept
-MAX_FILLER = 2.5       # maximum filler length (s) to accept (longer = real speech)
-ENERGY_MULT = 3.0      # voiced if rms > noise_floor * ENERGY_MULT
-PERIODICITY_MIN = 0.45 # min normalized autocorrelation to consider voiced
+FRAME_MS = 25  # analysis frame length
+HOP_MS = 10  # hop between frames
+MIN_GAP = 0.35  # minimum gap (s) between words to consider a filler
+STRETCH_TAIL_MIN = 0.5  # minimum extra duration (s) to look at word tail
+MIN_FILLER = 0.25  # minimum filler length (s) to accept
+MAX_FILLER = 2.5  # maximum filler length (s) to accept (longer = real speech)
+ENERGY_MULT = 3.0  # voiced if rms > noise_floor * ENERGY_MULT
+PERIODICITY_MIN = 0.45  # min normalized autocorrelation to consider voiced
 PITCH_MIN_HZ = 70
 PITCH_MAX_HZ = 400
-VOICED_RATIO_MIN = 0.7 # min fraction of frames in a run that must be voiced
+VOICED_RATIO_MIN = 0.7  # min fraction of frames in a run that must be voiced
 # ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -61,7 +62,7 @@ def _read_frames(wav_path: str) -> Sequence[_FrameInfo]:
         if segment.size == 0:
             rms = 0.0
         else:
-            rms = float(np.sqrt(np.mean(segment ** 2)))
+            rms = float(np.sqrt(np.mean(segment**2)))
         # Periodicity via simple autocorrelation on a short window
         # We'll use a very light check: zero-crossing rate proxy
         # Simpler: just compute normalized autocorr at lag 1
@@ -69,7 +70,7 @@ def _read_frames(wav_path: str) -> Sequence[_FrameInfo]:
             periodicity = 0.0
         else:
             # autocorr at lag 0 = sum of squares
-            autoc0 = np.sum(segment ** 2)
+            autoc0 = np.sum(segment**2)
             # autocorr at lag 1
             if len(segment) < 2:
                 autoc1 = autoc0
@@ -144,6 +145,7 @@ def detect_hidden_fillers(wav_path: str, words: object) -> list[dict]:
         # Helper: get cleaned word text
         def _clean(w: str) -> str:
             import re
+
             return re.sub(r"[^a-z0-9]", "", w.lower())
 
         # (a) gaps between consecutive words
@@ -190,7 +192,7 @@ def detect_hidden_fillers(wav_path: str, words: object) -> list[dict]:
                 if fr.rms > 0 and fr.voiced:  # quick pre-filter
                     # check if frame overlaps window
                     # frame time: centre of frame
-                    centre = (FRAME_MS / 2) + idx * (HOP_MS / 1000.0) * (16000 / 16000)
+                    # centre = (FRAME_MS / 2) + idx * (HOP_MS / 1000.0) * (16000 / 16000)
                     # simpler: just check if frame start is within window + one frame ahead
                     frame_start_time = idx * (HOP_MS / 1000.0)
                     if frame_start_time >= win_start and frame_start_time <= win_end:
@@ -211,9 +213,11 @@ def detect_hidden_fillers(wav_path: str, words: object) -> list[dict]:
                 # simpler: just use the frame times
                 first_frame = frames[rs]
                 last_frame = frames[re - 1] if re > rs else first_frame
-                run_duration = (last_frame.rms > 0 and last_frame.rms > 0) and (
-                    (re - rs) * (HOP_MS / 1000.0) + FRAME_MS / 1000.0
-                ) or 0.0
+                run_duration = (
+                    (last_frame.rms > 0 and last_frame.rms > 0)
+                    and ((re - rs) * (HOP_MS / 1000.0) + FRAME_MS / 1000.0)
+                    or 0.0
+                )
 
                 if run_duration < MIN_FILLER or run_duration > MAX_FILLER:
                     # too short (likely a glitch) or too long (likely real speech)
@@ -256,6 +260,7 @@ def detect_hidden_fillers(wav_path: str, words: object) -> list[dict]:
     except Exception as e:
         # never raise – fillers are an enhancement
         import sys
+
         print(f"WARNING: filler detection failed: {e}", file=sys.stderr)
         return []
 

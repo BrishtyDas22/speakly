@@ -48,8 +48,7 @@ export function FluencyCard({ fluency }: { fluency: FluencyMeasures }) {
 
   const pauseTotal = fluency.pauses?.total ?? 0;
   const pauseLong = fluency.pauses?.long_total ?? 0;
-  const pauseText =
-    pauseTotal === 0 ? "none" : `${pauseTotal} pause${pauseTotal !== 1 ? "s" : ""}, ${pauseLong} long`;
+  const pauseText = pauseTotal === 0 ? "none" : `${pauseTotal} pause${pauseTotal !== 1 ? "s" : ""}, ${pauseLong} long`;
 
   const linkerStrong = fluency.linkers?.total_strong ?? 0;
   const linkerWeak = fluency.linkers?.total_weak ?? 0;
@@ -80,9 +79,7 @@ export function FluencyCard({ fluency }: { fluency: FluencyMeasures }) {
           )}
         </div>
 
-        {!tooShort && feedback?.summary && (
-          <p className="max-w-md text-sm text-ink-soft">{feedback.summary}</p>
-        )}
+        {!tooShort && feedback?.summary && <p className="max-w-md text-sm text-ink-soft">{feedback.summary}</p>}
       </header>
 
       {/* Stat boxes */}

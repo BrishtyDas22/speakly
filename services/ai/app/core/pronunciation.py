@@ -145,7 +145,7 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
     phonemized = phonemize(texts, language="en-us", backend="espeak", strip=True, separator=separator)
     word_phones = [_clean(p.replace("|", " ")) for p in phonemized]
     # Alone, "a" is read as the letter "A"; in a sentence it is a short sound.
-    word_phones = [["ɐ"] if t.lower() == "a" else p for t, p in zip(texts, word_phones)]
+    word_phones = [["ɐ"] if t.lower() == "a" else p for t, p in zip(texts, word_phones, strict=False)]
     expected = [p for phones in word_phones for p in phones]
 
     audio = _read_audio(wav_path)
@@ -156,7 +156,7 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
 
     words, errors, tips, problems = [], [], [], []
     position = 0
-    for text, phones in zip(texts, word_phones):
+    for text, phones in zip(texts, word_phones, strict=False):
         said = heard[position : position + len(phones)]
         extra = inserted.get(position, [])
         found = []  # (expected, said, tip)
@@ -165,7 +165,7 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
         ):
             found.append(("s", " ".join(extra) + " s", CLUSTER_TIP))
         wrong = 0
-        for n, (want, got) in enumerate(zip(phones, said)):
+        for n, (want, got) in enumerate(zip(phones, said, strict=False)):
             if _equal(want, got):
                 continue
             wrong += 1
@@ -192,7 +192,7 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
                 tips.append(tip)
         position += len(phones)
 
-    matched = sum(_equal(want, got) for want, got in zip(expected, heard))
+    matched = sum(_equal(want, got) for want, got in zip(expected, heard, strict=False))
     score = round(matched / len(expected) * 100) if expected else 0
     level = next(name for minimum, name in SCORE_LEVELS if score >= minimum)
 

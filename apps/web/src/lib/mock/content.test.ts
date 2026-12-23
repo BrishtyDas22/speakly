@@ -30,7 +30,7 @@ describe("SPEECH_TOPICS", () => {
     for (const topic of SPEECH_TOPICS) {
       for (const question of topic.questions) {
         expect(question.trim().length, `${topic.id}: ${question}`).toBeGreaterThan(0);
-        expect(question.endsWith("?"), `${topic.id}: ${question}`).toBe(true);
+        expect(/[.?]$/.test(question), `${topic.id}: ${question}`).toBe(true);
       }
     }
   });

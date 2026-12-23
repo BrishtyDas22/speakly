@@ -6,11 +6,11 @@ from app.core.fluency import PAUSE_LONG_GAP
 
 # CEFR thresholds from an IELTS band.  None means "too short to score".
 CEFR_FROM_BAND: list[tuple[float, float | None, str]] = [
-    (0.0, None, "A2"),   # below 4.5 (inclusive 0 up to 4.5)
-    (4.5, "B1", None),   # 4.5 .. 5.49
-    (5.5, "B2", None),   # 5.5 .. 6.99
-    (7.0, "C1", None),   # 7.0 .. 8.49
-    (8.5, "C2", None),   # >= 8.5
+    (0.0, None, "A2"),  # below 4.5 (inclusive 0 up to 4.5)
+    (4.5, "B1", None),  # 4.5 .. 5.49
+    (5.5, "B2", None),  # 5.5 .. 6.99
+    (7.0, "C1", None),  # 7.0 .. 8.49
+    (8.5, "C2", None),  # >= 8.5
 ]
 
 # Threshold constants for rule calibration.
@@ -105,9 +105,7 @@ def build_feedback(
         strengths.append("Comfortable speaking pace")
     elif wpm < WPM_SLOW_THRESHOLD:
         weaknesses.append("Slow pace")
-        tips.append(
-            "Practise speaking in short, steady chunks; read aloud for 5 minutes daily"
-        )
+        tips.append("Practise speaking in short, steady chunks; read aloud for 5 minutes daily")
     elif wpm > WPM_FAST_THRESHOLD:
         weaknesses.append("Very fast")
         tips.append("Slow down and breathe at the end of each idea")
@@ -117,12 +115,8 @@ def build_feedback(
         strengths.append("No long pauses")
     else:
         longest = pauses.longest
-        weaknesses.append(
-            f"{pauses.long_total} long pauses (longest {longest}s)"
-        )
-        tips.append(
-            "When you need time, use a phrase like 'let me think' or 'well' instead of staying silent"
-        )
+        weaknesses.append(f"{pauses.long_total} long pauses (longest {longest}s)")
+        tips.append("When you need time, use a phrase like 'let me think' or 'well' instead of staying silent")
         # Evidence: long pauses first
         long_pauses = [
             p
@@ -144,36 +138,24 @@ def build_feedback(
     if filler_total <= FILLER_LOW_THRESHOLD:
         strengths.append("Very few filler sounds")
     else:
-        filler_desc = ", ".join(
-            f"{word} x{n}" for word, n in fillers.counts.items()
-        )
+        filler_desc = ", ".join(f"{word} x{n}" for word, n in fillers.counts.items())
         weaknesses.append(f"Filler words: {filler_desc}")
-        tips.append(
-            "Replace 'umm' with a short silent pause; record yourself and count fillers"
-        )
+        tips.append("Replace 'umm' with a short silent pause; record yourself and count fillers")
         # Evidence: fillers after long pauses
         for ft in filler_times[:4]:
-            evidence.append(
-                Evidence(type="filler", at=ft["at"], text=f"filler '{ft['word']}'")
-            )
+            evidence.append(Evidence(type="filler", at=ft["at"], text=f"filler '{ft['word']}'"))
 
     # ---------- Repetitions / self-corrections ----------
     rep_total = reps.total
     corr_total = corrections.total
     if rep_total > 0:
         weaknesses.append(f"Repeated words or phrases: {rep_total}")
-        tips.append(
-            "Plan the first few words of each sentence before you start"
-        )
+        tips.append("Plan the first few words of each sentence before you start")
         for ex in reps.examples[:2]:
-            evidence.append(
-                Evidence(type="repetition", at=0.0, text=f"repeated '{ex}'")
-            )
+            evidence.append(Evidence(type="repetition", at=0.0, text=f"repeated '{ex}'"))
     if corr_total > 0:
         weaknesses.append(f"Self-corrections: {corr_total}")
-        tips.append(
-            "Plan the first few words of each sentence before you start"
-        )
+        tips.append("Plan the first few words of each sentence before you start")
 
     # ---------- Linkers ----------
     strong_total = linkers.total_strong
@@ -184,14 +166,10 @@ def build_feedback(
         strengths.append("Good use of linking words (because, however...)")
     if strong_total == 0:
         weaknesses.append("No strong linking words")
-        tips.append(
-            "Use however, for example, because, as a result to connect ideas"
-        )
+        tips.append("Use however, for example, because, as a result to connect ideas")
     if weak_ratio > WEAK_LINKER_RATIO_THRESHOLD and weak_total > 0:
-        weaknesses.append(f"Too many basic linkers (and, so, but)")
-        tips.append(
-            "Swap some basic linkers for stronger ones: however, therefore, moreover"
-        )
+        weaknesses.append("Too many basic linkers (and, so, but)")
+        tips.append("Swap some basic linkers for stronger ones: however, therefore, moreover")
 
     # ---------- CEFR ----------
     cefr = cefr_from_band(band.band)
@@ -223,10 +201,7 @@ def build_feedback(
 
     # ---------- Evidence: sort by time desc, cap at 8 ----------
     evidence.sort(key=lambda e: e.at, reverse=True)
-    evidence_dicts = [
-        {"type": e.type, "at": round(e.at, 1), "text": e.text}
-        for e in evidence[:8]
-    ]
+    evidence_dicts = [{"type": e.type, "at": round(e.at, 1), "text": e.text} for e in evidence[:8]]
 
     # ---------- Summary ----------
     # band_range: exactly band-0.5 to band+0.5, clamped to 0-9

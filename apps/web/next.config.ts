@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/rp-api/:path*", destination: `${api}/roleplay/:path*` },
       { source: "/api/auth/:path*", destination: `${auth}/auth/:path*` },
-            { source: "/api/speech/:path*", destination: `${auth}/speech/:path*` },
+      { source: "/api/speech/:path*", destination: `${auth}/speech/:path*` },
       // Courses: admin routes and the learner's own routes (both need a login).
       { source: "/api/admin/courses/:path*", destination: `${auth}/admin/courses/:path*` },
       { source: "/api/users/:userId/courses/:path*", destination: `${auth}/users/:userId/courses/:path*` },

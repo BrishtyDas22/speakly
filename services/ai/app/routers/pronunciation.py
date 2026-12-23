@@ -35,16 +35,14 @@ def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")
         try:
             wav_path = to_wav_16k_mono(source, Path(tmpdir) / "audio.wav")
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Audio conversion failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Audio conversion failed: {exc}") from exc
 
         try:
             transcript = transcribe(wav_path)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Transcription failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Transcription failed: {exc}") from exc
 
-        reference_text = text.strip() or " ".join(
-            w.word for w in transcript.words if not _is_filler(w.word)
-        )
+        reference_text = text.strip() or " ".join(w.word for w in transcript.words if not _is_filler(w.word))
         if not re.search(r"[A-Za-z0-9]", reference_text):
             raise HTTPException(
                 status_code=400,
@@ -56,7 +54,7 @@ def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")
         except HTTPException:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Pronunciation analysis failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Pronunciation analysis failed: {exc}") from exc
 
     return {
         **result,

@@ -7,8 +7,7 @@ import { SpeechAnalyzerService, type UploadedAudio } from "./speech-analyzer.ser
 const MAX_AUDIO_BYTES = Number(process.env.SPEECH_AUDIO_MAX_BYTES ?? 25 * 1024 * 1024);
 const AUDIO_TYPE = /^(audio\/|video\/webm)/i; // "audio/webm;codecs=opus", "audio/mp4", ...
 
-const bad = (code: string, message: string) =>
-  new HttpException({ error: { code, message } }, HttpStatus.BAD_REQUEST);
+const bad = (code: string, message: string) => new HttpException({ error: { code, message } }, HttpStatus.BAD_REQUEST);
 
 @Controller("speech")
 @RequireRole("user")
