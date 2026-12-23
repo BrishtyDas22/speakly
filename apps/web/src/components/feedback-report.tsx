@@ -25,6 +25,7 @@ import {
   SKILL_ORDER,
 } from "@/lib/level";
 import type { Fixes, QuestionResult, Report, TimedWord, Token } from "@/lib/types";
+import { FluencyCard } from "./fluency-card";
 import { AudioPlayer } from "./audio-player";
 import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
@@ -32,6 +33,7 @@ import { ScoreBar } from "./score-bar";
 import { TimedTranscript } from "./timed-transcript";
 import { Button, Chip } from "./ui/primitives";
 import { XpCounter } from "./xp-counter";
+import { PronunciationCard, type PronunciationResult } from "./pronunciation-card";
 
 /**
  * <FeedbackReport /> — same layout in Speech Analyzer, Role Play, Course and
@@ -199,6 +201,15 @@ export function FeedbackReport({
             </div>
           )}
         </section>
+      )}
+
+      {/* 6. Fluency card (shown when transcript exists) */}
+            {/* 6. One card per tab: a tab only ever shows its own feedback */}
+      {report.fluency && (!report.category || report.category === "fluency") && (
+        <FluencyCard fluency={report.fluency} />
+      )}
+      {report.pronunciation && report.category === "pronunciation" && (
+        <PronunciationCard result={report.pronunciation as unknown as PronunciationResult} />
       )}
 
       {/* 6. Feedback (single recording) or tips (Role Play) */}

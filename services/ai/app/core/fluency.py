@@ -30,17 +30,28 @@ YOU_KNOW_QUESTION_WORDS = frozenset(
 )
 # Repeats that are normal English, not hesitation: "had had", "that that"...
 ALLOWED_REPEATS = frozenset({("had",), ("that",), ("very",), ("bye",)})
-# Clear markers that the speaker changed their mind.
-SELF_CORRECTION_MARKERS: tuple[tuple[str, ...], ...] = (
+# Clear markers that the speaker changed their mind (always count).
+STRONG_CORRECTION_MARKERS: tuple[tuple[str, ...], ...] = (
     ("no", "wait"),
     ("or", "rather"),
     ("let", "me", "rephrase"),
     ("scratch", "that"),
     ("no", "sorry"),
+    ("sorry",),
+    ("what", "i", "meant"),
+    ("i", "meant"),
+    ("let", "me", "say"),
+    ("or", "maybe"),
+    ("i", "mean", "to", "say"),
 )
-# Weak marker: "I mean" is only a correction when the sentence around it
-# overlaps, so it is checked separately.
-OVERLAP_MARKERS: tuple[tuple[str, ...], ...] = (("i", "mean"),)
+# "sorry" at the very start of an answer is politeness, not a correction.
+SORRY_MIN_WORDS_BEFORE = 3
+# Weak markers: only count when the sentence around them overlaps,
+# because "I mean" and "actually" are often just filler words.
+OVERLAP_MARKERS: tuple[tuple[str, ...], ...] = (
+    ("i", "mean"),
+    ("actually",),
+)
 # Function words, dropped when comparing the words around an overlap marker.
 STOPWORDS = frozenset(
     {
@@ -120,6 +131,17 @@ STRONG_LINKERS: tuple[tuple[str, ...], ...] = (
 # Linkers that are often plain words or filler: "and", "but", "so", "then", "or".
 WEAK_LINKERS: tuple[tuple[str, ...], ...] = (("and",), ("but",), ("so",), ("then",), ("or",))
 
+# Pause rules (seconds).
+PAUSE_MIN_GAP = 0.5  # a gap this long or longer is a pause
+PAUSE_LONG_GAP = 1.5  # a gap this long or longer is a long pause
+STRETCH_MIN_EXTRA = 1.0  # extra duration beyond expected that hides a pause
+
+# Restart rules: "I went to the, I went to the market".
+RESTART_MAX_BETWEEN = 3  # at most this many words between the two copies
+RESTART_SINGLE_MIN_LEN = 4  # a single repeated word needs at least this many letters
+# Words that join two ideas. "I like tea and I like coffee" is not a restart.
+COORDINATORS = frozenset({"and", "but", "or", "so", "then", "because"})
+
 
 @dataclass
 class FillerCount:
@@ -147,6 +169,17 @@ class LinkerCount:
     total_weak: int
 
 
+@dataclass
+class PauseStats:
+    total: int  # pauses of 0.5 s or more
+    long_total: int  # pauses of 1.5 s or more
+    total_sec: float
+    longest: float
+    per_minute: float
+    examples: list[dict]  # [{"after": "called", "sec": 1.8}, ...] first 5
+    all: list[dict]  # [{"at": 2.5, "after": "called", "sec": 1.8}, ...] every pause, by time
+
+
 def speaking_rate_wpm(words: Sequence[Word]) -> float:
     """Words per minute, from the first word's start to the last word's end.
 
@@ -168,6 +201,47 @@ def _clean(word: str) -> str:
     another number.
     """
     return re.sub(r"[^a-z0-9]", "", word.lower())
+
+
+def measure_pauses(
+    words: Sequence[Word],
+    min_gap: float = PAUSE_MIN_GAP,
+    long_gap: float = PAUSE_LONG_GAP,
+) -> PauseStats:
+    """Measure pauses: gaps between words, and hidden pauses inside stretched words.
+
+    Whisper timestamps show a pause in two ways:
+    1. a long gap between two words (e.g. 3.7 s);
+    2. a word that is stretched (e.g. "and" 27.16 to 29.88 = 2.7 s).
+    Both are measured. For a stretched word only the extra time counts.
+    """
+    pauses: list[dict] = []
+    for index, word in enumerate(words):
+        label = _clean(word.word)
+        # 1) gap between this word and the next one
+        if index + 1 < len(words):
+            gap = words[index + 1].start - word.end
+            if gap >= min_gap:
+                pauses.append({"at": word.end, "after": label, "sec": gap})
+        # 2) stretched word: expected duration = 0.3 + 0.06 * letters
+        duration = word.end - word.start
+        expected = 0.3 + 0.06 * len(label)
+        extra = duration - expected
+        if extra >= STRETCH_MIN_EXTRA:
+            pauses.append({"at": word.start + expected, "after": label, "sec": extra})
+
+    pauses.sort(key=lambda p: p["at"])
+    rounded = [{"at": round(p["at"], 2), "after": p["after"], "sec": round(p["sec"], 1)} for p in pauses]
+    span = (words[-1].end - words[0].start) if len(words) > 1 else 0.0
+    return PauseStats(
+        total=len(pauses),
+        long_total=sum(1 for p in pauses if p["sec"] >= long_gap),
+        total_sec=round(sum(p["sec"] for p in pauses), 1),
+        longest=round(max((p["sec"] for p in pauses), default=0.0), 1),
+        per_minute=round(len(pauses) / (span / 60), 1) if span > 0 else 0.0,
+        examples=[{"after": p["after"], "sec": p["sec"]} for p in rounded[:5]],
+        all=rounded,
+    )
 
 
 def _phrase_at(cleaned: list[str], index: int) -> tuple[str, ...] | None:
@@ -201,6 +275,28 @@ def count_fillers(words: Sequence[Word]) -> FillerCount:
     return FillerCount(total=sum(counts.values()), counts=dict(counts))
 
 
+def find_filler_times(words: Sequence[Word]) -> list[dict]:
+    """Where each filler was said: [{"word": "umm", "at": 3.2}, ...].
+
+    Uses the same rules as count_fillers, so both always agree.
+    """
+    cleaned = [_clean(word.word) for word in words]
+    found: list[dict] = []
+    index = 0
+    while index < len(cleaned):
+        phrase = _phrase_at(cleaned, index)
+        if phrase:
+            previous = cleaned[index - 1] if index > 0 else ""
+            if previous not in YOU_KNOW_QUESTION_WORDS:
+                found.append({"word": " ".join(phrase), "at": words[index].start})
+            index += len(phrase)
+            continue
+        if FILLER_SOUND.match(cleaned[index]):
+            found.append({"word": cleaned[index], "at": words[index].start})
+        index += 1
+    return found
+
+
 def _best_repeat(tokens: list[str], index: int) -> tuple[int, int, list[str]] | None:
     """Longest repeat starting at `index`: (copies, end_index, block).
 
@@ -225,11 +321,40 @@ def _best_repeat(tokens: list[str], index: int) -> tuple[int, int, list[str]] | 
     return best
 
 
-def count_repetitions(words: Sequence[Word]) -> RepetitionCount:
-    """Count immediate repeats of 1-3 word blocks: "its a, its a", "and, and".
+def _find_restart(tokens: list[str], index: int) -> tuple[int, int] | None:
+    """A restart starting at `index`: (block_size, start_of_second_copy).
 
-    Each extra copy counts once ("no no no" = 2). Filler sounds are removed
-    first (they are counted as fillers), so "I have, uh, I have" is a repeat.
+    A restart is a block of 1-3 words that comes again after 1-3 other words:
+    "I went to the, I went to the market". Immediate repeats are handled
+    elsewhere. Blocks made only of function words ("in the") are ignored, and so
+    are blocks joined by "and/but/or" ("I like tea and I like coffee").
+    """
+    for size in (3, 2, 1):
+        block = tokens[index : index + size]
+        if len(block) < size:
+            continue
+        if all(token in STOPWORDS for token in block):
+            continue
+        if size == 1 and len(block[0]) < RESTART_SINGLE_MIN_LEN:
+            continue
+        for between in range(1, RESTART_MAX_BETWEEN + 1):
+            second = index + size + between
+            if tokens[second : second + size] != block:
+                continue
+            middle = tokens[index + size : second]
+            if any(token in COORDINATORS for token in middle):
+                continue
+            return size, second
+    return None
+
+
+def count_repetitions(words: Sequence[Word]) -> RepetitionCount:
+    """Count repeats: "its a, its a", "and, and", and restarts like "I went to the, I went to the market".
+
+    Each extra copy of an immediate repeat counts once ("no no no" = 2). A
+    restart (the same 1-3 words again after a few other words) counts once.
+    Filler sounds are removed first (they are counted as fillers), so
+    "I have, uh, I have" is a repeat.
     """
     tokens = [token for token in (_clean(word.word) for word in words) if token and not FILLER_SOUND.match(token)]
     total = 0
@@ -237,19 +362,26 @@ def count_repetitions(words: Sequence[Word]) -> RepetitionCount:
     index = 0
     while index < len(tokens):
         found = _best_repeat(tokens, index)
-        if found is None:
-            index += 1
+        if found is not None:
+            copies, end, block = found
+            if tuple(block) not in ALLOWED_REPEATS:
+                total += copies - 1
+                examples.append(" ".join(block))
+            index = end
             continue
-        copies, end, block = found
-        if tuple(block) not in ALLOWED_REPEATS:
-            total += copies - 1
-            examples.append(" ".join(block))
-        index = end
+        restart = _find_restart(tokens, index)
+        if restart is not None:
+            size, second = restart
+            total += 1
+            examples.append(" ".join(tokens[index : index + size]))
+            index = second  # carry on from the second copy, so nothing is counted twice
+            continue
+        index += 1
     return RepetitionCount(total=total, examples=examples)
 
 
 def _overlaps(tokens: list[str], marker_start: int, marker_len: int) -> bool:
-    """Do the words around an "I mean" marker share a content word?"""
+    """Do the words around a weak marker ("I mean", "actually") share a content word?"""
     before = {token for token in tokens[max(0, marker_start - 3) : marker_start] if token not in STOPWORDS}
     after = {
         token for token in tokens[marker_start + marker_len : marker_start + marker_len + 3] if token not in STOPWORDS
@@ -259,7 +391,9 @@ def _overlaps(tokens: list[str], marker_start: int, marker_len: int) -> bool:
 
 def _match_marker(tokens: list[str], index: int) -> tuple[tuple[str, ...], bool] | None:
     """Marker starting at `index`, if any: (marker, is_strong)."""
-    for marker in SELF_CORRECTION_MARKERS:
+    for marker in STRONG_CORRECTION_MARKERS:
+        if marker == ("sorry",) and index < SORRY_MIN_WORDS_BEFORE:
+            continue
         if tuple(tokens[index : index + len(marker)]) == marker:
             return marker, True
     for marker in OVERLAP_MARKERS:
@@ -271,9 +405,9 @@ def _match_marker(tokens: list[str], index: int) -> tuple[tuple[str, ...], bool]
 def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
     """Count self-corrections, where the speaker changed their mind mid-sentence.
 
-    Strong markers ("no wait", "or rather", "scratch that"...) always count.
-    The weak marker "I mean" only counts when the words around it overlap,
-    because "I mean" is often just a filler ("I mean, there are many...").
+    Strong markers ("no wait", "or rather", "scratch that", "sorry"...) always count.
+    The weak markers "I mean" and "actually" only count when the words around
+    them overlap, because they are often just filler ("I mean, there are many...").
 
     Markers that follow each other directly count as one correction: "no wait,
     or rather" is one change of mind said with two markers. A chain is judged

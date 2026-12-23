@@ -4,6 +4,8 @@ export type Role = "user" | "admin";
 export type Cefr = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 export type SessionType = "speech" | "roleplay" | "course";
 
+export type SpeechCategory = "fluency" | "grammar" | "vocabulary" | "pronunciation" | "coherence" | "idioms";
+
 export interface User {
   id: string;
   name: string;
@@ -68,6 +70,42 @@ export interface TimedWord {
   prob: number; // 0–1 confidence
 }
 
+export interface FluencyMeasures {
+  wpm: number;
+  fillers: { total: number; counts: Record<string, number> };
+  repetitions: { total: number; examples: string[] };
+  selfCorrections: { total: number; examples: string[] };
+  linkers: {
+    strong: Record<string, number>;
+    weak: Record<string, number>;
+    total_strong: number;
+    total_weak: number;
+  };
+  pauses: {
+    total: number;
+    long_total: number;
+    total_sec: number;
+    longest: number;
+    per_minute: number;
+    examples: { after: string; sec: number }[];
+    all: { at: number; after: string; sec: number }[];
+  };
+  band: { band: number; reasons: string[]; too_short: boolean };
+  feedback?: {
+    band_range: [number, number];
+    cefr: string | null;
+    summary: string;
+    strengths: string[];
+    weaknesses: string[];
+    tips: string[];
+    evidence: {
+      type: string;
+      at: number;
+      text: string;
+    }[];
+  };
+}
+
 export interface Report {
   id: string;
   userId: string;
@@ -86,6 +124,7 @@ export interface Report {
   skills: Record<SkillKey, SkillScore> | null;
   questions: QuestionResult[];
   tips: string[];
+  fluency?: FluencyMeasures;
   /** TOEFL Speaking (new 1–6 scale) split into its three rubric areas */
   toeflDetail?: ToeflDetail | null;
   /** CEFR level for each aspect of spoken language */
@@ -96,8 +135,20 @@ export interface Report {
   feedback?: FeedbackPoint[] | null;
   /** Real transcript with per-word timings (Speech Analyzer). */
   timedWords?: TimedWord[] | null;
+  /** Pronunciation analysis result (for pronunciation-topic reports) */
+  pronunciation?: {
+    score: number;
+    band: string;
+    cefr: Cefr;
+    words: Array<{word: string; expected: string; said: string; ok: boolean}>;
+    errors: Array<{word: string; expected: string; said: string; tip: string}>;
+    summary: string;
+    tips: string[];
+    transcript: string;
+  } | null;
   courseId?: string;
   topicId?: string;
+  category?: SpeechCategory;
 }
 
 export interface Topic {

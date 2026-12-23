@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.transcribe import get_model
-from app.routers import roleplay, speech_analyzer
+from app.routers import pronunciation, roleplay, speech_analyzer
 
 DEFAULT_CORS_ORIGINS = "http://localhost:3000"
 
@@ -38,6 +38,7 @@ app.add_middleware(
 )
 app.include_router(speech_analyzer.router)
 app.include_router(roleplay.router, prefix="/v1/roleplay", tags=["roleplay"])
+app.include_router(pronunciation.router, prefix="/v1", tags=["pronunciation"])
 
 
 @app.get("/health")

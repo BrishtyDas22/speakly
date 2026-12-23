@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LuArrowLeft,
   LuArrowRight,
@@ -28,7 +28,8 @@ import { useQuery, useSearchParam } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
 import { speechApi } from "@/lib/mock/api";
-import type { Recording } from "@/lib/types";
+import { SPEECH_CATEGORIES } from "@/lib/mock/content";
+import type { Recording, SpeechCategory } from "@/lib/types";
 
 interface ActiveTopic {
   topic: string;
@@ -50,8 +51,15 @@ export default function SpeechAnalyzerPage() {
   const [active, setActive] = useState<ActiveTopic | null>(null);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<SpeechCategory>("fluency");
 
   const fromCourse = !!(courseId && topicId);
+
+  // Initialize tab from URL (?tab=grammar) so refresh / back button work.
+  useEffect(() => {
+    const urlTab = new URLSearchParams(window.location.search).get("tab") as SpeechCategory | null;
+    if (urlTab && SPEECH_CATEGORIES.some((c) => c.id === urlTab)) setTab(urlTab);
+  }, []);
 
   /** course topic → that topic; picked id → that topic; otherwise a random one */
   const loadTopic = async (pickedId?: string) => {
@@ -64,13 +72,20 @@ export default function SpeechAnalyzerPage() {
           ? { ...(await speechApi.courseTopic(courseId, topicId)), courseId, topicId }
           : pickedId
             ? await speechApi.topic(pickedId)
-            : await speechApi.randomTopic(active?.topic);
+            : await speechApi.randomTopic(active?.topic, tab);
       setActive(t);
       setPhase("topic");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't load a topic.");
       setPhase("loadError");
     }
+  };
+
+  const selectTab = (id: SpeechCategory) => {
+    setTab(id);
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", id);
+    router.replace(`?${params.toString()}`, { scroll: false });
   };
 
   // Opened from a course topic → skip the start screen.
@@ -88,8 +103,10 @@ export default function SpeechAnalyzerPage() {
         topic: active.topic,
         questions: active.questions,
         recording,
-        courseId: active.courseId,
+                courseId: active.courseId,
         topicId: active.topicId,
+        // The tab decides which feedback the user gets. Course topics keep the default (fluency).
+        category: fromCourse ? undefined : tab,
       });
       router.push(`/app/report/${report.id}?new=1`);
     } catch (e) {
@@ -100,7 +117,14 @@ export default function SpeechAnalyzerPage() {
 
   if (courseId === undefined) return null; // reading URL params
   if (phase === "pick" && !fromCourse)
-    return <TopicPicker onPick={(id) => loadTopic(id)} onRandom={() => loadTopic()} />;
+    return (
+      <TopicPicker
+        onPick={(id) => loadTopic(id)}
+        onRandom={() => loadTopic()}
+        activeTab={tab}
+        onTabChange={selectTab}
+      />
+    );
   if (phase === "loading" || (phase === "pick" && fromCourse)) return <TopicSkeleton />;
   if (phase === "loadError")
     return <ErrorState message={error ?? ""} onRetry={() => (fromCourse ? loadTopic() : setPhase("pick"))} />;
@@ -263,26 +287,92 @@ function SessionRecorder({
   );
 }
 
-/** ~20 topic cards (photo + name + description). Clicking one starts that topic. */
-function TopicPicker({ onPick, onRandom }: { onPick: (id: string) => void; onRandom: () => void }) {
-  const { data, loading, error, reload } = useQuery(() => speechApi.topics(), []);
+/** Tabbed practice hub: each tab holds practice topics with 3 descriptive questions. */
+function TopicPicker({
+  onPick,
+  onRandom,
+  activeTab,
+  onTabChange,
+}: {
+  onPick: (id: string) => void;
+  onRandom: () => void;
+  activeTab: SpeechCategory;
+  onTabChange: (id: SpeechCategory) => void;
+}) {
+  const { data, loading, error, reload } = useQuery(() => speechApi.topics(activeTab), [activeTab]);
   const [q, setQ] = useState("");
+  const activeCategory = SPEECH_CATEGORIES.find((c) => c.id === activeTab);
   const list = (data ?? []).filter((t) =>
     (t.topic + " " + t.description).toLowerCase().includes(q.trim().toLowerCase()),
   );
+
+  const activeIndex = SPEECH_CATEGORIES.findIndex((c) => c.id === activeTab);
 
   return (
     <div>
       <PageHeader
         eyebrow="Speech Analyzer"
         title="Choose a topic"
-        subtitle="Pick a topic, answer all its questions in one recording and get your IELTS-style report."
+        subtitle="Pick a practice area and a topic, answer all 3 questions in one recording."
         actions={
           <Button variant="secondary" size="sm" onClick={onRandom}>
             <LuShuffle className="size-3.5" /> Random topic
           </Button>
         }
       />
+
+      {/* Tab bar: keyboard accessible, horizontally scrollable on mobile */}
+      <nav
+        aria-label="Practice area"
+        className="mb-5 flex items-center gap-1 overflow-x-auto scrollbar-hide pb-1"
+      >
+        {SPEECH_CATEGORIES.map((cat, i) => {
+          const isActive = activeTab === cat.id;
+          return (
+            <button
+              key={cat.id}
+              role="tab"
+              aria-selected={isActive}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => onTabChange(cat.id)}
+              onKeyDown={(e) => {
+                const last = SPEECH_CATEGORIES.length - 1;
+                let next = activeIndex;
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  next = Math.min(activeIndex + 1, last);
+                } else if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  next = Math.max(activeIndex - 1, 0);
+                } else if (e.key === "Home") {
+                  e.preventDefault();
+                  next = 0;
+                } else if (e.key === "End") {
+                  e.preventDefault();
+                  next = last;
+                } else {
+                  return;
+                }
+                const el =
+                  e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[next];
+                el?.focus();
+                onTabChange(SPEECH_CATEGORIES[next].id);
+              }}
+              className={cn(
+                "shrink-0 whitespace-nowrap px-4 py-2 rounded-lg font-medium text-[13px] transition",
+                isActive
+                  ? "bg-brand-50 text-brand-700 ring-1 ring-brand-600"
+                  : "text-ink-soft hover:text-ink hover:bg-ink/5",
+              )}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {activeCategory && <p className="mb-4 text-[13px] text-ink-soft">{activeCategory.description}</p>}
+
       <div className="relative mb-5 max-w-sm">
         <LuSearch className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
         <input
@@ -302,7 +392,9 @@ function TopicPicker({ onPick, onRandom }: { onPick: (id: string) => void; onRan
       )}
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && list.length === 0 && (
-        <p className="py-12 text-center text-[13px] text-ink-soft">No topics match “{q}”.</p>
+        <p className="py-12 text-center text-[13px] text-ink-soft">
+          No topics match “{q}” in {activeCategory?.label.toLowerCase()}.
+        </p>
       )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
