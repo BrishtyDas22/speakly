@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Monorepo: trace files from the repo root, not only apps/web.
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  // The course AI (Create my course) can take over 30 seconds, the default proxy limit.
+  experimental: { proxyTimeout: 120_000 },
   // Role Play: the browser reaches the Role Play backend through this proxy.
   async rewrites() {
     const api = process.env.ROLEPLAY_API_URL ?? "http://127.0.0.1:4000";
