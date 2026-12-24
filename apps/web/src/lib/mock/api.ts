@@ -7,7 +7,19 @@
  *   - "Reset demo data" in the sidebar footer restores the seed
  */
 import { ieltsToCefr, roundBand } from "../level";
-import type { Cefr, Course, Lesson, Recording, Report, RoleplayChat, Team, TimedWord, User } from "../types";
+import type {
+  Cefr,
+  Course,
+  FluencyMeasures,
+  Lesson,
+  Recording,
+  Report,
+  RoleplayChat,
+  SpeechCategory,
+  Team,
+  TimedWord,
+  User,
+} from "../types";
 import {
   AI_ACKS,
   genericScenario,
@@ -145,89 +157,14 @@ export const userApi = {
 
 // ---------- speech analyzer ----------
 
-export const speechApi = {
-  /** All Speech Analyzer topics for the topic picker. */
-  topics: () =>
-    call(
-      () =>
-        SPEECH_TOPICS.map(({ id, topic, description, image, questions }) => ({
-          id,
-          topic,
-          description,
-          image,
-          count: questions.length,
-        })),
-      350,
-    ),
-  topic: (id: string) =>
-    call(() => {
-      const t = SPEECH_TOPICS.find((x) => x.id === id);
-      if (!t) throw new Error("This topic could not be found.");
-      return { topic: t.topic, questions: t.questions };
-    }, 600),
-  randomTopic: (exclude?: string) =>
-    call(() => {
-      const pool = SPEECH_TOPICS.filter((t) => t.topic !== exclude);
-      const t = pool[Math.floor(Math.random() * pool.length)];
-      return { topic: t.topic, questions: t.questions };
-    }, 900),
-  courseTopic: (courseId: string, topicId: string) =>
-    call(() => {
-      const c = getDb().courses.find((x) => x.id === courseId);
-      const t = c?.lessons.flatMap((l) => l.topics).find((x) => x.id === topicId);
-      if (!c || !t) throw new Error("This course topic could not be found.");
-      return { topic: t.title, questions: t.questions, courseName: c.name };
-    }),
-  submit: async (input: {
-    userId: string;
-    topic: string;
-    questions: string[];
-    recording: Recording;
-    courseId?: string;
-    topicId?: string;
-  }) => {
-    const transcript = await transcribeRecording(input.recording);
-    const db = getDb();
-    const report: Report = {
-      id: uid("r"),
-      userId: input.userId,
-      type: input.courseId ? "course" : "speech",
-      topic: input.topic,
-      date: new Date().toISOString(),
-      durationSec: transcript.duration,
-      xp: 0,
-      audio: { url: input.recording.url, durationSec: transcript.duration },
-      level: null,
-      ielts: null,
-      toefl: null,
-      criteria: null,
-      skills: null,
-      questions: input.questions.map((q) => ({
-        question: q,
-        answered: true,
-        audioUrl: null,
-        durationSec: 0,
-        transcript: [],
-      })),
-      tips: [],
-      timedWords: transcript.words,
-      toeflDetail: null,
-      cefrDetail: null,
-      fixes: null,
-      feedback: null,
-      courseId: input.courseId,
-      topicId: input.topicId,
-    };
-    db.reports.push(report);
-    saveDb();
-    return report;
-  },
-};
+// ---------- speech analyzer ----------
 
-/** Upload a recording to the AI service and get back the real transcript. */
-async function transcribeRecording(recording: Recording): Promise<{ words: TimedWord[]; duration: number }> {
-  const baseUrl = process.env.NEXT_PUBLIC_AI_URL;
-  if (!baseUrl) throw new Error("The AI service URL is not set (NEXT_PUBLIC_AI_URL).");
+/**
+ * Sends a recording to our API and returns the parsed JSON.
+ * Reads the reply as text first: if the reply is not JSON (for example a Next.js error page),
+ * the user sees a clear message instead of "Unexpected token".
+ */
+async function postAudio<T>(url: string, recording: Recording): Promise<T> {
   if (!recording.url) throw new Error("There's no audio to analyse. Please record your answer first.");
 
   let blob: Blob;
@@ -240,19 +177,196 @@ async function transcribeRecording(recording: Recording): Promise<{ words: Timed
   let response: Response;
   try {
     const form = new FormData();
-    form.append("file", blob, "recording.webm");
-    response = await fetch(`${baseUrl.replace(/\/$/, "")}/speech/transcribe`, { method: "POST", body: form });
+    form.append("audio", blob, "recording.webm");
+    response = await fetch(url, { method: "POST", body: form, credentials: "same-origin" });
   } catch {
-    throw new Error("We couldn't reach the AI service. Please try again.");
+    throw new Error("We couldn't reach the server. Please try again.");
   }
 
-  if (!response.ok) throw new Error("The AI service could not analyse your recording. Please try again.");
+  const raw = await response.text();
+  let data: unknown = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch {
+    throw new Error(`The server sent an unexpected reply (status ${response.status}). Please try again.`);
+  }
 
-  const data = (await response.json()) as { words?: TimedWord[]; duration?: number };
-  const words = data.words ?? [];
+  if (!response.ok) {
+    const body = data as { error?: { message?: string }; message?: string | string[] } | null;
+    const message = body?.error?.message ?? (typeof body?.message === "string" ? body.message : undefined);
+    throw new Error(message ?? "The analysis failed. Please try again.");
+  }
+  return data as T;
+}
+
+interface TranscriptData {
+  words?: TimedWord[];
+  duration?: number;
+  text?: string;
+}
+
+/** What the pronunciation endpoint returns (the result is also under `pronunciation`). */
+type PronunciationReply = { transcript?: TranscriptData; pronunciation?: Report["pronunciation"] } & Record<
+  string,
+  unknown
+>;
+
+export const speechApi = {
+  /** All Speech Analyzer topics for the topic picker, optionally filtered by category. */
+  topics: (category?: SpeechCategory) =>
+    call(() => {
+      const list = category ? SPEECH_TOPICS.filter((t) => t.category === category) : SPEECH_TOPICS;
+      return list.map(({ id, topic, description, image, questions, category }) => ({
+        id,
+        topic,
+        description,
+        image,
+        category,
+        count: questions.length,
+      }));
+    }, 350),
+  topic: (id: string) =>
+    call(() => {
+      const t = SPEECH_TOPICS.find((x) => x.id === id);
+      if (!t) throw new Error("This topic could not be found.");
+      return { topic: t.topic, questions: t.questions };
+    }, 600),
+  randomTopic: (exclude?: string, category?: SpeechCategory) =>
+    call(() => {
+      const pool = SPEECH_TOPICS.filter((t) => (category ? t.category === category : true) && t.topic !== exclude);
+      const targetPool = pool.length > 0 ? pool : SPEECH_TOPICS.filter((t) => t.topic !== exclude);
+      const t = targetPool[Math.floor(Math.random() * targetPool.length)];
+      return { topic: t.topic, questions: t.questions };
+    }, 900),
+  courseTopic: (courseId: string, topicId: string) =>
+    call(() => {
+      const c = getDb().courses.find((x) => x.id === courseId);
+      const t = c?.lessons.flatMap((l) => l.topics).find((x) => x.id === topicId);
+      if (!c || !t) throw new Error("This course topic could not be found.");
+      return { topic: t.title, questions: t.questions, courseName: c.name };
+    }),
+
+  /**
+   * One tab = one kind of feedback. The tab (`category`) decides the endpoint:
+   *   pronunciation -> /api/speech/pronunciation  (only pronunciation feedback)
+   *   everything else -> /api/speech/analyze      (fluency feedback only for "fluency" or a course topic)
+   * Feedback of one tab is never stored in the report of another tab.
+   */
+  submit: async (input: {
+    userId: string;
+    topic: string;
+    questions: string[];
+    recording: Recording;
+    courseId?: string;
+    topicId?: string;
+    category?: SpeechCategory;
+  }) => {
+    const usePronunciation = input.category === "pronunciation";
+    const keepFluency = !input.category || input.category === "fluency";
+
+    const base = {
+      id: uid("r"),
+      userId: input.userId,
+      type: (input.courseId ? "course" : "speech") as Report["type"],
+      topic: input.topic,
+      date: new Date().toISOString(),
+      xp: 0,
+      ielts: null,
+      toefl: null,
+      criteria: null,
+      skills: null,
+      questions: input.questions.map((q) => ({
+        question: q,
+        answered: true,
+        audioUrl: null,
+        durationSec: 0,
+        transcript: [],
+      })),
+      courseId: input.courseId,
+      topicId: input.topicId,
+      category: input.category,
+    };
+
+    if (usePronunciation) {
+      const data = await postAudio<PronunciationReply>("/api/speech/pronunciation", input.recording);
+      const result = (data.pronunciation ?? data) as NonNullable<Report["pronunciation"]>;
+      const words = data.transcript?.words ?? [];
+      if (words.length === 0) throw new Error("We couldn't hear any speech in your recording. Please try again.");
+      const duration = data.transcript?.duration ?? input.recording.durationSec;
+      const r = result as { cefr?: string; band?: string; tips?: string[] };
+
+      const report: Report = {
+        ...base,
+        durationSec: duration,
+        audio: { url: input.recording.url, durationSec: duration },
+        level: (r.cefr ?? r.band ?? null) as Cefr | null,
+        tips: r.tips ?? [],
+        pronunciation: result,
+        timedWords: words,
+        toeflDetail: null,
+        cefrDetail: null,
+        fixes: null,
+        feedback: null,
+      };
+      const db = getDb();
+      db.reports.push(report);
+      saveDb();
+      return report;
+    }
+
+    const transcript = await transcribeRecording(input.recording);
+    const report: Report = {
+      ...base,
+      durationSec: transcript.duration,
+      audio: { url: input.recording.url, durationSec: transcript.duration },
+      level: null,
+      tips: keepFluency ? fluencyLines(transcript.fluency) : [],
+      fluency: keepFluency ? (transcript.fluency ?? undefined) : undefined,
+      timedWords: transcript.words,
+      toeflDetail: null,
+      cefrDetail: null,
+      fixes: null,
+      feedback: null,
+    };
+    const db = getDb();
+    db.reports.push(report);
+    saveDb();
+    return report;
+  },
+};
+
+/** Plain lines for the report's tips list, until the report page has its own fluency section. */
+function fluencyLines(f: FluencyMeasures | null): string[] {
+  if (!f) return [];
+  const fillers = Object.entries(f.fillers.counts)
+    .map(([word, n]) => `${word} x${n}`)
+    .join(", ");
+  return [
+    f.band.too_short ? "Fluency band: speech too short to score" : `Fluency band: ${f.band.band}`,
+    `Pauses: ${f.pauses.total} (${f.pauses.long_total} long), longest ${f.pauses.longest}s`,
+    `Speaking pace: ${f.wpm} words per minute`,
+    `Filler words: ${f.fillers.total}${fillers ? ` (${fillers})` : ""}`,
+    `Repeated words or phrases: ${f.repetitions.total}`,
+    `Self-corrections: ${f.selfCorrections.total}`,
+    `Linking words: ${f.linkers.total_strong} strong, ${f.linkers.total_weak} basic`,
+  ];
+}
+
+/** Sends the recording to our API (which forwards it to the AI service). Returns the transcript and fluency measures. */
+async function transcribeRecording(
+  recording: Recording,
+): Promise<{ words: TimedWord[]; duration: number; fluency: FluencyMeasures | null }> {
+  const data = await postAudio<{ transcript?: TranscriptData; fluency?: FluencyMeasures }>(
+    "/api/speech/analyze",
+    recording,
+  );
+  const words = data.transcript?.words ?? [];
   if (words.length === 0) throw new Error("We couldn't hear any speech in your recording. Please try again.");
-
-  return { words, duration: data.duration ?? recording.durationSec };
+  return {
+    words,
+    duration: data.transcript?.duration ?? recording.durationSec,
+    fluency: data.fluency ?? null,
+  };
 }
 
 // ---------- role play ----------
