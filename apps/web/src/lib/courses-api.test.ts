@@ -11,7 +11,11 @@ const reply = (status: number, body?: unknown) =>
     }),
   );
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 describe("request", () => {
   it("returns the JSON of a successful call", async () => {
@@ -34,6 +38,20 @@ describe("request", () => {
     await expect(request("POST", "/admin/courses", {})).rejects.toThrow("name must be text. lessons must be a list.");
   });
 
+  it("throws the message of the login part's error format", async () => {
+    reply(403, { error: { code: "forbidden", message: "You do not have access to this." } });
+    await expect(request("GET", "/admin/courses")).rejects.toThrow("You do not have access to this.");
+  });
+
+  it("calls the same-origin /api path and sends the login cookie", async () => {
+    reply(200, []);
+    await request("GET", "/admin/courses");
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/courses",
+      expect.objectContaining({ method: "GET", credentials: "same-origin" }) as unknown,
+    );
+  });
+
   it("falls back to a friendly message when the error has no body", async () => {
     reply(500);
     await expect(request("GET", "/admin/courses")).rejects.toThrow("Something went wrong. Please try again.");
@@ -48,12 +66,29 @@ describe("request", () => {
     reply(200, {});
     await request("POST", "/x", { a: 1 }, true);
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining("/x"),
+      "/api/x",
       expect.objectContaining({
         method: "POST",
         keepalive: true,
         body: '{"a":1}',
         headers: { "Content-Type": "application/json" },
+      }) as unknown,
+    );
+  });
+});
+
+describe("admin AI builder", () => {
+  it("with the real API on, sends the message and the draft on screen to the AI draft route", async () => {
+    vi.stubEnv("NEXT_PUBLIC_COURSES_API", "real");
+    vi.resetModules();
+    const { courseAdminApi } = await import("./courses-api");
+    reply(200, { reply: "Done.", draft: null });
+    await expect(courseAdminApi.aiBuild("add a lesson", null)).resolves.toEqual({ reply: "Done.", draft: null });
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/courses/ai/draft",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ prompt: "add a lesson", draft: null }),
       }) as unknown,
     );
   });

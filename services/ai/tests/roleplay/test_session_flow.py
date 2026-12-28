@@ -99,3 +99,23 @@ def test_opening_prompt_carries_a_variety_angle():
     text = prompts.start_surprise(seed, "B1", prompts.ANGLES[0])
     assert prompts.ANGLES[0] in text
     assert "For variety" not in prompts.start_surprise(seed, "B1")
+
+
+def test_continue_after_question_5_gives_short_bonus_questions(client_for):
+    # Bonus questions (position > total_turns) are "extra": no depth rule, so they are type "short".
+    e = make_engine(FakeProvider(next_payload("ok", False)))
+    body = next_body("It was nice and I would do it again", 4.0, turn_index=5, is_last_turn=False, force_advance=True)
+    body["current_question"] = {"text": "What did you enjoy most?", "type": "short", "min_seconds": None}
+    r = post(client_for, e, body).json()
+    assert r["decision"] == "next"
+    assert r["stage"] == "extra"
+    assert (r["question"]["type"], r["question"]["min_seconds"]) == ("short", None)
+
+
+def test_bonus_question_is_never_nudged_and_uses_a_static_fallback(client_for):
+    e = make_engine(FakeProvider(next_payload("too_short", False, nxt=None)))
+    body = next_body("yes", 1.0, turn_index=7, force_advance=True)
+    body["current_question"] = {"text": "Bonus question?", "type": "short", "min_seconds": None}
+    r = post(client_for, e, body).json()
+    assert r["decision"] == "next" and r["stage"] == "extra"
+    assert r["question"]["text"]

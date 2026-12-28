@@ -261,12 +261,34 @@ model Lesson {
   videoUrl   String?
   /// Title shown above the video ("Watch first: ..."). Empty means the lesson title is used.
   videoTitle String?
+  /// Written explanation shown with the lesson (plain text, blank line = new paragraph). Empty means none.
+  notes      String?
 
   course        Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
   topics        LessonTopic[]
   videoProgress LessonVideoProgress[]
+  gapExercise   LessonGapExercise?
+  wordPractice  LessonWordPractice?
 
   @@unique([courseId, position])
+}
+
+/// A fill-in-the-gaps exercise of a lesson (one per lesson). The text has each gap written as
+/// [right|wrong|wrong], with the right answer first. The web app shuffles the options.
+model LessonGapExercise {
+  lessonId String @id
+  text     String
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
+
+/// The words of a lesson's word practice (one list per lesson): the learner gets the words and
+/// gives a short speech that uses them.
+model LessonWordPractice {
+  lessonId String   @id
+  words    String[]
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 }
 
 /// How far a learner watched a lesson video. One row per user, lesson and video,
@@ -458,11 +480,19 @@ enum RoleplaySessionStatus {
   abandoned
 }
 
-/// warm_up = main questions 1-2, explanation = 3-4, ending = 5.
+/// warm_up = main questions 1-2, explanation = 3-4, ending = 5, extra = bonus questions after the learner chose to continue.
 enum RoleplayStage {
   warm_up
   explanation
   ending
+  extra
+}
+
+/// core = the 5 required questions, checkpoint = waiting for "continue or end?", extended = bonus questions until the learner ends.
+enum RoleplayPhase {
+  core
+  checkpoint
+  extended
 }
 
 /// explain needs an answer plus a reason and a minimum speaking time; short does not.
@@ -524,6 +554,11 @@ model RoleplaySession {
   totalTurns     Int                   @default(5)
   turnsCompleted Int                   @default(0)
   status         RoleplaySessionStatus @default(active)
+  phase          RoleplayPhase         @default(core)
+  /// Set when the 5 required questions are done: the system's target for the learner is met.
+  coreCompletedAt DateTime?
+  /// How many times the checkpoint answer was not understood (after 2 the learner must use the buttons).
+  checkpointTries Int                  @default(0)
   /// The finished report (scores come from the assessment service).
   report         Json?
   createdAt      DateTime              @default(now())

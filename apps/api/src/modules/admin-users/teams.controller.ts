@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { RequireRole } from "../auth/require-role";
 import { parseTeamInput } from "./team-input";
 import { TeamsService } from "./teams.service";
 
-// TODO(auth): guard with the admin role once the auth module exists.
+@RequireRole("admin")
 @Controller("admin/teams")
 export class TeamsController {
   constructor(private readonly teams: TeamsService) {}

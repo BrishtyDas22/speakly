@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 
 Listener = Literal["client", "manager", "colleague", "friend"]
 QuestionType = Literal["explain", "short"]
-Stage = Literal["warm_up", "explanation", "ending"]
+Stage = Literal["warm_up", "explanation", "ending", "extra"]
 AnswerQuality = Literal["ok", "too_short", "no_reason", "off_topic", "unintelligible"]
 
 LISTENERS = ("client", "manager", "colleague", "friend")
@@ -184,3 +184,114 @@ class LLMNext(LLMOut):
     reaction: str = ""
     nudge: LLMNudge = Field(default_factory=LLMNudge)
     next_question: LLMQuestion | None = None
+
+
+# ---------- report feedback: one call for a whole session ----------
+class AnsweredQuestion(BaseModel):
+    position: int = Field(ge=1)
+    question: str
+    hint: str = ""
+    answer: str
+
+
+class FeedbackRequest(BaseModel):
+    answers: list[AnsweredQuestion] = Field(min_length=1, max_length=30)  # 5 required plus bonus questions
+
+
+class FeedbackItem(LLMOut):
+    position: int
+    shortfall: str = ""
+    improve: str = ""
+    example: str = ""
+
+
+class LLMFeedback(LLMOut):
+    items: list[FeedbackItem]
+
+
+class FeedbackResponse(BaseModel):
+    items: list[FeedbackItem]
+    provider: str
+
+
+class Correction(BaseModel):
+    id: int
+    said: str = Field(min_length=1, max_length=600)
+    corrected: str = Field(min_length=1, max_length=600)
+
+
+class GrammarRequest(BaseModel):
+    level: str = Field(default="B1", pattern=r"^[ABC][12]$")
+    items: list[Correction] = Field(min_length=1, max_length=12)
+
+
+class Drill(LLMOut):
+    sentence: str
+    answer: str
+    hint: str = ""
+
+
+class GrammarLesson(LLMOut):
+    id: int
+    valid: bool = False
+    better: str = ""  # the right correction, when the program's is wrong but there is a real mistake
+    note: str = ""  # why there is nothing to learn, when there is no real mistake
+    rule: str = ""
+    explanation: str = ""
+    examples: list[str] = Field(default_factory=list)
+    drills: list[Drill] = Field(default_factory=list)
+
+
+class LLMGrammar(LLMOut):
+    items: list[GrammarLesson]
+
+
+class GrammarResponse(BaseModel):
+    items: list[GrammarLesson]
+    provider: str
+
+
+class RepeatedWord(BaseModel):
+    word: str = Field(min_length=1, max_length=30)
+    sentences: list[str] = Field(max_length=4)
+
+
+class AlternativesRequest(BaseModel):
+    level: str = Field(default="B1", pattern=r"^[ABC][12]$")
+    words: list[RepeatedWord] = Field(min_length=1, max_length=18)
+
+
+class Alternative(LLMOut):
+    word: str
+    example: str = ""
+
+
+class WordAlternatives(LLMOut):
+    word: str
+    alternatives: list[Alternative] = Field(default_factory=list)
+
+
+class LLMAlternatives(LLMOut):
+    items: list[WordAlternatives]
+
+
+class AlternativesResponse(BaseModel):
+    items: list[WordAlternatives]
+    provider: str
+
+
+class WordRequest(BaseModel):
+    word: str = Field(min_length=1, max_length=30, pattern=r"^[A-Za-z][A-Za-z'-]*$")
+
+
+class LLMWord(LLMOut):
+    say: str = ""
+    meaning: str
+    example: str = ""
+
+
+class WordResponse(BaseModel):
+    word: str
+    say: str
+    meaning: str
+    example: str

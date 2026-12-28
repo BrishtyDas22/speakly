@@ -18,7 +18,7 @@ import {
 } from "./content";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
-import { answerRealChat, createRealChat, ROLEPLAY_REAL } from "../roleplay-api";
+import { answerRealChat, checkpointRealChat, createRealChat, finishRealChat, ROLEPLAY_REAL } from "../roleplay-api";
 import { retryToApi, SPEECH_REAL, submitToApi } from "../speech-api";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -94,37 +94,6 @@ function currentBand(userId: string) {
   const s = scored(userId);
   return s.length ? s[s.length - 1].ielts! : 5;
 }
-
-// ---------- auth ----------
-
-export const authApi = {
-  login: (email: string, password: string) =>
-    call(() => {
-      if (!password) throw new Error("Please enter your password.");
-      const u = getDb().users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-      if (!u) throw new Error("No account found with this email.");
-      return u;
-    }, 600),
-  signup: (name: string, email: string, password: string) =>
-    call(() => {
-      const db = getDb();
-      if (password.length < 6) throw new Error("Password must be at least 6 characters.");
-      if (db.users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase()))
-        throw new Error("An account with this email already exists.");
-      const user: User = {
-        id: uid("u"),
-        name: name.trim(),
-        email: email.trim(),
-        role: "user",
-        teamId: null,
-        joinedAt: new Date().toISOString(),
-        avatarColor: "#7f4fff",
-      };
-      db.users.push(user);
-      saveDb();
-      return user;
-    }, 700),
-};
 
 // ---------- user: dashboard, profile, reports ----------
 
@@ -303,6 +272,27 @@ async function transcribeRecording(recording: Recording): Promise<{ words: Timed
 
 // ---------- role play ----------
 
+/** Demo mode: what the AI asks after the required questions, and its bonus questions. */
+const MOCK_CHECKPOINT_TEXT =
+  "You've completed all the main questions. Would you like to keep practising with a few more questions, or end here?";
+const MOCK_BONUS_QUESTIONS = [
+  "What else comes to your mind about this topic?",
+  "Is there anything you would do differently next time?",
+  "What was the hardest part for you?",
+  "What advice would you give to a friend in this situation?",
+  "What do you enjoy most about it?",
+  "How has this changed over the years?",
+];
+
+/** Demo mode: a tiny version of the backend's checkpoint rule. */
+function mockCheckpointChoice(said: string): "continue" | "end" | "unclear" {
+  const t = said.toLowerCase();
+  if (/\b(don'?t|do not|not)\s+(want\s+to\s+)?(stop|end|finish|finished|quit|done|enough)\b/.test(t)) return "continue";
+  if (/\b(end|stop|finish|done|enough|no|nope|that'?s all)\b/.test(t)) return "end";
+  if (/\b(continue|keep going|more|yes|yeah|sure|ok|okay|go on)\b/.test(t)) return "continue";
+  return "unclear";
+}
+
 export const roleplayApi = {
   list: (userId: string) =>
     call(
@@ -361,6 +351,24 @@ export const roleplayApi = {
           if (!chat || chat.ended) throw new Error("This chat has already ended.");
           const s = findScenario(chat.scenario);
           const i = chat.answeredCount;
+          if (chat.phase === "extended") {
+            const n = (chat.bonusCount ?? 1) + 1;
+            chat.messages.push({
+              id: uid("m"),
+              from: "user",
+              audioUrl: rec.url,
+              durationSec: rec.durationSec,
+              transcript: rec.transcript || templateToText(s.answers[i % s.answers.length]),
+            });
+            chat.bonusCount = n;
+            chat.messages.push({
+              id: uid("m"),
+              from: "ai",
+              text: `${AI_ACKS[n % AI_ACKS.length]} ${MOCK_BONUS_QUESTIONS[(n - 1) % MOCK_BONUS_QUESTIONS.length]}`,
+            });
+            saveDb();
+            return chat;
+          }
           chat.messages.push({
             id: uid("m"),
             from: "user",
@@ -378,47 +386,103 @@ export const roleplayApi = {
               text: `${AI_ACKS[i % AI_ACKS.length]} ${chat.questions[i + 1]}`,
             });
           } else {
-            chat.messages.push({
-              id: uid("m"),
-              from: "ai",
-              text: "Thank you — that's all my questions! Let me put your feedback together.",
-            });
+            chat.phase = "checkpoint";
+            chat.checkpointVoice = true;
+            chat.messages.push({ id: uid("m"), from: "ai", text: MOCK_CHECKPOINT_TEXT });
           }
           saveDb();
           return chat;
         }, 1300),
-  end: (chatId: string) =>
-    call(() => {
-      const db = getDb();
-      const chat = db.chats.find((x) => x.id === chatId);
-      if (!chat) throw new Error("Chat not found.");
-      if (chat.reportId) return db.reports.find((r) => r.id === chat.reportId)!;
-      const s = findScenario(chat.scenario);
-      const audio = chat.questions.map((_, i) => {
-        const m = chat.messages.find((x) => x.from === "user" && x.questionIndex === i);
-        return { url: m?.audioUrl ?? null, durationSec: m?.durationSec ?? 0 };
-      });
-      const report = makeReport({
-        rng: Math.random,
-        id: uid("r"),
-        userId: chat.userId,
-        type: "roleplay",
-        topic: chat.scenario,
-        date: new Date().toISOString(),
-        band: Math.min(8.5, currentBand(chat.userId) + 0.25),
-        questions: chat.questions,
-        answered: chat.questions.map((_, i) => i < chat.answeredCount),
-        templates: s.answers,
-        samples: chat.sampleAnswers,
-        audio,
-      });
-      db.reports.push(report);
-      chat.ended = true;
-      chat.reportId = report.id;
-      saveDb();
-      return report;
-    }, 3600),
+  /** After the required questions: continue (bonus questions) or end. By button (`choice`) or by voice (`rec`). */
+  checkpoint: (chatId: string, input: { choice: "continue" | "end" } | { rec: Recording }) =>
+    ROLEPLAY_REAL
+      ? checkpointRealChat(chatId, input)
+      : call(() => {
+          const chat = getDb().chats.find((x) => x.id === chatId);
+          if (!chat || chat.ended) throw new Error("This chat has already ended.");
+          const said = "rec" in input ? (input.rec.transcript ?? "") : "";
+          const choice = "choice" in input ? input.choice : mockCheckpointChoice(said);
+          if ("rec" in input) {
+            chat.messages.push({
+              id: uid("m"),
+              from: "user",
+              audioUrl: input.rec.url,
+              durationSec: input.rec.durationSec,
+              transcript: said || "(no speech recognised)",
+            });
+          } else {
+            chat.messages.push({
+              id: uid("m"),
+              from: "user",
+              kind: "choice",
+              transcript: input.choice === "continue" ? "Continue" : "End chat",
+            });
+          }
+          if (choice === "continue") {
+            chat.phase = "extended";
+            chat.checkpointVoice = undefined;
+            chat.bonusCount = 1;
+            chat.messages.push({
+              id: uid("m"),
+              from: "ai",
+              text: `Great, let's keep going! ${MOCK_BONUS_QUESTIONS[0]}`,
+            });
+          } else if (choice === "end") {
+            chat.autoEnd = true;
+            chat.messages.push({
+              id: uid("m"),
+              from: "ai",
+              text: "Thank you for practising with me! Let me put your feedback together.",
+            });
+          } else {
+            chat.checkpointVoice = false;
+            chat.messages.push({
+              id: uid("m"),
+              from: "ai",
+              text: "Sorry, I didn't catch that. Please use the buttons: Continue or End chat.",
+            });
+          }
+          saveDb();
+          return JSON.parse(JSON.stringify(chat)) as RoleplayChat;
+        }, 900),
+  end: async (chatId: string) => {
+    // Real backend: a chat whose required questions are done is ended there too, so its assessment and report start.
+    if (ROLEPLAY_REAL && getDb().chats.find((x) => x.id === chatId)?.phase) await finishRealChat(chatId);
+    return endMockReport(chatId);
+  },
 };
+
+const endMockReport = (chatId: string) =>
+  call(() => {
+    const db = getDb();
+    const chat = db.chats.find((x) => x.id === chatId);
+    if (!chat) throw new Error("Chat not found.");
+    if (chat.reportId) return db.reports.find((r) => r.id === chat.reportId)!;
+    const s = findScenario(chat.scenario);
+    const audio = chat.questions.map((_, i) => {
+      const m = chat.messages.find((x) => x.from === "user" && x.questionIndex === i);
+      return { url: m?.audioUrl ?? null, durationSec: m?.durationSec ?? 0 };
+    });
+    const report = makeReport({
+      rng: Math.random,
+      id: uid("r"),
+      userId: chat.userId,
+      type: "roleplay",
+      topic: chat.scenario,
+      date: new Date().toISOString(),
+      band: Math.min(8.5, currentBand(chat.userId) + 0.25),
+      questions: chat.questions,
+      answered: chat.questions.map((_, i) => i < chat.answeredCount),
+      templates: s.answers,
+      samples: chat.sampleAnswers,
+      audio,
+    });
+    db.reports.push(report);
+    chat.ended = true;
+    chat.reportId = report.id;
+    saveDb();
+    return report;
+  }, 3600);
 
 // ---------- courses (user side) ----------
 
@@ -472,6 +536,9 @@ function cloneLessons(lessons: Lesson[]): Lesson[] {
     id: uid("l"),
     title: l.title,
     video: l.video,
+    notes: l.notes,
+    gapExercise: l.gapExercise,
+    words: l.words,
     topics: l.topics.map((t) => ({ id: uid("t"), title: t.title, questions: [...t.questions] })),
   }));
 }

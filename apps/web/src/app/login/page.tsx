@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LuArrowRight, LuShieldCheck, LuUser } from "react-icons/lu";
+import { LuArrowRight } from "react-icons/lu";
 import { AuthLayout } from "@/components/auth-layout";
 import { Button, inputClass } from "@/components/ui/primitives";
+import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
-import { DEMO_ADMIN_EMAIL, DEMO_USER_EMAIL } from "@/lib/mock/seed";
 
 export default function LoginPage() {
   const { login, user, ready } = useAuth();
@@ -16,10 +16,23 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (ready && user) router.replace(homeFor(user));
   }, [ready, user, router]);
+
+  const forgot = async () => {
+    setError(null);
+    setNotice(null);
+    if (!email.trim()) return setError("Enter your email first, then choose Forgot password.");
+    try {
+      await api("/auth/password/forgot", { method: "POST", body: { email } });
+      setNotice(`If an account exists for ${email.trim()}, we've sent a password reset link.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,12 +45,6 @@ export default function LoginPage() {
       setError(err instanceof Error ? err.message : "Login failed.");
       setLoading(false);
     }
-  };
-
-  const fill = (e: string) => {
-    setEmail(e);
-    setPassword("demo1234");
-    setError(null);
   };
 
   return (
@@ -59,7 +66,12 @@ export default function LoginPage() {
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-sm font-semibold">Password</span>
+          <span className="mb-1.5 flex items-center justify-between text-sm font-semibold">
+            Password
+            <button type="button" onClick={forgot} className="font-semibold text-brand-700 hover:underline">
+              Forgot password?
+            </button>
+          </span>
           <input
             type="password"
             required
@@ -70,6 +82,14 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        {notice && (
+          <p
+            role="status"
+            className="rounded-xl bg-brand-50 px-3.5 py-2.5 text-sm font-medium text-brand-700 ring-1 ring-brand-100"
+          >
+            {notice}
+          </p>
+        )}
         {error && (
           <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700 ring-1 ring-rose-100">
             {error}
@@ -86,24 +106,6 @@ export default function LoginPage() {
           Create an account
         </Link>
       </p>
-
-      <div className="mt-10 rounded-2xl border border-dashed border-ink/15 p-4">
-        <p className="mb-3 text-xs font-semibold tracking-wide text-ink-faint uppercase">Demo accounts (mock data)</p>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => fill(DEMO_USER_EMAIL)}
-            className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-left text-sm font-semibold shadow-soft ring-1 ring-ink/5 hover:ring-brand-300"
-          >
-            <LuUser className="size-4 text-brand-600" /> User
-          </button>
-          <button
-            onClick={() => fill(DEMO_ADMIN_EMAIL)}
-            className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-left text-sm font-semibold shadow-soft ring-1 ring-ink/5 hover:ring-brand-300"
-          >
-            <LuShieldCheck className="size-4 text-ink" /> Admin
-          </button>
-        </div>
-      </div>
     </AuthLayout>
   );
 }

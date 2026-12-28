@@ -1,31 +1,35 @@
 // Courses: the real API (apps/api/src/modules/courses) or the mock data.
 // Off by default, like Role Play. Put NEXT_PUBLIC_COURSES_API=real in .env.local to use the API.
 import { listTeamsAction, listUsers } from "./admin-api";
-import { adminApi, courseApi as mockCourseApi, type CourseProgress } from "./mock/api";
+import { adminApi, courseApi as mockCourseApi, type CourseDraft, type CourseProgress } from "./mock/api";
 import type { Course, Lesson, User } from "./types";
 
 export const COURSES_API_REAL = process.env.NEXT_PUBLIC_COURSES_API === "real";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 type CourseInput = Omit<Course, "id" | "createdAt" | "assignedUserIds" | "assignedTeamIds"> & { id?: string };
 
 /**
- * Calls the API. A refused request throws the API's own message.
+ * Calls the API through the same-origin `/api` rewrite (see next.config.ts), so the login cookie is sent.
+ * A refused request throws the API's own message.
  * `keepalive` lets a small request finish even if the tab is closed right after (used for video progress).
  */
 export async function request<T>(method: string, path: string, body?: object, keepalive = false): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await fetch(`/api${path}`, {
     method,
     cache: "no-store",
+    credentials: "same-origin",
     keepalive,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
   if (!res) throw new Error("Couldn't reach the server. Is the API running?");
   if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
-    const message = Array.isArray(data?.message) ? data.message.join(" ") : data?.message;
+    // The login part answers { error: { message } }, the rest of the API answers { message }.
+    const data = (await res.json().catch(() => null)) as {
+      message?: string | string[];
+      error?: { message?: string };
+    } | null;
+    const message = data?.error?.message ?? (Array.isArray(data?.message) ? data.message.join(" ") : data?.message);
     throw new Error(message ?? "Something went wrong. Please try again.");
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
@@ -77,6 +81,9 @@ const realAdmin = {
     request<{ courseId: string; courseName: string; lesson: Lesson }[]>("GET", "/admin/courses/lessons"),
   allUsers: async () => (await realAssignTargets()).users,
   teams: async () => (await realAssignTargets()).teams,
+  /** The AI drafts the course (or changes the draft on screen). Nothing is saved until the admin presses Save. */
+  aiBuild: (prompt: string, draft: CourseDraft | null) =>
+    request<{ reply: string; draft: CourseDraft | null }>("POST", "/admin/courses/ai/draft", { prompt, draft }),
 };
 
 const mockAdmin: typeof realAdmin = {
@@ -88,6 +95,7 @@ const mockAdmin: typeof realAdmin = {
   allLessons: adminApi.allLessons,
   allUsers: adminApi.allUsers,
   teams: adminApi.teams,
+  aiBuild: adminApi.aiBuild,
 };
 
 export const courseAdminApi = COURSES_API_REAL ? realAdmin : mockAdmin;

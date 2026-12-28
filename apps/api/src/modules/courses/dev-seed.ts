@@ -5,6 +5,7 @@
 import { PrismaService } from "../../prisma/prisma.service";
 import { videoUrlFor } from "./course-shapes";
 import { grammarCourses } from "./grammar-library";
+import { vocabularyCourses } from "./vocabulary-library";
 
 const TEAMS = [
   { id: "t1", name: "Team Falcon", description: "Morning batch — software engineers" },
@@ -28,7 +29,10 @@ interface SeedLesson {
   id: string;
   title: string;
   video?: { youtubeId: string; title: string };
+  notes?: string;
   topics: SeedTopic[];
+  gapExercise?: string;
+  words?: string[];
 }
 
 const about = (subject: string) => [
@@ -158,6 +162,7 @@ const COURSES: {
     ],
   },
   ...grammarCourses(),
+  ...vocabularyCourses(),
 ];
 
 async function seed(prisma: PrismaService): Promise<void> {
@@ -186,6 +191,7 @@ async function seed(prisma: PrismaService): Promise<void> {
             title: l.title,
             videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null,
             videoTitle: l.video?.title ?? null,
+            notes: l.notes ?? null,
             topics: {
               create: l.topics.map((t, tPosition) => ({
                 id: t.id,
@@ -194,6 +200,8 @@ async function seed(prisma: PrismaService): Promise<void> {
                 questions: t.questions,
               })),
             },
+            gapExercise: l.gapExercise ? { create: { text: l.gapExercise } } : undefined,
+            wordPractice: l.words?.length ? { create: { words: l.words } } : undefined,
           })),
         },
       },

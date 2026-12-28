@@ -5,14 +5,19 @@ import { useEffect, useRef, useState } from "react";
 import {
   LuArrowRight,
   LuDices,
+  LuEye,
+  LuEyeOff,
   LuFlag,
   LuMessageSquarePlus,
   LuMic,
+  LuPause,
   LuPencilLine,
   LuPlane,
   LuBriefcase,
+  LuSkipForward,
   LuSquare,
   LuUtensils,
+  LuVolume2,
   LuX,
 } from "react-icons/lu";
 import { AnalyzingLoader } from "@/components/analyzing-loader";
@@ -28,11 +33,24 @@ import { ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useCurrentUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { useQuery, useSearchParam } from "@/lib/hooks";
+import { useMounted, useQuery, useSearchParam } from "@/lib/hooks";
 import { formatClock, formatShortDate } from "@/lib/level";
 import { roleplayApi, userApi } from "@/lib/mock/api";
 import { ROLEPLAY_REAL } from "@/lib/roleplay-api";
-import type { Recording, Report, RoleplayChat } from "@/lib/types";
+import type { ChatMessage, Recording, Report, RoleplayChat } from "@/lib/types";
+import {
+  isCurrentVoiceRun,
+  newVoiceRun,
+  playBeep,
+  primeVoice,
+  speakText,
+  stopSpeaking,
+  ttsSupported,
+  VOICE_WAIT_MS,
+} from "@/lib/voice";
+
+const HIDE_TEXT_KEY = "speakly.roleplay.hideText";
+type VoicePhase = "idle" | "speaking" | "waiting";
 
 const EXAMPLES = [
   { label: "Job interview", text: "Job interview for a software engineer", icon: LuBriefcase },
@@ -57,6 +75,92 @@ export default function RolePlayPage() {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [celebrate, setCelebrate] = useState(0);
   const reportRef = useRef<HTMLDivElement | null>(null);
+
+  // ---- voice: the AI speaks the question, 2 s pause, a beep, then the recording starts by itself ----
+  const mounted = useMounted();
+  const ttsOk = mounted && ttsSupported();
+  const [hideText, setHideText] = useState(
+    () => typeof window !== "undefined" && localStorage.getItem(HIDE_TEXT_KEY) === "1",
+  );
+  const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
+  const [startSignal, setStartSignal] = useState(0);
+  const [recorderKey, setRecorderKey] = useState(0);
+  const skipRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      newVoiceRun(); // leaving the page stops the voice
+      stopSpeaking();
+    },
+    [],
+  );
+
+  /** Stops the spoken question / the wait before the beep. The learner can still tap the mic. */
+  const stopVoice = () => {
+    newVoiceRun();
+    skipRef.current = null;
+    stopSpeaking();
+    setVoicePhase("idle");
+  };
+
+  const runVoice = async (text: string, record: boolean) => {
+    if (!ttsSupported()) return;
+    const id = newVoiceRun();
+    const live = () => isCurrentVoiceRun(id);
+    setVoicePhase("speaking");
+    skipRef.current = stopSpeaking;
+    await speakText(text);
+    if (!live()) return;
+    if (!record) {
+      setVoicePhase("idle");
+      return;
+    }
+    setVoicePhase("waiting");
+    await new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, VOICE_WAIT_MS);
+      skipRef.current = () => {
+        clearTimeout(t);
+        resolve();
+      };
+    });
+    if (!live()) return;
+    skipRef.current = null;
+    await playBeep();
+    if (!live()) return;
+    setVoicePhase("idle");
+    setStartSignal((n) => n + 1); // the recorder starts right after the beep
+  };
+
+  /** Speaks the newest AI message; unless it is a goodbye, the learner's recording starts after the beep. */
+  const playTurn = (c: RoleplayChat) => {
+    const last = c.messages[c.messages.length - 1];
+    if (!last || last.from !== "ai" || !last.text || c.ended) return;
+    if (c.autoEnd) {
+      stopVoice();
+      void speakText(last.text);
+      return;
+    }
+    const record = c.phase === "checkpoint" ? c.checkpointVoice !== false : true;
+    void runVoice(last.text, record);
+  };
+
+  const replay = (m: ChatMessage) => {
+    if (!chat || !m.text) return;
+    setRecorderKey((k) => k + 1); // cancels a recording in progress
+    if (!chat.ended && chat.messages[chat.messages.length - 1]?.id === m.id) {
+      playTurn(chat);
+    } else {
+      stopVoice();
+      void speakText(m.text);
+    }
+  };
+
+  const toggleHideText = () => {
+    setHideText((h) => {
+      localStorage.setItem(HIDE_TEXT_KEY, h ? "0" : "1");
+      return !h;
+    });
+  };
 
   useEffect(() => {
     if (chatParam) setActiveId(chatParam);
@@ -87,15 +191,18 @@ export default function RolePlayPage() {
   }, [activeId]);
 
   const open = (id: string | null) => {
+    stopVoice();
     setActiveId(id);
     window.history.replaceState(null, "", id ? `/app/roleplay?chat=${id}` : "/app/roleplay");
   };
 
   const start = async (input: { kind: "custom"; text: string } | { kind: "surprise" }) => {
+    void primeVoice(); // this click unlocks sound and asks for the microphone once
     const c = await roleplayApi.create(user.id, input);
     chats.reload();
     setChat(c);
     open(c.id);
+    playTurn(c);
   };
 
   /** End a chat → analyzing loader → report below the chat. */
@@ -123,8 +230,50 @@ export default function RolePlayPage() {
     if (chat) runEnd(chat);
   };
 
+  /** The learner's choice at the checkpoint (continue or end), by button or by voice. */
+  const submitCheckpoint = async (input: { choice: "continue" | "end" } | { rec: Recording }) => {
+    if (!chat) return;
+    stopVoice();
+    if ("rec" in input) {
+      setChat({
+        ...chat,
+        messages: [
+          ...chat.messages,
+          {
+            id: "pending",
+            from: "user",
+            audioUrl: input.rec.url,
+            durationSec: input.rec.durationSec,
+            transcript: "Transcribing…",
+          },
+        ],
+      });
+    }
+    setTyping(true);
+    try {
+      const updated = await roleplayApi.checkpoint(chat.id, input);
+      setChat(updated);
+      chats.reload();
+      setTyping(false);
+      playTurn(updated);
+      if (updated.autoEnd) await runEnd(updated);
+    } catch (e) {
+      setChat(chat);
+      toast(e instanceof Error ? e.message : "Couldn't send your choice.", "error");
+    } finally {
+      setTyping(false);
+    }
+  };
+
+  const choose = (choice: "continue" | "end") => {
+    setRecorderKey((k) => k + 1); // stops a recording that is in progress
+    void submitCheckpoint({ choice });
+  };
+
   const sendAnswer = async (rec: Recording) => {
     if (!chat) return;
+    stopVoice();
+    if (chat.phase === "checkpoint") return submitCheckpoint({ rec });
     const optimistic: RoleplayChat = {
       ...chat,
       messages: [
@@ -139,8 +288,9 @@ export default function RolePlayPage() {
       setChat(updated);
       chats.reload();
       setTyping(false);
-      // The chat ends automatically once every question is answered.
-      if (updated.answeredCount === updated.questions.length) await runEnd(updated);
+      playTurn(updated);
+      // The chat ends only when the backend says so (the bonus-question limit); the learner ends it otherwise.
+      if (updated.autoEnd) await runEnd(updated);
     } catch (e) {
       setChat(chat);
       toast(e instanceof Error ? e.message : "Couldn't send your answer.", "error");
@@ -236,28 +386,54 @@ export default function RolePlayPage() {
                     </Chip>
                   ) : (
                     <>
-                      <span className="text-[13px] font-semibold text-ink-soft">
-                        Question {answeringIndex + 1} / {chat.questions.length}
-                      </span>
-                      <span className="flex gap-1">
-                        {chat.questions.map((_, i) => (
-                          <span
-                            key={i}
-                            className={cn(
-                              "h-1.5 w-5 rounded-full",
-                              i < chat.answeredCount
-                                ? "bg-brand-600"
-                                : i === chat.answeredCount
-                                  ? "bg-brand-300"
-                                  : "bg-ink/10",
-                            )}
-                          />
-                        ))}
-                      </span>
+                      {chat.phase ? (
+                        <>
+                          <Chip tone="green">Main questions done ✓</Chip>
+                          <span className="text-[13px] font-semibold text-ink-soft">
+                            {chat.phase === "extended" ? `Bonus question ${chat.bonusCount ?? 1}` : "Your choice"}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[13px] font-semibold text-ink-soft">
+                            Question {answeringIndex + 1} / {chat.questions.length}
+                          </span>
+                          <span className="flex gap-1">
+                            {chat.questions.map((_, i) => (
+                              <span
+                                key={i}
+                                className={cn(
+                                  "h-1.5 w-5 rounded-full",
+                                  i < chat.answeredCount
+                                    ? "bg-brand-600"
+                                    : i === chat.answeredCount
+                                      ? "bg-brand-300"
+                                      : "bg-ink/10",
+                                )}
+                              />
+                            ))}
+                          </span>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
               </div>
+              {!chat.ended && ttsOk && (
+                <button
+                  onClick={toggleHideText}
+                  aria-pressed={hideText}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition",
+                    hideText
+                      ? "bg-brand-600 text-white ring-brand-600"
+                      : "bg-white text-ink-soft ring-ink/10 hover:ring-brand-300",
+                  )}
+                >
+                  {hideText ? <LuEyeOff className="size-3.5" /> : <LuEye className="size-3.5" />}
+                  <span className="hidden sm:inline">{hideText ? "Text hidden" : "Hide text"}</span>
+                </button>
+              )}
               {!chat.ended && (
                 <Button
                   variant="secondary"
@@ -275,7 +451,46 @@ export default function RolePlayPage() {
         }
         input={
           chat && !chat.ended ? (
-            <RecorderBar disabled={typing || analyzing} onSend={sendAnswer} />
+            chat.phase === "checkpoint" ? (
+              <div className="mx-auto flex max-w-3xl flex-col gap-3">
+                <p className="text-center text-sm font-semibold text-ink-soft">
+                  {chat.checkpointVoice === false
+                    ? "Please choose with a button."
+                    : "Say “continue” or “end” — or use a button."}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button onClick={() => choose("continue")} disabled={typing || analyzing}>
+                    Continue practising <LuArrowRight className="size-4" />
+                  </Button>
+                  <Button variant="secondary" onClick={() => choose("end")} disabled={typing || analyzing}>
+                    <LuFlag className="size-3.5" /> End chat
+                  </Button>
+                </div>
+                {chat.checkpointVoice !== false && (
+                  <RecorderBar
+                    key={recorderKey}
+                    disabled={typing || analyzing}
+                    onSend={sendAnswer}
+                    voicePhase={voicePhase}
+                    startSignal={startSignal}
+                    onSkip={() => skipRef.current?.()}
+                    onPause={stopVoice}
+                    onReplay={ttsOk ? () => chat && playTurn(chat) : undefined}
+                  />
+                )}
+              </div>
+            ) : (
+              <RecorderBar
+                key={recorderKey}
+                disabled={typing || analyzing}
+                onSend={sendAnswer}
+                voicePhase={voicePhase}
+                startSignal={startSignal}
+                onSkip={() => skipRef.current?.()}
+                onPause={stopVoice}
+                onReplay={ttsOk ? () => chat && playTurn(chat) : undefined}
+              />
+            )
           ) : chat?.ended ? (
             <div className="flex items-center justify-center gap-3 py-1 text-sm text-ink-soft">
               This chat has ended.
@@ -299,7 +514,20 @@ export default function RolePlayPage() {
             {chat.messages.map((m) =>
               m.from === "ai" ? (
                 <AiBubble key={m.id}>
-                  {m.text}
+                  {hideText && ttsOk && !chat.ended ? (
+                    <span className="font-medium text-ink-soft italic">Listen to the question</span>
+                  ) : (
+                    m.text
+                  )}
+                  {ttsOk && !chat.ended && m.text && (
+                    <button
+                      onClick={() => replay(m)}
+                      aria-label="Replay this message"
+                      className="ml-2 inline-flex size-6 items-center justify-center rounded-full align-middle text-brand-600 transition hover:bg-brand-50"
+                    >
+                      <LuVolume2 className="size-4" />
+                    </button>
+                  )}
                   {m.debug && process.env.NODE_ENV !== "production" && (
                     <span className="mt-1.5 block text-[11px] leading-snug whitespace-pre-line text-ink-faint">
                       {m.debug}
@@ -308,15 +536,21 @@ export default function RolePlayPage() {
                 </AiBubble>
               ) : (
                 <UserBubble key={m.id}>
-                  <AudioPlayer url={m.audioUrl} durationSec={m.durationSec ?? 0} tone="onBrand" className="-mx-1" />
-                  <p
-                    className={cn(
-                      "mt-2 max-w-sm text-[13px] leading-snug text-white/80",
-                      m.id === "pending" && "italic",
-                    )}
-                  >
-                    {m.transcript}
-                  </p>
+                  {m.kind === "choice" ? (
+                    <p className="font-semibold">{m.transcript}</p>
+                  ) : (
+                    <>
+                      <AudioPlayer url={m.audioUrl} durationSec={m.durationSec ?? 0} tone="onBrand" className="-mx-1" />
+                      <p
+                        className={cn(
+                          "mt-2 max-w-sm text-[13px] leading-snug text-white/80",
+                          m.id === "pending" && "italic",
+                        )}
+                      >
+                        {m.transcript}
+                      </p>
+                    </>
+                  )}
                 </UserBubble>
               ),
             )}
@@ -429,8 +663,34 @@ function StartScreen({
 }
 
 /** Mic input bar (replaces the text box): timer + waveform, Stop and Cancel. */
-function RecorderBar({ disabled, onSend }: { disabled: boolean; onSend: (r: Recording) => void }) {
+function RecorderBar({
+  disabled,
+  onSend,
+  voicePhase,
+  startSignal,
+  onSkip,
+  onPause,
+  onReplay,
+}: {
+  disabled: boolean;
+  onSend: (r: Recording) => void;
+  /** "speaking" / "waiting" = the AI is asking and the recording has not started yet. */
+  voicePhase: VoicePhase;
+  /** Changes when the beep is over: the recording starts by itself. */
+  startSignal: number;
+  onSkip: () => void;
+  onPause: () => void;
+  /** Absent when the browser cannot speak. */
+  onReplay?: () => void;
+}) {
   const r = useRecorder(onSend, { transcribe: true });
+  const seenSignal = useRef(startSignal);
+  const { start: startRecording } = r;
+  useEffect(() => {
+    if (startSignal === seenSignal.current) return;
+    seenSignal.current = startSignal;
+    void startRecording();
+  }, [startSignal, startRecording]);
   // Dev helper: type an answer instead of speaking (to try the depth rule quickly).
   const [typed, setTyped] = useState("");
   const [typedSecs, setTypedSecs] = useState(30);
@@ -450,6 +710,25 @@ function RecorderBar({ disabled, onSend }: { disabled: boolean; onSend: (r: Reco
         </div>
         <Button variant="danger" size="lg" onClick={r.stop}>
           <LuSquare className="size-3.5 fill-current" /> Stop
+        </Button>
+      </div>
+    );
+  }
+
+  if (voicePhase !== "idle") {
+    return (
+      <div className="mx-auto flex max-w-3xl items-center gap-3">
+        <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full bg-brand-50 px-4 ring-1 ring-brand-100">
+          <LuVolume2 className="size-4 shrink-0 animate-pulse text-brand-600" />
+          <span className="truncate text-sm font-semibold text-brand-700">
+            {voicePhase === "speaking" ? "Listen to the question…" : "Get ready to answer…"}
+          </span>
+        </div>
+        <Button variant="ghost" onClick={onSkip}>
+          <LuSkipForward className="size-4" /> Skip
+        </Button>
+        <Button variant="secondary" onClick={onPause}>
+          <LuPause className="size-4" /> Pause
         </Button>
       </div>
     );
@@ -511,6 +790,11 @@ function RecorderBar({ disabled, onSend }: { disabled: boolean; onSend: (r: Reco
           "Tap the mic to answer"
         )}
       </span>
+      {onReplay && !disabled && (
+        <button onClick={onReplay} className="text-xs font-semibold text-brand-600 hover:underline">
+          Replay the question
+        </button>
+      )}
     </div>
   );
 }

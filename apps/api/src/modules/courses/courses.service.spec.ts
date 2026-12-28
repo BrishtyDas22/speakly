@@ -21,6 +21,8 @@ function setup() {
       update: jest.fn().mockImplementation(({ where }: { where: { id: string } }) => Promise.resolve({ id: where.id })),
       create: jest.fn().mockResolvedValue({ id: "L-new" }),
     },
+    lessonWordPractice: { upsert: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
+    lessonGapExercise: { upsert: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     lessonTopic: {
       deleteMany: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({}),
@@ -89,6 +91,42 @@ describe("CoursesService.update (saving lessons)", () => {
     expect(tx.lessonTopic.create).toHaveBeenCalledTimes(1);
   });
 
+  it("saves a fill-in-the-gaps exercise and removes it when the lesson has none", async () => {
+    const { service, tx } = setup();
+    await service.update(
+      "c1",
+      input([
+        { id: "L2", title: "With gaps", gapExercise: "He [plays|play] football.", topics: [] },
+        { id: "L1", title: "Without", topics: [] },
+      ]),
+    );
+    expect(tx.lessonGapExercise.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.lessonGapExercise.upsert).toHaveBeenCalledWith({
+      where: { lessonId: "L2" },
+      create: { lessonId: "L2", text: "He [plays|play] football." },
+      update: { text: "He [plays|play] football." },
+    });
+    expect(tx.lessonGapExercise.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "L1" } });
+  });
+
+  it("saves the words of a word practice and removes them when the lesson has none", async () => {
+    const { service, tx } = setup();
+    await service.update(
+      "c1",
+      input([
+        { id: "L2", title: "With words", words: ["airport", "ticket"], topics: [] },
+        { id: "L1", title: "Without", topics: [] },
+      ]),
+    );
+    expect(tx.lessonWordPractice.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.lessonWordPractice.upsert).toHaveBeenCalledWith({
+      where: { lessonId: "L2" },
+      create: { lessonId: "L2", words: ["airport", "ticket"] },
+      update: { words: ["airport", "ticket"] },
+    });
+    expect(tx.lessonWordPractice.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "L1" } });
+  });
+
   it("refuses the same lesson or topic twice", async () => {
     await expect(
       setup().service.update(
@@ -121,5 +159,31 @@ describe("CoursesService.update (saving lessons)", () => {
     await service.update("c1", input([]));
     expect(transaction).toHaveBeenCalledWith(expect.any(Function), SAVE_TRANSACTION);
     expect(SAVE_TRANSACTION.timeout).toBeGreaterThan(5_000);
+  });
+});
+
+describe("courses made by a learner (AI builder)", () => {
+  const learnerMade = { OR: [{ createdById: null }, { createdBy: { is: { role: { not: "user" } } } }] };
+
+  it("keeps them out of the admin list and out of the lesson library", async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new CoursesService({
+      course: { findMany },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService);
+    await service.list();
+    await service.lessonLibrary();
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls as [{ where: unknown }][]) expect(args.where).toEqual(learnerMade);
+  });
+
+  it("saves the learner as the creator, and no creator for admin courses", async () => {
+    const { service, tx } = setup();
+    const create = jest.fn().mockResolvedValue({ id: "c9" });
+    (tx as unknown as { course: Record<string, unknown> }).course.create = create;
+    await service.create(input([]), "u1");
+    await service.create(input([]));
+    expect(create).toHaveBeenNthCalledWith(1, { data: has({ createdById: "u1" }) });
+    expect(create).toHaveBeenNthCalledWith(2, { data: has({ createdById: undefined }) });
   });
 });

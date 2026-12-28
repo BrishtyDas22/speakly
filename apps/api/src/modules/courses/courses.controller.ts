@@ -1,17 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { RequireRole } from "../auth/require-role";
 import { parseAssignInput, parseCourseInput } from "./course-shapes";
 import { CoursesService } from "./courses.service";
-import { parseTick } from "./video-progress";
-import { VideoProgressService } from "./video-progress.service";
 
-// TODO(auth): the login part is not built yet. When it is, guard `admin/*` with the admin role
-// and take the learner's id from the session instead of the URL.
+// Only the admin can create, edit, delete and assign courses (401 without a session, 403 for a learner).
+@RequireRole("admin")
 @Controller()
 export class CoursesController {
-  constructor(
-    private readonly courses: CoursesService,
-    private readonly videoProgressService: VideoProgressService,
-  ) {}
+  constructor(private readonly courses: CoursesService) {}
 
   @Get("admin/courses")
   list() {
@@ -49,26 +45,5 @@ export class CoursesController {
   async assign(@Param("id") id: string, @Body() body: unknown) {
     const { userIds, teamIds } = parseAssignInput(body);
     return { reached: await this.courses.assign(id, userIds, teamIds) };
-  }
-
-  @Get("users/:userId/courses")
-  mine(@Param("userId") userId: string) {
-    return this.courses.mine(userId);
-  }
-
-  @Get("users/:userId/courses/:courseId")
-  detail(@Param("userId") userId: string, @Param("courseId") courseId: string) {
-    return this.courses.detail(userId, courseId);
-  }
-
-  @Get("users/:userId/lessons/:lessonId/video-progress")
-  videoProgress(@Param("userId") userId: string, @Param("lessonId") lessonId: string) {
-    return this.videoProgressService.get(userId, lessonId);
-  }
-
-  @Post("users/:userId/lessons/:lessonId/video-progress")
-  @HttpCode(200)
-  recordVideoProgress(@Param("userId") userId: string, @Param("lessonId") lessonId: string, @Body() body: unknown) {
-    return this.videoProgressService.record(userId, lessonId, parseTick(body));
   }
 }

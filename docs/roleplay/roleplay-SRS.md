@@ -4,11 +4,14 @@
 
 **Companion document:** `roleplay-PRD.md` (product requirements, features, epics, user stories, acceptance criteria).
 
-**Version:** 0.3. Aligned with the assessment service README (per-answer calls, WAV audio, `listener` and `hint`). Field names of the assessment responses beyond those in the README must be confirmed against the sample JSON files.
+**Version:** 0.4. Adds the continue-or-end checkpoint with bonus questions (sections 1.13, 3.3 to 3.5, 4.3, 4.7) and the spoken-question flow of the frontend (1.14). Version 0.3: aligned with the assessment service README (per-answer calls, WAV audio, `listener` and `hint`). Field names of the assessment responses beyond those in the README must be confirmed against the sample JSON files.
 
 **Definitions**
 
-- **Main question / turn:** one planned question of the session. `totalTurns` counts main questions.
+- **Main question / turn:** one question of the session (a turn). `totalTurns` counts the **required** main questions (5). Bonus questions are turns with position above `totalTurns`.
+- **Required questions:** the first 5 turns. The system must get these from every learner.
+- **Checkpoint:** the moment after the 5th required answer, when the AI asks "continue or end?".
+- **Bonus question (`extra` stage):** a related follow-up question asked after the learner chose to continue.
 - **Attempt:** one learner answer. A turn has 1 attempt, plus up to 2 more if the AI nudges.
 - **Nudge:** an AI request on the same question for a better answer (more detail, a reason, or a clearer answer).
 - **Question type:** `explain` (needs an answer plus a reason and enough speaking time) or `short` (a short answer is fine).
@@ -22,9 +25,9 @@
 
 - **FR-1.1:** A learner can only access their own sessions.
 - **FR-1.2:** A learner has at most one `ACTIVE` session; starting a new one abandons the old one.
-- **FR-1.3:** Total main questions are fixed at **5** for both modes (`surprise` and `custom`): questions 1–2 are easy warm-ups, questions 3–4 are explanation questions, question 5 is the closing question. Nudges do not count. Worst case: 5 questions + 2 nudges on each of the 2 explanation questions = 9 exchanges.
-- **FR-1.4:** The session completes when the final attempt of the last main question is accepted. The backend never requests a new main question after that.
-- **FR-1.5:** A learner can abandon a session. Abandoned sessions with at least 2 completed turns may still be assessed and reported.
+- **FR-1.3:** The **required** main questions are fixed at **5** for both modes (`surprise` and `custom`): questions 1–2 are easy warm-ups, questions 3–4 are explanation questions, question 5 is the closing question. Nudges do not count. Worst case: 5 questions + 2 nudges on each of the 2 explanation questions = 9 exchanges.
+- **FR-1.4:** When the final attempt of the 5th required question is accepted, the session does **not** complete: it enters the checkpoint (see 1.13). The session completes when the learner ends it (or the bonus limit is reached).
+- **FR-1.5:** A learner can abandon a session before the required questions are done. Abandoned sessions with at least 2 completed turns may still be assessed and reported. Once the required questions are done, leaving or starting a new chat finishes the session normally (status `ASSESSING`, then its report), not `ABANDONED`.
 
 ### 1.2 Surprise Me topics
 
@@ -65,7 +68,8 @@
 - **FR-5.5:** The answer quality classes are `ok`, `too_short`, `no_reason`, `off_topic`, `unintelligible`. Each non-`ok` class produces a matching nudge (simpler rephrase, ask for a reason, steer back, ask to repeat).
 - **FR-5.6:** After 2 nudges on one question the backend sets `force_advance = true` and the engine accepts the attempt as final, writing a short neutral acknowledgement and (unless it is the last turn) the next main question.
 - **FR-5.7:** Nudges never advance the turn counter and never count toward `totalTurns`.
-- **FR-5.8:** The last main question is also depth-checked; the session completes only when its final attempt is accepted or forced.
+- **FR-5.8:** The 5th required question is also depth-checked; the checkpoint starts only when its final attempt is accepted or forced.
+- **FR-5.10:** Bonus questions are `short` type: no nudges, no speaking-time rule, no reason rule. The backend sends `force_advance = true` for them.
 - **FR-5.9:** The chatbot does not correct grammar or pronunciation; it only checks length and explanation.
 
 ### 1.6 Attempts and answers (backend)
@@ -120,13 +124,37 @@
 - **FR-11.3:** The report contains an overall score: a weighted average of the available category scores (default weights: grammar 0.4, relevance 0.4, politeness 0.2; weights re-normalised when a category is missing). The formula is configurable and subject to PM approval.
 - **FR-11.4:** The report lists `pronunciation`, `vocabulary` and `tone` as `NOT_AVAILABLE`.
 - **FR-11.5:** The report includes `failedTurns` and `notAssessedTurns` with reasons so the learner and developers can see gaps.
+- **FR-11.6:** The report covers **every answered turn**, required and bonus: all scores are averaged over all turns that have an assessment job (5 if the learner stops at the checkpoint, 5 + N if they continue). `report.turns` has one entry per answered turn. A bonus question that was asked but not answered has no job and is not counted. Required and bonus answers have equal weight (open decision, see PRD open question 9).
 
 ### 1.12 Limits
 
 - **FR-12.1:** Per learner: 10 sessions per day and 30 answer submissions per minute.
 - **FR-12.2:** The engine is reachable only from the backend (service key), not from browsers.
+- **FR-12.3:** Bonus questions per chat are limited to `MAX_EXTRA_TURNS` (default 20); the chat then ends by itself.
 
 ---
+
+### 1.13 Checkpoint and bonus questions
+
+- **FR-13.1:** After the 5th required turn is done, the backend sets `phase = checkpoint` and `coreCompletedAt`, queues the assessment job of that turn, and answers `decision = CHECKPOINT` with the checkpoint question text. The session status stays `ACTIVE`.
+- **FR-13.2:** `POST /roleplay/sessions/:id/checkpoint` takes the learner's choice: `choice` (`continue` or `end`, from a button) or `transcript` (what the learner said). The backend decides in code (not with the LLM) using plain words: "yes, continue, more, keep going ..." means continue; "no, stop, end, done, enough ..." means end; "I don't want to stop" means continue; "not sure", mixed or unknown speech means **unclear**.
+- **FR-13.3:** An unclear answer is asked again once (`decision = UNCLEAR`, `checkpoint.voice = true`). After the second unclear answer `checkpoint.voice = false`: only the buttons are accepted by the frontend. The backend never guesses.
+- **FR-13.4:** `end` finishes the session (status `ASSESSING`; the report is built as soon as every job is done).
+- **FR-13.5:** `continue` asks the engine for a bonus question built on the learner's last answer (`stage = extra`, type `short`), creates turn 6, and sets `phase = extended`. If the engine is down, a static bonus question is used (different each time).
+- **FR-13.6:** During `extended`, each answer creates the next bonus turn (7, 8 ...) and queues its assessment job. There are no nudges. At `MAX_EXTRA_TURNS` bonus questions the session completes by itself.
+- **FR-13.7:** `POST /roleplay/sessions/:id/finish` ends a session whose required questions are done (checkpoint or extended). Before that it answers `CORE_NOT_FINISHED` 409. Repeating it is harmless.
+- **FR-13.8:** The history sent to the engine holds up to 40 messages and the engine lists up to 40 earlier questions, so a bonus question never repeats an earlier one.
+- **FR-13.9:** A session with `coreCompletedAt` that is still `ACTIVE` when the learner calls `abandon` or starts a new session is finished normally (FR-1.5).
+
+### 1.14 Spoken conversation (frontend behaviour)
+
+- **FR-14.1:** Each new AI message of an active chat (question, nudge, checkpoint question, goodbye) is spoken with the browser Web Speech API (`speechSynthesis`), sentence by sentence (Chrome stops long texts). The microphone is closed while the AI speaks.
+- **FR-14.2:** After a question is spoken: wait **2 seconds**, play a beep (about 0.2 s), then start recording automatically when the beep has ended. No countdown is shown. At the checkpoint the same happens, unless `checkpoint.voice` is false.
+- **FR-14.3:** The first click of a new chat unlocks audio and speech and asks for the microphone once, so the recording can start right after the beep. A voice flow is never started when a chat is merely opened.
+- **FR-14.4:** Controls: replay on every AI message, Skip (jump to the beep), Pause (stop the voice, keep the mic button), "Replay the question" under the mic, and a "Hide text" toggle (remembered in the browser) that shows "Listen to the question" instead of the text.
+- **FR-14.5:** Without speech support or microphone permission nothing starts automatically; the mic button works as before. The checkpoint always shows the buttons **Continue practising** and **End chat**, and pressing one stops any voice or recording in progress.
+- **FR-14.6:** The page ends the chat only when the backend says so (`END` at the checkpoint, `COMPLETE` at the bonus limit) or when the learner presses **End chat**. When the required questions are done, **End chat** calls `finish` first.
+- **FR-14.7:** Header: "Question k / 5" while required; then "Main questions done ✓" with "Your choice" (checkpoint) or "Bonus question N".
 
 ## 2. Non-Functional Requirements
 
@@ -175,9 +203,19 @@ Frontend ──► NestJS ──► FastAPI Conversation Engine ──► LLM (G
 ### 3.3 Session state machine
 
 ```
-ACTIVE ──(last turn accepted)──► COMPLETED ──► ASSESSING ──► REPORT_READY
-   └──(learner leaves)──► ABANDONED                      └──► REPORT_PARTIAL
+ACTIVE (phase core) ──(5th required turn accepted)──► ACTIVE (phase checkpoint)
+   │                                                        │
+   │                                      continue ◄────────┤────────► end
+   │                                         ▼                           │
+   │                                ACTIVE (phase extended)              │
+   │                                  │ bonus turns 6, 7, 8 ...          │
+   │                                  └──(learner ends, or 20 bonus)─────┤
+   │                                                                     ▼
+   └──(learner leaves before the 5th is done)──► ABANDONED      ASSESSING ──► REPORT_READY
+                                                                          └──► REPORT_PARTIAL
 ```
+
+`phase` (`core`, `checkpoint`, `extended`) is a separate column; `status` stays `ACTIVE` during all three. A session with `coreCompletedAt` is never marked `ABANDONED`; leaving it finishes it.
 
 `REPORT_PARTIAL` means some turns failed or were not assessed. The report is still available.
 
@@ -191,8 +229,8 @@ Turn status: `OPEN` → `DONE`. Assessment job status: `PENDING` → `CONVERTING
 4. The backend calls the engine `/next-question` with the attempt, its duration, the nudges used and `is_last_turn`.
 5. Engine decision:
    - **`nudge`:** return the nudge question (same position, `attempt + 1`). No assessment yet.
-   - **`next`:** this attempt is the final one. Mark the turn done, enqueue the assessment job, return the next main question.
-   - **`complete`:** this attempt is final on the last turn. Mark the turn done, enqueue its job, set the session `COMPLETED`.
+   - **`next`:** this attempt is the final one. Mark the turn done, enqueue the assessment job, return the next question (a main question, or a bonus question after position 5).
+   - **`complete`:** this attempt is final on the last turn. Mark the turn done and enqueue its job. On the 5th required turn the backend answers `CHECKPOINT` (session stays `ACTIVE`, `phase = checkpoint`). After a bonus turn `complete` happens only at the bonus limit and sets the session `ASSESSING`.
 6. If 2 nudges were already used, the backend sends `force_advance = true`, so the engine returns `next` or `complete`.
 7. The queue worker converts the final attempt's audio, calls `/api/transcribe`, then `/api/turn`, and stores the results.
 8. When all jobs finish, the report builder creates the session report.
@@ -209,6 +247,10 @@ N = total main questions.
 | N        | ending      | Friendly closing question (`short`)                                                   |
 
 N is 5 in both modes: warm_up, warm_up, explanation, explanation, ending. From question 2 on, every question follows an idea from the learner's latest answer.
+
+| Position      | Stage | Intent                                                                                                                                                                       |
+| ------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N+1 and later | extra | Bonus follow-up question about the same topic, easy to answer in a few sentences (`short`: no time minimum, no reason rule, no nudge), different from every earlier question |
 
 ### 3.6 Depth-rule behavior
 
@@ -300,13 +342,34 @@ Names are a proposal; align them with the frontend's existing calls if any. The 
 { "status": "ACTIVE", "decision": "NEXT", "turnsCompleted": 3,
   "question": { "position": 4, "attempt": 1, "text": "...", "type": "explain", "minSeconds": 25 } }
 
-// last main question accepted
-{ "status": "COMPLETED", "decision": "COMPLETE", "turnsCompleted": 5 }
+// 5th required question accepted: the chat stays open and waits for the learner's choice
+{ "status": "ACTIVE", "decision": "CHECKPOINT", "turnsCompleted": 5, "totalTurns": 5, "reaction": "...",
+  "checkpoint": { "text": "You've completed all the main questions. Would you like to ...", "voice": true } }
+
+// bonus question accepted (position above totalTurns): same shape as NEXT, type "short", minSeconds null
+{ "status": "ACTIVE", "decision": "NEXT", "turnsCompleted": 6, "totalTurns": 5,
+  "question": { "position": 7, "attempt": 1, "text": "...", "type": "short", "minSeconds": null } }
+
+// bonus limit reached
+{ "status": "COMPLETED", "decision": "COMPLETE", "turnsCompleted": 25, "totalTurns": 5 }
 ```
+
+**POST /roleplay/sessions/:id/checkpoint** (JSON: `{ "choice": "continue" | "end" }` from a button, or `{ "transcript": "..." }` from voice)
+
+```json
+{ "status": "ACTIVE", "decision": "CONTINUE", "reaction": "Great, let's keep going!", "totalTurns": 5, "turnsCompleted": 5,
+  "question": { "position": 6, "attempt": 1, "text": "...", "type": "short", "minSeconds": null } }
+{ "status": "COMPLETED", "decision": "END", "reaction": "Thank you for practising with me! ...", "totalTurns": 5, "turnsCompleted": 5 }
+{ "status": "ACTIVE", "decision": "UNCLEAR", "totalTurns": 5, "turnsCompleted": 5,
+  "checkpoint": { "text": "Sorry, I didn't catch that. ...", "voice": false } }   // voice false after the 2nd miss
+```
+
+**POST /roleplay/sessions/:id/finish**: the learner ends the chat after the required questions; answers `{ "status": "COMPLETED" }`. `CORE_NOT_FINISHED` 409 before that.
 
 **Other endpoints**
 
-- `GET /roleplay/sessions/:id`: state and ordered turns with attempts (text only).
+- `GET /roleplay/sessions/:id`: state and ordered messages (text, with `attemptId` and `hasAudio` for the learner's answers), `phase`, `totalTurns`, the open `question` or the `checkpoint`.
+- `GET /roleplay/attempts/:id/audio`: the learner's recording of one attempt (owner only).
 - `POST /roleplay/sessions/:id/abandon`: mark the session abandoned.
 - `GET /roleplay/sessions/:id/result`:
 
@@ -323,7 +386,7 @@ Names are a proposal; align them with the frontend's existing calls if any. The 
 { "status": "FAILED" }
 ```
 
-**Errors:** `{ "error": { "code": "...", "message": "..." } }` with `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `INVALID_REQUEST` 400, `WRONG_POSITION` 409, `WRONG_ATTEMPT` 409, `SESSION_NOT_ACTIVE` 409, `AUDIO_TOO_LARGE` 413, `RATE_LIMITED` 429.
+**Errors:** `{ "error": { "code": "...", "message": "..." } }` with `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `INVALID_REQUEST` 400, `WRONG_POSITION` 409, `WRONG_ATTEMPT` 409, `SESSION_NOT_ACTIVE` 409, `WRONG_PHASE` 409 (checkpoint called at the wrong time), `CORE_NOT_FINISHED` 409, `AUDIO_TOO_LARGE` 413, `RATE_LIMITED` 429.
 
 ### 4.4 Backend ↔ Engine API (FastAPI, JSON, header `X-Service-Key`)
 
@@ -386,6 +449,8 @@ Rules: the engine applies the speech rule in code: `answer.duration_s >= min_sec
 
 **Other:** `GET /v1/roleplay/health` for service and provider status. Errors: `{ "error": { "code": "INVALID_REQUEST", "message": "..." } }`. If providers are down, a static fallback is still returned with HTTP 200.
 
+**Bonus questions in the engine contract.** For a bonus question the backend calls `/next-question` with `turn_index` above `total_turns` (for example 6 of 5), `is_last_turn = false` and `force_advance = true`. The engine then returns `stage: "extra"` and a `short` question (no `min_seconds`). To open the first bonus question after the checkpoint, the backend calls it with `turn_index = total_turns` and the learner's last answer, `force_advance = true`, and uses only the returned question (it writes its own "Great, let's keep going!"). If the engine fails, the backend uses its own list of static bonus questions.
+
 ### 4.5 Backend ↔ Assessment service (existing README)
 
 | Call                   | Request                                                                  | Response used                                      |
@@ -425,9 +490,12 @@ model RoleplaySession {
   customTopic    String?
   scenario       Json
   level          String?
-  totalTurns     Int
+  totalTurns     Int                  // the required questions (5)
   turnsCompleted Int      @default(0)
   status         String               // ACTIVE | COMPLETED | ASSESSING | REPORT_READY | REPORT_PARTIAL | ABANDONED
+  phase          String   @default("core")   // core | checkpoint | extended
+  coreCompletedAt DateTime?           // set when the 5 required questions are done
+  checkpointTries Int     @default(0) // how often the continue/end answer was not understood
   report         Json?
   createdAt      DateTime @default(now())
   completedAt    DateTime?
@@ -439,7 +507,7 @@ model RoleplayTurn {
   id            String   @id @default(cuid())
   sessionId     String
   position      Int
-  stage         String
+  stage         String               // warm_up | explanation | ending | extra
   questionType  String               // explain | short
   minSeconds    Int?
   status        String               // OPEN | DONE
@@ -526,10 +594,11 @@ model UserTopicHistory {
 | `ASSESSMENT_URL`, `ASSESSMENT_TIMEOUT_MS`, `ASSESSMENT_CONCURRENCY` | Backend         | `http://127.0.0.1:8770`; 600000; 1         |
 | `REPORT_WEIGHTS`                                                    | Backend         | `grammar=0.4,relevance=0.4,politeness=0.2` |
 | `SESSIONS_PER_DAY`, `ANSWERS_PER_MINUTE`                            | Backend         | 10; 30                                     |
+| `MAX_EXTRA_TURNS`                                                   | Backend         | 20 bonus questions per chat                |
 
 ### 4.9 Testing
 
-- **Unit:** stage mapping, turn and attempt counters, nudge cap and forced advance, duration rule, topic selection and exclusion, schema validation, report math.
+- **Unit:** stage mapping (including `extra`), the checkpoint words rule (continue / end / unclear), checkpoint and bonus flow, the bonus limit, turn and attempt counters, nudge cap and forced advance, duration rule, topic selection and exclusion, schema validation, report math.
 - **Contract:** request and response schemas for each API in sections 4.3 to 4.5.
 - **Depth evaluation:** scripted answers: "I like villages" (3 s), a full 30-second answer with a reason, a 30-second answer without a reason, a reason in 10 seconds, long silent padding, "I don't know", off-topic, empty transcript, injection attempt. Check the decision and the nudge wording.
 - **LLM relevance evaluation:** about 30 scripted exchanges with automatic checks (schema, length, no repetition) and manual relevance review of a sample.

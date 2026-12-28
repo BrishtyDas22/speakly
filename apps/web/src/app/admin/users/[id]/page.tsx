@@ -82,7 +82,9 @@ export default function AdminUserDetailPage() {
               <LuUsers className="size-4" /> {user.team?.name ?? "No team"}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <LuCalendar className="size-4" /> Joined {formatDate(user.joinedAt)}
+              <LuCalendar className="size-4" />{" "}
+              {user.status === "invited" || user.status === "expired" ? "Invited" : "Joined"}{" "}
+              {formatDate(user.joinedAt)}
             </span>
           </div>
         </div>

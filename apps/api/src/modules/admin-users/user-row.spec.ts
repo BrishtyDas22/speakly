@@ -45,3 +45,22 @@ it("derives a missing level from the IELTS band, and does not send the invite to
   expect(row.level).toEqual({ cefr: "C1", ielts: 7 });
   expect(row).not.toHaveProperty("inviteTokenHash");
 });
+
+describe("status", () => {
+  const now = new Date("2026-02-01");
+  const row = (over: object) => toUserRow({ ...user([]), ...over }, now);
+
+  it("keeps active and deactivated", () => {
+    expect(row({ status: "deactivated" }).status).toBe("deactivated");
+    expect(row({}).status).toBe("active");
+  });
+
+  it("shows an invitation as invited, then expired after 7 days", () => {
+    expect(row({ status: "invited", invitedAt: new Date("2026-01-30") }).status).toBe("invited");
+    expect(row({ status: "invited", invitedAt: new Date("2026-01-20") }).status).toBe("expired");
+  });
+
+  it("shows no name for an invited person", () => {
+    expect(row({ status: "invited", invitedAt: now, name: "" }).name).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
 import { grammarCourses } from "@/app/app/courses/_data/grammar-library";
+import { vocabularyCourses } from "@/app/app/courses/_data/vocabulary-library";
 import type { Course, Db, Report, RoleplayChat, Team, User } from "../types";
 import { ALL_ANSWER_TEMPLATES, AI_ACKS, ROLEPLAY_SCENARIOS, SPEECH_TOPICS } from "./content";
 import { between, makeReport, mulberry32, pick, templateToText, type Rng } from "./generate";
@@ -166,6 +167,7 @@ function buildCourses(now: number): Course[] {
       ],
     },
     ...grammarCourses(daysAgo(30, now)),
+    ...vocabularyCourses(daysAgo(30, now)),
   ];
 }
 

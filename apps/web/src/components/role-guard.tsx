@@ -10,7 +10,7 @@ import { ButtonLink, Spinner } from "./ui/primitives";
 
 /**
  * Wraps every protected route.
- *  - not logged in → redirect to /login
+ *  - not logged in → redirect to /login (/admin/login for admin pages)
  *  - wrong role    → "Access denied"
  */
 export function RoleGuard({ role, children }: { role: Role; children: React.ReactNode }) {
@@ -18,7 +18,7 @@ export function RoleGuard({ role, children }: { role: Role; children: React.Reac
   const router = useRouter();
 
   useEffect(() => {
-    if (ready && !user) router.replace("/login");
+    if (ready && !user) router.replace(role === "admin" ? "/admin/login" : "/login");
   }, [ready, user, router]);
 
   if (!ready || !user) {

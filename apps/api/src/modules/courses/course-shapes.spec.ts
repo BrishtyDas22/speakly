@@ -24,6 +24,34 @@ const validBody = {
 };
 
 describe("parseCourseInput", () => {
+  it("keeps the words of a word practice trimmed, once each, and drops an empty list", () => {
+    const withWords = {
+      ...validBody,
+      lessons: [{ ...validBody.lessons[0], words: [" airport ", "Ticket", "ticket", "bill"] }],
+    };
+    expect(parseCourseInput(withWords).lessons[0].words).toEqual(["airport", "Ticket", "bill"]);
+    const empty = { ...validBody, lessons: [{ ...validBody.lessons[0], words: [] }] };
+    expect(parseCourseInput(empty).lessons[0].words).toBeUndefined();
+  });
+
+  it("keeps lesson notes trimmed and drops empty notes", () => {
+    const withNotes = {
+      ...validBody,
+      lessons: [{ ...validBody.lessons[0], notes: "  Use it for habits.\n\nExample: I walk.  " }],
+    };
+    expect(parseCourseInput(withNotes).lessons[0].notes).toBe("Use it for habits.\n\nExample: I walk.");
+    const empty = { ...validBody, lessons: [{ ...validBody.lessons[0], notes: "   " }] };
+    expect(parseCourseInput(empty).lessons[0].notes).toBeUndefined();
+  });
+
+  it("keeps a fill-in-the-gaps text and drops an empty one", () => {
+    const gap = "He [plays|play] football.";
+    const withGap = { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: `  ${gap}  ` }] };
+    expect(parseCourseInput(withGap).lessons[0].gapExercise).toBe(gap);
+    const empty = { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: "  " }] };
+    expect(parseCourseInput(empty).lessons[0].gapExercise).toBeUndefined();
+  });
+
   it("accepts a valid course and trims text", () => {
     const input = parseCourseInput(validBody);
     expect(input.name).toBe("Job Interview Essentials");
@@ -49,6 +77,41 @@ describe("parseCourseInput", () => {
       "empty question",
       { ...validBody, lessons: [{ ...validBody.lessons[0], topics: [{ title: "T", questions: [""] }] }] },
       "Lesson 1, topic 1 question 1 is required.",
+    ],
+    [
+      "notes too long",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], notes: "x".repeat(5001) }] },
+      "Lesson 1 notes must be at most 5000 characters.",
+    ],
+    [
+      "gap text without a gap",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: "No gaps [here] at all." }] },
+      "Lesson 1: the fill-in-the-gaps text needs at least one gap written like [plays|play].",
+    ],
+    [
+      "a gap with an empty option",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: "He [plays|play] and she [one|] runs." }] },
+      "Lesson 1: every gap needs at least two options and none can be empty, like [plays|play].",
+    ],
+    [
+      "a gap whose option is only spaces",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], gapExercise: "He [ |play] football." }] },
+      "Lesson 1: every gap needs at least two options and none can be empty, like [plays|play].",
+    ],
+    [
+      "an empty word",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], words: ["airport", "  "] }] },
+      "Lesson 1 word 2 is required.",
+    ],
+    [
+      "a word that is too long",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], words: ["x".repeat(41)] }] },
+      "Lesson 1 word 1 must be at most 40 characters.",
+    ],
+    [
+      "too many words",
+      { ...validBody, lessons: [{ ...validBody.lessons[0], words: Array.from({ length: 21 }, (_, i) => `w${i}`) }] },
+      "Lesson 1 words can have at most 20 items.",
     ],
   ])("rejects %s", (_case, body, message) => {
     expect(() => parseCourseInput(body)).toThrow(new BadRequestException(message));
@@ -91,9 +154,21 @@ describe("toCourseDto", () => {
           title: "With video",
           videoUrl: videoUrlFor("03S22a4K18I"),
           videoTitle: "Simple Present",
+          notes: "Use it for habits.",
+          gapExercise: { lessonId: "l1", text: "He [plays|play] football." },
+          wordPractice: { lessonId: "l1", words: ["airport", "ticket"] },
           topics: [],
         },
-        { id: "l2", courseId: "c1", position: 1, title: "No video", videoUrl: null, videoTitle: null, topics: [] },
+        {
+          id: "l2",
+          courseId: "c1",
+          position: 1,
+          title: "No video",
+          videoUrl: null,
+          videoTitle: null,
+          notes: null,
+          topics: [],
+        },
         {
           id: "l3",
           courseId: "c1",
@@ -113,6 +188,12 @@ describe("toCourseDto", () => {
     expect(dto.createdAt).toBe("2026-12-11T00:00:00.000Z");
     expect(dto.lessons[0].video).toEqual({ youtubeId: "03S22a4K18I", title: "Simple Present" });
     expect(dto.lessons[1]).not.toHaveProperty("video");
+    expect(dto.lessons[0].notes).toBe("Use it for habits.");
+    expect(dto.lessons[1]).not.toHaveProperty("notes");
+    expect(dto.lessons[0].gapExercise).toBe("He [plays|play] football.");
+    expect(dto.lessons[1]).not.toHaveProperty("gapExercise");
+    expect(dto.lessons[0].words).toEqual(["airport", "ticket"]);
+    expect(dto.lessons[1]).not.toHaveProperty("words");
     expect(dto.lessons[2].video).toEqual({ youtubeId: "EYi-RNiaZxw", title: "Untitled video" });
     expect(dto.assignedUserIds).toEqual(["u1"]);
     expect(dto.assignedTeamIds).toEqual(["team1"]);

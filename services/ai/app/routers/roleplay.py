@@ -13,21 +13,31 @@ from collections.abc import Callable, Coroutine
 from functools import lru_cache
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
+from app.roleplay import stt
 from app.roleplay.config import Settings, get_settings
 from app.roleplay.engine import Engine, EngineError
 from app.roleplay.llm.providers import build_router
+from app.roleplay.politeness import PolitenessBatchRequest, PolitenessBatchResponse
 from app.roleplay.schemas import (
+    AlternativesRequest,
+    AlternativesResponse,
+    FeedbackRequest,
+    FeedbackResponse,
+    GrammarRequest,
+    GrammarResponse,
     NextRequest,
     NextResponse,
     StartAccepted,
     StartNeedsClarification,
     StartRejected,
     StartRequest,
+    WordRequest,
+    WordResponse,
 )
 
 log = logging.getLogger("roleplay.api")
@@ -121,3 +131,50 @@ async def next_question(req: NextRequest, engine: Engine = Depends(get_engine)):
         (time.perf_counter() - t0) * 1000,
     )
     return result
+
+
+@router.post("/politeness", response_model=PolitenessBatchResponse, dependencies=[Depends(require_service_key)])
+async def politeness(req: PolitenessBatchRequest, engine: Engine = Depends(get_engine)):
+    return await engine.politeness(req)
+
+
+@router.post("/feedback", response_model=FeedbackResponse, dependencies=[Depends(require_service_key)])
+async def feedback(req: FeedbackRequest, engine: Engine = Depends(get_engine)):
+    result = await engine.feedback(req)
+    # Log counts only, never learner text.
+    log.info("feedback answers=%d items=%d provider=%s", len(req.answers), len(result.items), result.provider)
+    return result
+
+
+@router.post("/alternatives", response_model=AlternativesResponse, dependencies=[Depends(require_service_key)])
+async def alternatives(req: AlternativesRequest, engine: Engine = Depends(get_engine)):
+    result = await engine.alternatives(req)
+    log.info("alternatives words=%d items=%d provider=%s", len(req.words), len(result.items), result.provider)
+    return result
+
+
+@router.post("/grammar", response_model=GrammarResponse, dependencies=[Depends(require_service_key)])
+async def grammar(req: GrammarRequest, engine: Engine = Depends(get_engine)):
+    result = await engine.grammar(req)
+    log.info("grammar corrections=%d items=%d provider=%s", len(req.items), len(result.items), result.provider)
+    return result
+
+
+@router.post("/word", response_model=WordResponse, dependencies=[Depends(require_service_key)])
+async def word(req: WordRequest, engine: Engine = Depends(get_engine)):
+    return await engine.word(req.word)
+
+
+@router.post("/transcribe", dependencies=[Depends(require_service_key)])
+def transcribe_answer(file: UploadFile) -> dict[str, str]:
+    """Text of one spoken answer, for choosing the next question. The audio is not kept."""
+    if not stt.model_name():
+        raise EngineError("STT_OFF", "live transcription is not switched on", 503)
+    t0 = time.perf_counter()
+    try:
+        text = stt.transcribe(file.file)
+    except Exception as error:
+        log.warning("transcribe failed: %s", type(error).__name__)
+        raise EngineError("STT_FAILED", "the recording could not be transcribed", 422) from error
+    log.info("transcribe ms=%d", (time.perf_counter() - t0) * 1000)
+    return {"text": text}

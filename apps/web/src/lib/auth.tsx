@@ -1,18 +1,17 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { authApi } from "./mock/api";
-import { getDb } from "./mock/db";
+import { api } from "./api";
+import { adoptUser } from "./mock/db";
 import type { User } from "./types";
-
-const SESSION_KEY = "speakly.session";
 
 interface AuthContextValue {
   user: User | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<User>;
-  signup: (name: string, email: string, password: string) => Promise<User>;
-  logout: () => void;
+  login: (email: string, password: string, admin?: boolean) => Promise<User>;
+  signup: (name: string, email: string, password: string, invite?: string) => Promise<User>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -21,35 +20,54 @@ export function homeFor(user: User) {
   return user.role === "admin" ? "/admin/users" : "/app";
 }
 
+/** Mirrors the server session (an httpOnly cookie). Nothing about it is stored in the browser. */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const pathname = usePathname();
 
-  useEffect(() => {
-    const id = window.localStorage.getItem(SESSION_KEY);
-    if (id) setUser(getDb().users.find((u) => u.id === id) ?? null);
-    setReady(true);
-  }, []);
-
-  const persist = (u: User | null) => {
-    if (u) window.localStorage.setItem(SESSION_KEY, u.id);
-    else window.localStorage.removeItem(SESSION_KEY);
+  const accept = useCallback((u: User | null) => {
+    if (u?.role === "user") adoptUser(u);
     setUser(u);
-  };
-
-  const login = useCallback(async (email: string, password: string) => {
-    const u = await authApi.login(email, password);
-    persist(u);
-    return u;
   }, []);
 
-  const signup = useCallback(async (name: string, email: string, password: string) => {
-    const u = await authApi.signup(name, email, password);
-    persist(u);
-    return u;
-  }, []);
+  // Asked again on every page change, so a deactivated user is signed out on their next click.
+  useEffect(() => {
+    let current = true;
+    api<{ user: User }>("/auth/me")
+      .then((r) => current && accept(r.user))
+      .catch((e: { status?: number }) => {
+        if (current && e.status === 401) accept(null); // any other failure (server down): keep what we have
+      })
+      .finally(() => current && setReady(true));
+    return () => {
+      current = false;
+    };
+  }, [pathname, accept]);
 
-  const logout = useCallback(() => persist(null), []);
+  const enter = useCallback(
+    async (path: string, body: object) => {
+      const { user: u } = await api<{ user: User }>(path, { method: "POST", body });
+      accept(u);
+      return u;
+    },
+    [accept],
+  );
+
+  const login = useCallback(
+    (email: string, password: string, admin?: boolean) =>
+      enter(admin ? "/auth/admin/login" : "/auth/login", { email, password }),
+    [enter],
+  );
+  const signup = useCallback(
+    (name: string, email: string, password: string, invite?: string) =>
+      enter("/auth/signup", { name, email, password, invite }),
+    [enter],
+  );
+  const logout = useCallback(async () => {
+    await api("/auth/logout", { method: "POST" });
+    setUser(null);
+  }, []);
 
   return <AuthContext.Provider value={{ user, ready, login, signup, logout }}>{children}</AuthContext.Provider>;
 }

@@ -1,11 +1,22 @@
 import { Module } from "@nestjs/common";
+import { AdminCourseAiController } from "./ai/admin-course-ai.controller";
+import { CourseAiController } from "./ai/course-ai.controller";
+import { CourseAiService } from "./ai/course-ai.service";
+import { GeminiClient, JSON_MODEL } from "./ai/gemini-client";
 import { CoursesController } from "./courses.controller";
 import { CoursesService } from "./courses.service";
+import { LearnerCoursesController } from "./learner-courses.controller";
 import { PrismaService } from "../../prisma/prisma.service";
 import { VideoProgressService } from "./video-progress.service";
 
 @Module({
-  controllers: [CoursesController],
-  providers: [CoursesService, VideoProgressService, PrismaService],
+  controllers: [CoursesController, LearnerCoursesController, CourseAiController, AdminCourseAiController],
+  providers: [
+    CoursesService,
+    VideoProgressService,
+    PrismaService,
+    CourseAiService,
+    { provide: JSON_MODEL, useClass: GeminiClient },
+  ],
 })
 export class CoursesModule {}

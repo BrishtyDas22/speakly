@@ -20,6 +20,12 @@ export interface LessonDto {
   title: string;
   topics: TopicDto[];
   video?: LessonVideoDto;
+  /** Written explanation, plain text (blank line = new paragraph). */
+  notes?: string;
+  /** Fill-in-the-gaps text. Each gap is written [right|wrong|wrong], right answer first. */
+  gapExercise?: string;
+  /** Word practice: the learner gets these words and gives a short speech that uses them. */
+  words?: string[];
 }
 
 export interface CourseDto {
@@ -48,12 +54,18 @@ export interface CourseInput {
     id?: string;
     title: string;
     video?: LessonVideoDto;
+    notes?: string;
+    gapExercise?: string;
+    words?: string[];
     topics: { id?: string; title: string; questions: string[] }[];
   }[];
 }
 
 export const courseInclude = {
-  lessons: { orderBy: { position: "asc" }, include: { topics: { orderBy: { position: "asc" } } } },
+  lessons: {
+    orderBy: { position: "asc" },
+    include: { topics: { orderBy: { position: "asc" } }, gapExercise: true, wordPractice: true },
+  },
   userAssignments: { select: { userId: true } },
   teamAssignments: { select: { teamId: true } },
 } satisfies Prisma.CourseInclude;
@@ -90,6 +102,9 @@ export function toCourseDto(row: CourseRow): CourseDto {
         topics: l.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })),
         // A video without its own title shows the lesson title.
         ...(youtubeId ? { video: { youtubeId, title: l.videoTitle || l.title } } : {}),
+        ...(l.notes ? { notes: l.notes } : {}),
+        ...(l.gapExercise ? { gapExercise: l.gapExercise.text } : {}),
+        ...(l.wordPractice?.words.length ? { words: l.wordPractice.words } : {}),
       };
     }),
     assignedUserIds: row.userAssignments.map((a) => a.userId),
@@ -134,6 +149,27 @@ function list(v: unknown, field: string, max: number): unknown[] {
   return v;
 }
 
+/** Anything in square brackets with a | in it is meant as a gap, like [plays|play]. */
+const GAP_LIKE = /\[[^[\]]*\|[^[\]]*\]/g;
+/** A real gap: at least two options, and every option has a letter or digit-like character, not only spaces. */
+const GAP_OK = /^\[[^[\]|]*[^\s[\]|][^[\]|]*(?:\|[^[\]|]*[^\s[\]|][^[\]|]*)+\]$/;
+
+const MAX_WORDS = 20;
+
+/** The words of a word practice: trimmed, no empty ones, and a word is kept once (ignoring capital letters). */
+function parseWords(v: unknown, at: string): string[] {
+  const seen = new Set<string>();
+  const words: string[] = [];
+  for (const [i, w] of list(v ?? [], `${at} words`, MAX_WORDS).entries()) {
+    const word = text(w, `${at} word ${i + 1}`, 40);
+    if (!seen.has(word.toLowerCase())) {
+      seen.add(word.toLowerCase());
+      words.push(word);
+    }
+  }
+  return words;
+}
+
 function optionalId(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined;
 }
@@ -162,7 +198,25 @@ export function parseCourseInput(body: unknown): CourseInput {
         questions: list(t.questions, `${tat} questions`, 20).map((q, qi) => text(q, `${tat} question ${qi + 1}`, 500)),
       };
     });
-    return { id: optionalId(l.id), title: text(l.title, `${at} title`, 200), video, topics };
+    const notes = text(l.notes ?? "", `${at} notes`, 5000, false);
+    const gapExercise = text(l.gapExercise ?? "", `${at} fill-in-the-gaps text`, 2000, false);
+    const gaps = gapExercise.match(GAP_LIKE) ?? [];
+    if (gapExercise && gaps.length === 0) {
+      fail(`${at}: the fill-in-the-gaps text needs at least one gap written like [plays|play].`);
+    }
+    if (gaps.some((g) => !GAP_OK.test(g))) {
+      fail(`${at}: every gap needs at least two options and none can be empty, like [plays|play].`);
+    }
+    const words = parseWords(l.words, at);
+    return {
+      id: optionalId(l.id),
+      title: text(l.title, `${at} title`, 200),
+      video,
+      notes: notes || undefined,
+      gapExercise: gapExercise || undefined,
+      words: words.length ? words : undefined,
+      topics,
+    };
   });
 
   return {

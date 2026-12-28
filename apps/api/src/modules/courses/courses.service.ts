@@ -18,6 +18,14 @@ const MOVE_ASIDE = 100_000;
 /** Saving a course runs one query per lesson and topic, so allow more than Prisma's 5 s default. */
 export const SAVE_TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
 
+/**
+ * Courses a learner made with "Create my course" belong to that learner only. They stay out of the
+ * admin course list and out of the lesson library (so library lessons are not copied again and again).
+ */
+const NOT_LEARNER_MADE: Prisma.CourseWhereInput = {
+  OR: [{ createdById: null }, { createdBy: { is: { role: { not: "user" } } } }],
+};
+
 @Injectable()
 export class CoursesService {
   constructor(private readonly db: PrismaService) {}
@@ -26,7 +34,11 @@ export class CoursesService {
 
   /** All courses, with how many learners each one reaches (directly or through a team). */
   async list(): Promise<{ course: CourseDto; assignees: number }[]> {
-    const rows = await this.db.course.findMany({ include: courseInclude, orderBy: { createdAt: "desc" } });
+    const rows = await this.db.course.findMany({
+      where: NOT_LEARNER_MADE,
+      include: courseInclude,
+      orderBy: { createdAt: "desc" },
+    });
     const teamIds = [...new Set(rows.flatMap((r) => r.teamAssignments.map((a) => a.teamId)))];
     const members = await this.db.user.findMany({
       where: { teamId: { in: teamIds } },
@@ -48,17 +60,22 @@ export class CoursesService {
 
   /** Every lesson of every course, for "compose a course from existing lessons". */
   async lessonLibrary(): Promise<{ courseId: string; courseName: string; lesson: LessonDto }[]> {
-    const rows = await this.db.course.findMany({ include: courseInclude, orderBy: { createdAt: "desc" } });
+    const rows = await this.db.course.findMany({
+      where: NOT_LEARNER_MADE,
+      include: courseInclude,
+      orderBy: { createdAt: "desc" },
+    });
     return rows.flatMap((row) => {
       const c = toCourseDto(row);
       return c.lessons.map((lesson) => ({ courseId: c.id, courseName: c.name, lesson }));
     });
   }
 
-  async create(input: CourseInput): Promise<CourseDto> {
+  /** `createdById` is set only when a learner makes the course (the AI builder); admin courses have none. */
+  async create(input: CourseInput, createdById?: string): Promise<CourseDto> {
     const id = await this.db.$transaction(async (tx) => {
       const course = await tx.course.create({
-        data: { name: input.name, description: input.description, source: input.builtWith },
+        data: { name: input.name, description: input.description, source: input.builtWith, createdById },
       });
       await this.saveLessons(tx, course.id, input);
       return course.id;
@@ -176,10 +193,31 @@ export class CoursesService {
         title: l.title,
         videoUrl: l.video ? videoUrlFor(l.video.youtubeId) : null,
         videoTitle: l.video?.title || null,
+        notes: l.notes || null,
       };
       const lessonId = keepLesson(l.id)
         ? (await tx.lesson.update({ where: { id: l.id }, data })).id
         : (await tx.lesson.create({ data: { ...data, courseId } })).id;
+
+      if (l.gapExercise) {
+        await tx.lessonGapExercise.upsert({
+          where: { lessonId },
+          create: { lessonId, text: l.gapExercise },
+          update: { text: l.gapExercise },
+        });
+      } else {
+        await tx.lessonGapExercise.deleteMany({ where: { lessonId } });
+      }
+
+      if (l.words?.length) {
+        await tx.lessonWordPractice.upsert({
+          where: { lessonId },
+          create: { lessonId, words: l.words },
+          update: { words: l.words },
+        });
+      } else {
+        await tx.lessonWordPractice.deleteMany({ where: { lessonId } });
+      }
 
       for (const [tPos, t] of l.topics.entries()) {
         const topic = { lessonId, position: tPos, title: t.title, questions: t.questions };
