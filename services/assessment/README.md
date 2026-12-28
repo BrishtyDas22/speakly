@@ -50,6 +50,11 @@ The pronunciation scorers are trained on [speechocean762](https://www.openslr.or
 Zhiyong Yan, Qiong Song, Yukai Huang, Ke Li, Daniel Povey and Yujun Wang, "speechocean762: An Open-Source Non-native
 English Speech Corpus For Pronunciation Assessment", Interspeech 2021. The dataset itself is not in this repo.
 
+The politeness model is trained on the Stanford Politeness Corpus
+([ConvoKit release](https://convokit.cornell.edu/documentation/wiki_politeness.html), CC BY 4.0). The voice tone model
+is trained on [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License). Neither dataset is
+in this repo. `politeness/office_sentences_ai_draft.csv` holds made-up example sentences drafted by an AI.
+
 ## Start
 
 ```powershell
