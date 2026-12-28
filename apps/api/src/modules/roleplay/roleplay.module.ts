@@ -4,7 +4,6 @@ import { ASSESSMENT_CLIENT } from "./assessment/assessment.types";
 import { HttpAssessmentClient } from "./assessment/http-assessment.client";
 import { MockAssessmentClient } from "./assessment/mock-assessment.client";
 import { AudioService } from "./audio.service";
-import { DevAuthGuard } from "./dev-auth.guard";
 import { EngineClient } from "./engine.client";
 import { PrismaService } from "./prisma.service";
 import { ReportService } from "./report.service";
@@ -19,7 +18,6 @@ import { TopicService } from "./topic.service";
   controllers: [RoleplayController],
   providers: [
     PrismaService,
-    DevAuthGuard,
     EngineClient,
     TopicService,
     AudioService,
