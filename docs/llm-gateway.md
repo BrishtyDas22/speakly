@@ -6,6 +6,7 @@ FreeLLMAPI (<https://github.com/tashfeenahmed/freellmapi>) is a small router you
 
 ## Read first
 
+- **Development only.** `freellm` is skipped unless `APP_ENV=development`, in Courses and in Role Play. The router picks from many providers, so learner text could reach companies we do not know. Never turn it on for a shared or real server.
 - Its own README says it is for personal experimentation and learning, **not production**. Before we ship, swap in a paid API (set `LLM_PROVIDER_ORDER` without `freellm`).
 - Each person runs their own copy with their own provider accounts. One account per provider. Do not share one endpoint or key with other people, and do not resell it.
 - Google's free tier is limited to professional/business use. Read each provider's terms.

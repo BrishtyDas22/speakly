@@ -37,24 +37,37 @@ describe("ProviderRouter", () => {
 });
 
 describe("buildJsonModel (LLM_PROVIDER_ORDER)", () => {
+  const dev = { APP_ENV: "development" };
+
+  it.each([undefined, "", "production", "staging"])(
+    "never uses FreeLLMAPI when APP_ENV is %p, even with a key",
+    (appEnv) => {
+      const env = { LLM_PROVIDER_ORDER: "freellm,gemini", FREELLM_API_KEY: "k", APP_ENV: appEnv };
+      expect(buildJsonModel(env)).toBeInstanceOf(GeminiClient);
+      expect(buildJsonModel({ ...env, LLM_PROVIDER_ORDER: "freellm" })).toBeInstanceOf(GeminiClient);
+    },
+  );
+
   it("is Gemini alone when nothing is set, so nothing changes for existing setups", () => {
     expect(buildJsonModel({})).toBeInstanceOf(GeminiClient);
     expect(buildJsonModel({ LLM_PROVIDER_ORDER: "gemini" })).toBeInstanceOf(GeminiClient);
   });
 
   it("is FreeLLMAPI alone when it is the only one listed and has a key", () => {
-    expect(buildJsonModel({ LLM_PROVIDER_ORDER: "freellm", FREELLM_API_KEY: "k" })).toBeInstanceOf(FreeLlmClient);
+    expect(buildJsonModel({ ...dev, LLM_PROVIDER_ORDER: "freellm", FREELLM_API_KEY: "k" })).toBeInstanceOf(
+      FreeLlmClient,
+    );
   });
 
   it("tries FreeLLMAPI first and Gemini second for 'freellm,gemini'", () => {
-    expect(buildJsonModel({ LLM_PROVIDER_ORDER: "freellm,gemini", FREELLM_API_KEY: "k" })).toBeInstanceOf(
+    expect(buildJsonModel({ ...dev, LLM_PROVIDER_ORDER: "freellm,gemini", FREELLM_API_KEY: "k" })).toBeInstanceOf(
       ProviderRouter,
     );
   });
 
   it("skips FreeLLMAPI without a key and falls back to Gemini", () => {
-    expect(buildJsonModel({ LLM_PROVIDER_ORDER: "freellm,gemini" })).toBeInstanceOf(GeminiClient);
-    expect(buildJsonModel({ LLM_PROVIDER_ORDER: "freellm" })).toBeInstanceOf(GeminiClient);
+    expect(buildJsonModel({ ...dev, LLM_PROVIDER_ORDER: "freellm,gemini" })).toBeInstanceOf(GeminiClient);
+    expect(buildJsonModel({ ...dev, LLM_PROVIDER_ORDER: "freellm" })).toBeInstanceOf(GeminiClient);
   });
 
   it("ignores unknown names, spaces, capitals and repeats", () => {
