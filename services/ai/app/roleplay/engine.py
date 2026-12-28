@@ -9,16 +9,26 @@ from __future__ import annotations
 import logging
 import random
 
-from . import fallbacks, prompts
+from . import fallbacks, politeness, prompts
 from .config import Settings
 from .llm.providers import AllProvidersFailed, LLMRouter
 from .schemas import (
     LISTENERS,
+    AlternativesRequest,
+    AlternativesResponse,
     AnswerQuality,
     Depth,
+    FeedbackRequest,
+    FeedbackResponse,
+    GrammarRequest,
+    GrammarResponse,
+    LLMAlternatives,
+    LLMFeedback,
+    LLMGrammar,
     LLMNext,
     LLMStartCustom,
     LLMStartSurprise,
+    LLMWord,
     Meta,
     NextRequest,
     NextResponse,
@@ -30,6 +40,7 @@ from .schemas import (
     StartNeedsClarification,
     StartRejected,
     StartRequest,
+    WordResponse,
 )
 from .topics import TopicPool, TopicSeed
 
@@ -77,6 +88,68 @@ class Engine:
         self.topics = topics or TopicPool()
         self.rng = rng or random.Random()
 
+    # ------------------------------------------------------------------ report feedback
+    async def feedback(self, req: FeedbackRequest) -> FeedbackResponse:
+        """One model call for all the answers. No items when no provider works; the report then uses its rules."""
+        try:
+            limit = min(8000, 500 + 400 * len(req.answers))
+            out, provider = await self.router.generate(
+                prompts.FEEDBACK_SYSTEM, prompts.feedback(req), LLMFeedback, max_tokens=limit
+            )
+        except AllProvidersFailed:
+            return FeedbackResponse(items=[], provider="none")
+        asked = {a.position for a in req.answers}
+        items = [i for i in out.items if i.position in asked and i.shortfall.strip()]
+        return FeedbackResponse(items=items, provider=provider)
+
+    async def politeness(self, req: politeness.PolitenessBatchRequest) -> politeness.PolitenessBatchResponse:
+        """Politeness in context for each turn. No items when no provider works."""
+        try:
+            items = await politeness.evaluate_many(self.router, req.turns)
+        except AllProvidersFailed:
+            return politeness.PolitenessBatchResponse(items=[])
+        return politeness.PolitenessBatchResponse(items=items)
+
+    async def alternatives(self, req: AlternativesRequest) -> AlternativesResponse:
+        """Other words for the ones a learner repeats. One model call; no items when no provider works."""
+        try:
+            out, provider = await self.router.generate(
+                prompts.ALTERNATIVES_SYSTEM,
+                prompts.alternatives(req.level, req.words),
+                LLMAlternatives,
+                max_tokens=min(4000, 300 + 250 * len(req.words)),
+            )
+        except AllProvidersFailed:
+            return AlternativesResponse(items=[], provider="none")
+        asked = {w.word.lower() for w in req.words}
+        return AlternativesResponse(items=[i for i in out.items if i.word.lower() in asked], provider=provider)
+
+    async def grammar(self, req: GrammarRequest) -> GrammarResponse:
+        """The rule and a short drill for each correction the model agrees with. One call for the whole session."""
+        try:
+            out, provider = await self.router.generate(
+                prompts.GRAMMAR_SYSTEM,
+                prompts.grammar(req.level, req.items),
+                LLMGrammar,
+                max_tokens=min(8000, 500 + 500 * len(req.items)),
+            )
+        except AllProvidersFailed:
+            return GrammarResponse(items=[], provider="none")
+        asked = {c.id for c in req.items}
+        items = [i for i in out.items if i.id in asked]
+        for item in items:
+            # a drill without exactly one blank or without an answer cannot be checked on screen
+            item.drills = [d for d in item.drills if d.sentence.count("___") == 1 and d.answer.strip()][:2]
+        return GrammarResponse(items=items, provider=provider)
+
+    async def word(self, text: str) -> WordResponse:
+        """How to say one word and what it means. Only the word is sent, never the learner's sentence."""
+        try:
+            out, _ = await self.router.generate(prompts.WORD_SYSTEM, prompts.word(text), LLMWord, max_tokens=200)
+        except AllProvidersFailed as error:
+            raise EngineError("WORD_UNAVAILABLE", "the word could not be looked up", 503) from error
+        return WordResponse(word=text, say=out.say.strip(), meaning=out.meaning.strip(), example=out.example.strip())
+
     # ------------------------------------------------------------------ start
     async def start(self, req: StartRequest):
         if req.mode == "surprise":
@@ -85,10 +158,13 @@ class Engine:
 
     def _question(self, text: str, stage: Stage, hint: str, listener: str) -> Question:
         qtype = type_for(stage)  # decided by code from the position, never by the LLM
+        hint = (hint or "").strip()
+        if hint.lower().startswith("one short english sentence describing"):  # the instruction echoed back
+            hint = ""
         return Question(
             text=text.strip(),
             type=qtype,
-            hint=(hint or "").strip(),
+            hint=hint,
             listener=listener,
             min_seconds=self.settings.min_explain_seconds if qtype == "explain" else None,
         )
