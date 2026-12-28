@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useSearchParam } from "@/lib/hooks";
 import { courseAdminApi } from "@/lib/courses-api";
-import { adminApi, type CourseDraft } from "@/lib/mock/api";
+import type { CourseDraft } from "@/lib/mock/api";
 import { LessonGapField } from "../_components/lesson-gap-field";
 import { LessonNotesField } from "../_components/lesson-notes-field";
 import { LessonVideoField } from "../_components/lesson-video-field";
@@ -72,7 +72,7 @@ export default function AiCourseBuilderPage() {
     setMessages((m) => [...m, { from: "admin", text: p }]);
     setThinking(true);
     try {
-      const res = await adminApi.aiBuild(p, draft);
+      const res = await courseAdminApi.aiBuild(p, draft);
       setMessages((m) => [...m, { from: "ai", text: res.reply }]);
       if (res.draft && res.draft !== draft) {
         setDraft(res.draft);

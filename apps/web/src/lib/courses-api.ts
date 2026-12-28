@@ -1,7 +1,7 @@
 // Courses: the real API (apps/api/src/modules/courses) or the mock data.
 // Off by default, like Role Play. Put NEXT_PUBLIC_COURSES_API=real in .env.local to use the API.
 import { listTeamsAction, listUsers } from "./admin-api";
-import { adminApi, courseApi as mockCourseApi, type CourseProgress } from "./mock/api";
+import { adminApi, courseApi as mockCourseApi, type CourseDraft, type CourseProgress } from "./mock/api";
 import type { Course, Lesson, User } from "./types";
 
 export const COURSES_API_REAL = process.env.NEXT_PUBLIC_COURSES_API === "real";
@@ -81,6 +81,9 @@ const realAdmin = {
     request<{ courseId: string; courseName: string; lesson: Lesson }[]>("GET", "/admin/courses/lessons"),
   allUsers: async () => (await realAssignTargets()).users,
   teams: async () => (await realAssignTargets()).teams,
+  /** The AI drafts the course (or changes the draft on screen). Nothing is saved until the admin presses Save. */
+  aiBuild: (prompt: string, draft: CourseDraft | null) =>
+    request<{ reply: string; draft: CourseDraft | null }>("POST", "/admin/courses/ai/draft", { prompt, draft }),
 };
 
 const mockAdmin: typeof realAdmin = {
@@ -92,6 +95,7 @@ const mockAdmin: typeof realAdmin = {
   allLessons: adminApi.allLessons,
   allUsers: adminApi.allUsers,
   teams: adminApi.teams,
+  aiBuild: adminApi.aiBuild,
 };
 
 export const courseAdminApi = COURSES_API_REAL ? realAdmin : mockAdmin;
