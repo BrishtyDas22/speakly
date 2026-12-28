@@ -174,7 +174,7 @@ def build_router(settings: Settings) -> LLMRouter:
             )
         elif name == "groq" and settings.groq_api_key:
             providers.append(GroqProvider(settings.groq_api_key, settings.groq_model, settings.llm_timeout_seconds))
-        elif name == "freellm" and settings.freellm_api_key:
+        elif name == "freellm" and settings.freellm_api_key and settings.app_env == "development":
             providers.append(
                 FreeLLMProvider(
                     settings.freellm_api_key,

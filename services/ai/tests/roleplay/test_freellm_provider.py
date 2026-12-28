@@ -44,8 +44,14 @@ def test_failure_does_not_leak_key(monkeypatch):
 
 
 def test_build_router_uses_freellm_only_with_key_and_order():
-    base = dict(provider_order=("freellm",), freellm_api_key="k")
+    base = dict(provider_order=("freellm",), freellm_api_key="k", app_env="development")
     names = [p.name for p in build_router(Settings(**base)).providers]
     assert names == ["freellm"]
-    no_key = Settings(provider_order=("freellm",))
+    no_key = Settings(provider_order=("freellm",), app_env="development")
     assert all(p.name != "freellm" for p in build_router(no_key).providers)
+
+
+@pytest.mark.parametrize("env", ["", "production", "staging"])
+def test_build_router_skips_freellm_outside_development(env):
+    settings = Settings(provider_order=("freellm",), freellm_api_key="k", app_env=env)
+    assert build_router(settings).providers == []
