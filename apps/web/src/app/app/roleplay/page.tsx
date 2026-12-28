@@ -7,6 +7,7 @@ import {
   LuDices,
   LuEye,
   LuEyeOff,
+  LuFileText,
   LuFlag,
   LuMessageSquarePlus,
   LuMic,
@@ -494,6 +495,11 @@ export default function RolePlayPage() {
           ) : chat?.ended ? (
             <div className="flex items-center justify-center gap-3 py-1 text-sm text-ink-soft">
               This chat has ended.
+              {ROLEPLAY_REAL && (
+                <Button size="sm" variant="secondary" onClick={() => router.push(`/app/report/roleplay/${chat.id}`)}>
+                  <LuFileText className="size-4" /> Feedback page
+                </Button>
+              )}
               <Button size="sm" onClick={() => open(null)}>
                 <LuMessageSquarePlus className="size-4" /> New chat
               </Button>
@@ -555,8 +561,15 @@ export default function RolePlayPage() {
               ),
             )}
             {typing && <TypingIndicator />}
-            {chat.ended && ROLEPLAY_REAL && <AssessmentPanel chatId={chat.id} />}
-            {report && (
+            {chat.ended && ROLEPLAY_REAL && (
+              <div className="scroll-mt-4 pt-6">
+                <div className="mb-6 flex items-center gap-3 text-sm font-semibold text-ink-faint">
+                  <span className="h-px flex-1 bg-line" /> Feedback report <span className="h-px flex-1 bg-line" />
+                </div>
+                <AssessmentPanel chatId={chat.id} />
+              </div>
+            )}
+            {report && !ROLEPLAY_REAL && (
               <div ref={reportRef} className="scroll-mt-4 pt-6">
                 <div className="mb-6 flex items-center gap-3 text-sm font-semibold text-ink-faint">
                   <span className="h-px flex-1 bg-line" /> Feedback report <span className="h-px flex-1 bg-line" />
