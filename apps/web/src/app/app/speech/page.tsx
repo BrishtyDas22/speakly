@@ -27,6 +27,7 @@ import { useCurrentUser } from "@/lib/auth";
 import { useQuery, useSearchParam } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
+import { courseApi, COURSES_API_REAL } from "@/lib/courses-api";
 import { speechApi } from "@/lib/mock/api";
 import { SpeechSessionFailed } from "@/lib/speech-api";
 import type { Recording } from "@/lib/types";
@@ -40,6 +41,15 @@ interface ActiveTopic {
 }
 
 type Phase = "pick" | "loading" | "topic" | "analyzing" | "failed" | "loadError";
+
+/** A course topic's title and questions. With the real courses API the browser's demo data may not have it. */
+async function courseTopic(userId: string, courseId: string, topicId: string) {
+  if (!COURSES_API_REAL) return speechApi.courseTopic(courseId, topicId);
+  const course = await courseApi.detail(userId, courseId);
+  const topic = course.lessons.flatMap((l) => l.topics).find((t) => t.id === topicId);
+  if (!topic) throw new Error("This course topic could not be found.");
+  return { topic: topic.title, questions: topic.questions, courseName: course.name };
+}
 
 export default function SpeechAnalyzerPage() {
   const user = useCurrentUser();
@@ -70,7 +80,7 @@ export default function SpeechAnalyzerPage() {
     try {
       const t =
         courseId && topicId
-          ? { ...(await speechApi.courseTopic(courseId, topicId)), courseId, topicId }
+          ? { ...(await courseTopic(user.id, courseId, topicId)), courseId, topicId }
           : pickedId
             ? await speechApi.topic(pickedId)
             : await speechApi.randomTopic(active?.topic);

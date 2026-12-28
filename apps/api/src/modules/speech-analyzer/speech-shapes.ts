@@ -123,5 +123,7 @@ export function toReportDto(row: ReportRow) {
     fixes: row.fixes,
     feedback: row.feedback,
     timedWords: row.timedWords,
+    // only when the speech assessment is switched on (see speech-scoring.service.ts)
+    ...(row.assessment ? { assessment: row.assessment } : {}),
   };
 }

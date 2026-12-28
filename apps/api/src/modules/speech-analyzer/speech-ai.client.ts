@@ -25,6 +25,20 @@ export interface AnalyzeRequest {
 export class SpeechAiClient {
   private readonly log = new Logger("SpeechAiClient");
 
+  /** The recording as 16 kHz mono WAV (POST /speech/wav). Only the AI service runs ffmpeg. */
+  async toWav(audio: Buffer, filename: string): Promise<Buffer> {
+    const cfg = speechConfig();
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(audio)]), filename);
+    const res = await fetch(`${cfg.aiUrl}/speech/wav`, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(cfg.aiTimeoutMs),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+
   async analyze(req: AnalyzeRequest): Promise<Analysis> {
     const cfg = speechConfig();
     const form = new FormData();

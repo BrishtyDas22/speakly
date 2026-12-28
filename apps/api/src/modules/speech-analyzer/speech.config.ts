@@ -27,6 +27,10 @@ export function speechConfig() {
     maxActivePerUser: num("SPEECH_MAX_ACTIVE_PER_USER", 1), // recordings of one learner waiting or being analysed
     maxPerDay: num("SPEECH_MAX_PER_DAY", 20), // new recordings of one learner in 24 hours
 
+    // Scores from the speech assessment service (ASSESSMENT_URL), added to a report after it is saved.
+    assessment: process.env.SPEECH_ASSESSMENT === "real",
+    maxAssessmentsPerDay: num("SPEECH_MAX_ASSESSMENTS_PER_DAY", 5), // per learner; a failed one does not count
+
     // XP rule (see speech-xp.ts): per answer + a bonus for a full session, only when on topic.
     xpPerAnswer: num("SPEECH_XP_PER_ANSWER", 20),
     xpFullSession: num("SPEECH_XP_FULL_SESSION", 50),

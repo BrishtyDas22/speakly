@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { PrismaService } from "../../prisma/prisma.service";
 import { SpeechAiClient, SpeechAiError } from "./speech-ai.client";
 import type { SpeechAudioService } from "./speech-audio.service";
+import type { SpeechScoringService } from "./speech-scoring.service";
 import { SpeechSessionsService } from "./speech-sessions.service";
 
 const has = (o: object) => expect.objectContaining(o) as unknown as object;
@@ -49,6 +50,7 @@ function setup(ai: Partial<SpeechAiClient> = {}) {
     db as unknown as PrismaService,
     audio as unknown as SpeechAudioService,
     client as unknown as SpeechAiClient,
+    { request: jest.fn() } as unknown as SpeechScoringService,
   );
   return { service, db, audio, client, speechSession, report };
 }

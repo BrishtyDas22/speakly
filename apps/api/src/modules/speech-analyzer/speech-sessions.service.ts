@@ -13,6 +13,7 @@ import { SpeechAiClient, SpeechAiError } from "./speech-ai.client";
 import { SpeechAudioService, type UploadedAudio } from "./speech-audio.service";
 import { type CreateInput, type SessionDto, toSessionDto } from "./speech-shapes";
 import { SpeechRunQueue } from "./speech-run-queue";
+import { SpeechScoringService } from "./speech-scoring.service";
 import { relevanceOf, xpForSession } from "./speech-xp";
 import { speechConfig } from "./speech.config";
 
@@ -29,6 +30,7 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
     private readonly db: PrismaService,
     private readonly audio: SpeechAudioService,
     private readonly ai: SpeechAiClient,
+    private readonly scoring: SpeechScoringService,
   ) {}
 
   /**
@@ -142,7 +144,7 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
           questions: session.speechTopic.questions,
         });
 
-        await this.db.$transaction(async (tx) => {
+        const reportId = await this.db.$transaction(async (tx) => {
           const report = await tx.report.create({
             data: {
               userId: session.userId,
@@ -175,6 +177,14 @@ export class SpeechSessionsService implements OnApplicationBootstrap {
             },
           });
           await tx.speechSession.update({ where: { id }, data: { status: "done", reportId: report.id } });
+          return report.id;
+        });
+        // after the report is saved: the learner does not wait for it, and it cannot fail the session
+        await this.scoring.request({
+          reportId,
+          userId: session.userId,
+          audioPath: session.audioPath,
+          question: `${session.speechTopic.title}: ${session.speechTopic.questions.join(" ")}`,
         });
       } catch (e) {
         const known = e instanceof SpeechAiError;

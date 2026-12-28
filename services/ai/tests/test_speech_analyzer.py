@@ -30,3 +30,17 @@ def test_transcribe_rejects_bad_audio(monkeypatch):
     response = client.post("/speech/transcribe", files=FILES)
 
     assert response.status_code == 400
+
+
+def test_wav_returns_the_converted_audio(monkeypatch):
+    def convert(source, target):
+        target.write_bytes(b"RIFFwav")
+        return target
+
+    monkeypatch.setattr(speech_analyzer, "to_wav_16k_mono", convert)
+
+    response = client.post("/speech/wav", files=FILES)
+
+    assert response.status_code == 200
+    assert response.content == b"RIFFwav"
+    assert response.headers["content-type"] == "audio/wav"
