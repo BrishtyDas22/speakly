@@ -72,7 +72,9 @@ export class RoleplayController {
     return new StreamableFile(createReadStream(path));
   }
 
-  @Get("words/:word")
+  // POST: a new word costs a model request and counts towards the daily limit
+  @Post("words/:word")
+  @HttpCode(200)
   word(@CurrentUser() user: CurrentUserInfo, @Param("word") word: string) {
     return this.words.lookUp(user.id, word);
   }
@@ -136,6 +138,12 @@ export class RoleplayController {
   @Get("sessions/:id/result")
   result(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string) {
     return this.service.result(user.id, id);
+  }
+
+  @Post("sessions/:id/result/refresh")
+  @HttpCode(200)
+  refresh(@CurrentUser() user: CurrentUserInfo, @Param("id") id: string) {
+    return this.service.refresh(user.id, id);
   }
 
   @Get("attempts/:id/audio")

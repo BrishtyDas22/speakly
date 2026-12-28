@@ -101,6 +101,42 @@ export function asksToEnd(transcript: string): boolean {
   return sentences.some((s) => LEAVE_REQUEST.test(s) && (sentences.length === 1 || s.includes(" ")));
 }
 
+/** Asked before a chat is ended by voice: people also say "I'm done" as a normal answer. */
+export const END_CONFIRM_TEXT = "Do you want to end the chat? Say yes to end it, or no to go on.";
+export const END_DECLINED_LEAD = "Okay, let's go on.";
+
+const bare = (said: string): string =>
+  said
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .replace(/[^a-z' ]+/g, " ")
+    .replace(/\b(um+|uh+|erm?|hmm+|please|thank you|thanks)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** A clear yes to END_CONFIRM_TEXT, and nothing else ("yes, I'm done with the report" is not one). */
+export function isEndYes(said: string): boolean {
+  const t = bare(said);
+  return (
+    (/^((yes|yeah|yep|yup|sure)( |$))*(i do|(i want to )?(end|stop)( it| the chat| here)?)?$/.test(t) && t !== "") ||
+    asksToEnd(said)
+  );
+}
+
+/** A plain no to END_CONFIRM_TEXT: the question is asked again. Anything else is taken as an answer. */
+export function isEndNo(said: string): boolean {
+  const t = bare(said);
+  return (
+    t !== "" &&
+    /^((no|nope|nah)( |$))*(i don'?t( want to( (end|stop)( it| the chat)?)?)?|not (yet|now)|(let'?s )?(continue|go on|keep going|carry on))?$/.test(
+      t,
+    )
+  );
+}
+
+/** Whether the words name the chat itself, so it is still a request to leave after one "no". */
+export const namesTheChat = (said: string): boolean => /\b(chat|conversation|session|practice)\b/i.test(said);
+
 /** Only explanation questions need the depth rule (an answer, a reason and speaking time). */
 export function typeFor(stage: Stage): QuestionType {
   return stage === "explanation" ? "explain" : "short";

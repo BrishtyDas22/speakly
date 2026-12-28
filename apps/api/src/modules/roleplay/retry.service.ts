@@ -104,7 +104,10 @@ export class RetryService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
 
-    const key = `${new Date().toISOString().slice(0, 10)} ${userId}`;
+    const today = new Date().toISOString().slice(0, 10);
+    // only today's counts matter
+    for (const old of this.used.keys()) if (!old.startsWith(today)) this.used.delete(old);
+    const key = `${today} ${userId}`;
     const count = this.used.get(key) ?? 0;
     if (count >= DAILY_RETRIES)
       throw new RoleplayException("RATE_LIMITED", "That is enough practice for today.", HttpStatus.TOO_MANY_REQUESTS);

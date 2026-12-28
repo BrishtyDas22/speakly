@@ -28,7 +28,10 @@ export class WordService {
     const known = this.kept.get(word);
     if (known) return known;
 
-    const key = `${new Date().toISOString().slice(0, 10)} ${userId}`;
+    const today = new Date().toISOString().slice(0, 10);
+    // only today's counts matter
+    for (const old of this.used.keys()) if (!old.startsWith(today)) this.used.delete(old);
+    const key = `${today} ${userId}`;
     const count = this.used.get(key) ?? 0;
     if (count >= DAILY_LOOKUPS)
       throw new RoleplayException("RATE_LIMITED", "No more new words today.", HttpStatus.TOO_MANY_REQUESTS);

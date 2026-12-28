@@ -1,4 +1,13 @@
-import { asksToEnd, chooseTopic, classifyCheckpoint, localDecision, stageFor, typeFor } from "./flow";
+import {
+  asksToEnd,
+  chooseTopic,
+  classifyCheckpoint,
+  isEndNo,
+  isEndYes,
+  localDecision,
+  stageFor,
+  typeFor,
+} from "./flow";
 
 describe("flow", () => {
   it("5 questions = 2 warm-up, 2 explanation, 1 ending", () => {
@@ -111,4 +120,24 @@ describe("asksToEnd: leaving by voice", () => {
     "I want to finish the report before lunch.",
     "The sign said stop. So I waited.",
   ])("does not end on %s", (said) => expect(asksToEnd(said)).toBe(false));
+});
+
+describe("asking before ending by voice", () => {
+  it.each(["Yes.", "Yeah, please.", "Um, yes, end the chat.", "I want to end it.", "Yes, I'm done."])(
+    "takes %s as yes",
+    (said) => expect(isEndYes(said)).toBe(true),
+  );
+
+  it.each(["Yes, I'm done with the report.", "Yes, I finished the task yesterday.", "No.", ""])(
+    "does not take %s as yes",
+    (said) => expect(isEndYes(said)).toBe(false),
+  );
+
+  it.each(["No.", "No, let's continue.", "Not yet.", "No, I don't."])("takes %s as no", (said) =>
+    expect(isEndNo(said)).toBe(true),
+  );
+
+  it("takes a real answer as neither", () => {
+    expect(isEndNo("No, the report is still waiting for review.")).toBe(false);
+  });
 });

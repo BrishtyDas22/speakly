@@ -8,6 +8,11 @@ import {
   CHECKPOINT_RETRY_TEXT,
   CHECKPOINT_TEXT,
   classifyCheckpoint,
+  END_CONFIRM_TEXT,
+  END_DECLINED_LEAD,
+  isEndNo,
+  isEndYes,
+  namesTheChat,
   CONTINUE_LEAD,
   localDecision,
   staticExtra,
@@ -236,14 +241,19 @@ export class RoleplayService {
         progress,
       };
     }
-    // in the background: the page does not wait for the model
-    void this.reports.refill(id).catch(() => this.log.warn("could not fill in the missing report text"));
     return {
       status: session.status === "report_partial" ? ("PARTIAL" as const) : ("READY" as const),
       sessionStatus: session.status,
       progress,
       report: session.report,
     };
+  }
+
+  /** Asks the model again for report text it could not write earlier. The page does not wait for it. */
+  async refresh(userId: string, id: string) {
+    await this.load(userId, id);
+    void this.reports.refill(id).catch(() => this.log.warn("could not fill in the missing report text"));
+    return { status: "OK" as const };
   }
 
   async abandon(userId: string, id: string) {
@@ -462,9 +472,10 @@ export class RoleplayService {
     const heard = cfg.liveStt && file ? await this.engine.transcribe(file.buffer) : null;
     const transcript = heard ?? body.transcript.trim();
 
-    // At any question the learner can say they want to finish. That is not an answer to score.
+    // At any question the learner can say they want to finish. They are asked first, as an ended chat stays ended.
     const isBonus = turn.position > session.totalTurns;
-    if ((isBonus || wordCount(transcript) <= MAX_END_REQUEST_WORDS) && asksToEnd(transcript)) {
+    const asked = turn.currentPrompt === END_CONFIRM_TEXT;
+    if (asked && isEndYes(transcript)) {
       if (session.turnsCompleted > 0) await this.finishSession(sessionId);
       // nothing answered yet: there is nothing to report on
       else await this.prisma.roleplaySession.update({ where: { id: sessionId }, data: { status: "abandoned" } });
@@ -485,6 +496,22 @@ export class RoleplayService {
         },
       };
     }
+    if (asked) {
+      const previous = this.promptBefore(turn);
+      const resumed = `${END_DECLINED_LEAD} ${previous}`;
+      if (isEndNo(transcript)) return this.say(session, turn, attemptNo, resumed, body, transcript);
+      // neither yes nor no: they went on with their answer
+      turn.currentPrompt = resumed;
+    }
+    const declined = turn.currentPrompt.startsWith(END_DECLINED_LEAD);
+    if (
+      (isBonus || wordCount(transcript) <= MAX_END_REQUEST_WORDS) &&
+      asksToEnd(transcript) &&
+      (!declined || namesTheChat(transcript))
+    ) {
+      return this.say(session, turn, attemptNo, END_CONFIRM_TEXT, body, transcript);
+    }
+
     const audioKey = file ? await this.audio.save(sessionId, turn.position, attemptNo, file) : null;
     const measured = audioKey ? await this.audio.measureSeconds(audioKey) : null;
     const clientS = Math.max(0, body.durationMs / 1000);
@@ -727,6 +754,43 @@ export class RoleplayService {
     });
     if (!session) throw new RoleplayException("NOT_FOUND", "Session not found.", HttpStatus.NOT_FOUND);
     return session;
+  }
+
+  /** The question that was open before the learner was asked about ending. */
+  private promptBefore(turn: SessionFull["turns"][number]): string {
+    const last = [...turn.attempts].sort((a, b) => b.attemptNo - a.attemptNo)[0];
+    const snapshot = last?.responseSnapshot as unknown as AnswerResponse | null | undefined;
+    return (turn.nudgesUsed > 0 && snapshot?.question?.text) || turn.question;
+  }
+
+  /** Says something about the open question. Nothing is scored and no attempt or nudge is used up. */
+  private async say(
+    session: SessionFull,
+    turn: SessionFull["turns"][number],
+    attemptNo: number,
+    text: string,
+    body: AnswerBody,
+    transcript: string,
+  ): Promise<AnswerResponse> {
+    await this.prisma.roleplayTurn.update({ where: { id: turn.id }, data: { currentPrompt: text } });
+    return {
+      status: "ACTIVE",
+      decision: "NUDGE",
+      turnsCompleted: session.turnsCompleted,
+      totalTurns: session.totalTurns,
+      nudgesLeft: Math.max(0, roleplayConfig().maxNudges - turn.nudgesUsed),
+      reaction: "",
+      question: this.questionView(turn.position, attemptNo, text, turn.questionType, turn.minSeconds),
+      debug: {
+        quality: "ok",
+        durationOk: true,
+        hasReason: false,
+        provider: "end request",
+        fallback: false,
+        durationS: Math.round(body.durationMs / 100) / 10,
+        transcript,
+      },
+    };
   }
 
   private questionView(

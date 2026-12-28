@@ -1,4 +1,5 @@
 import { EngineUnavailableError } from "./engine.client";
+import { END_CONFIRM_TEXT, END_DECLINED_LEAD } from "./flow";
 import { RoleplayService } from "./roleplay.service";
 import type { EngineNextResult } from "./roleplay.types";
 
@@ -12,6 +13,8 @@ function setup(opts: {
   nudgesUsed?: number;
   engine: Partial<EngineNextResult>;
   recentAnswers?: number;
+  /** What is on screen now, when it is not the question itself. */
+  prompt?: string;
 }) {
   const nudgesUsed = opts.nudgesUsed ?? 0;
   const turn = {
@@ -25,7 +28,7 @@ function setup(opts: {
     listener: "friend",
     minSeconds: 25,
     nudgesUsed,
-    currentPrompt: "Why does this matter to you?",
+    currentPrompt: opts.prompt ?? "Why does this matter to you?",
     currentHint: null,
     status: "open",
     attempts: Array.from({ length: nudgesUsed }, (_, i) => ({
@@ -140,27 +143,54 @@ describe("RoleplayService: the flow limits do not trust the LLM", () => {
     expect(created.data.questionType).toBe("short");
   });
 
-  it("ends the chat when a bonus answer only asks to finish, without scoring it", async () => {
-    const { answer, tx, queue } = setup({ position: 7, engine: { decision: "next" } });
-    const res = await answer(1, "And please, uh, let's stop here for now. Thank you very much.");
+  it.each(["Yes, I'm done.", "We can stop.", "And please, uh, let's stop here for now. Thank you very much."])(
+    "asks before ending on %s",
+    async (said) => {
+      const { answer, tx, queue } = setup({ position: 3, engine: {} });
+      const res = await answer(1, said);
+      expect(res.status).toBe("ACTIVE");
+      expect(res.question).toMatchObject({ text: END_CONFIRM_TEXT, position: 3, attempt: 1 });
+      expect(tx.roleplayTurn.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentPrompt: END_CONFIRM_TEXT } }),
+      );
+      expect(tx.roleplayAttempt.create).not.toHaveBeenCalled();
+      expect(queue.kick).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([3, 7])("ends the chat at question %i on a clear yes, without scoring it", async (position) => {
+    const { answer, tx, queue } = setup({ position, engine: {}, prompt: END_CONFIRM_TEXT });
+    const res = await answer(1, "Yes, please.");
     expect(res.status).toBe("COMPLETED");
     expect(res.decision).toBe("COMPLETE");
-    expect(tx.roleplayTurn.create).not.toHaveBeenCalled();
     expect(tx.roleplayAssessmentJob.create).not.toHaveBeenCalled();
     expect(queue.kick).toHaveBeenCalled();
   });
 
-  it("ends the chat during the main questions too", async () => {
-    const { answer, tx, queue } = setup({ position: 3, engine: {} });
-    const res = await answer(1, "Please stop here for now.");
-    expect(res.status).toBe("COMPLETED");
-    expect(tx.roleplayAssessmentJob.create).not.toHaveBeenCalled();
-    expect(queue.kick).toHaveBeenCalled();
+  it("asks the question again after a no", async () => {
+    const { answer, engine, tx } = setup({ position: 3, engine: {}, prompt: END_CONFIRM_TEXT });
+    const res = await answer(1, "No.");
+    expect(res.question?.text).toBe(`${END_DECLINED_LEAD} Why does this matter to you?`);
+    expect(engine.next).not.toHaveBeenCalled();
+    expect(tx.roleplayAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("takes anything else said to the confirmation as the answer", async () => {
+    const { answer, tx } = setup({ position: 3, engine: {}, prompt: END_CONFIRM_TEXT });
+    expect((await answer(1, LONG_ANSWER)).decision).toBe("NEXT");
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalled();
+  });
+
+  it("does not ask twice about the same words after a no", async () => {
+    const prompt = `${END_DECLINED_LEAD} Have you finished the task?`;
+    const { answer, tx } = setup({ position: 3, engine: {}, prompt });
+    expect((await answer(1, "Yes, I'm done.")).decision).toBe("NEXT");
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalled();
   });
 
   it("drops a chat ended before anything was answered, as there is nothing to report", async () => {
-    const { answer, tx, queue } = setup({ position: 1, engine: {} });
-    expect((await answer(1, "End chat.")).status).toBe("COMPLETED");
+    const { answer, tx, queue } = setup({ position: 1, engine: {}, prompt: END_CONFIRM_TEXT });
+    expect((await answer(1, "Yes.")).status).toBe("COMPLETED");
     expect(tx.roleplaySession.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "abandoned" } }));
     expect(queue.kick).not.toHaveBeenCalled();
   });
