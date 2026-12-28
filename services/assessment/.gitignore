@@ -1,0 +1,14 @@
+# Models are downloaded (tools/download_models.py), never committed. .joblib files run code when loaded.
+outputs/
+*.joblib
+*.safetensors
+*.bin
+*.pt
+# Voice recordings and scores kept for testing: private, stay on the computer.
+collected/
+*.wav
+*.log
+.venv/
+__pycache__/
+.pytest_cache/
+.env
