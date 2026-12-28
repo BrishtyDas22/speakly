@@ -5,19 +5,21 @@
 Courses and lessons that the admin creates; lesson videos. The responses use the same shapes as
 `Course`, `Lesson` and `Topic` in `apps/web/src/lib/types.ts`.
 
-| Method | Path                                              | What it does                                                                                    |
-| ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| GET    | `/admin/courses`                                  | All courses, each with how many learners it reaches                                             |
-| GET    | `/admin/courses/lessons`                          | Every lesson of every course (to compose a new course)                                          |
-| GET    | `/admin/courses/:id`                              | One course                                                                                      |
-| POST   | `/admin/courses`                                  | Create a course (`name`, `description`, `builtWith`, `lessons`)                                 |
-| PUT    | `/admin/courses/:id`                              | Save a course; lessons/topics that keep their id stay linked to reports                         |
-| DELETE | `/admin/courses/:id`                              | Delete a course                                                                                 |
-| POST   | `/admin/courses/:id/assign`                       | Add `userIds` / `teamIds`; returns `{ reached }`                                                |
-| GET    | `/users/:userId/courses`                          | Courses given to a learner (directly or via team), with progress                                |
-| GET    | `/users/:userId/courses/:courseId`                | One of those courses                                                                            |
-| GET    | `/users/:userId/lessons/:lessonId/video-progress` | How far the learner watched the lesson's current video                                          |
-| POST   | `/users/:userId/lessons/:lessonId/video-progress` | Save a player report `{ youtubeId, positionSec, durationSec, ended }`; returns the new progress |
+| Method | Path                                              | What it does                                                                                                   |
+| ------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/admin/courses`                                  | All courses, each with how many learners it reaches                                                            |
+| GET    | `/admin/courses/lessons`                          | Every lesson of every course (to compose a new course)                                                         |
+| GET    | `/admin/courses/:id`                              | One course                                                                                                     |
+| POST   | `/admin/courses`                                  | Create a course (`name`, `description`, `builtWith`, `lessons`)                                                |
+| PUT    | `/admin/courses/:id`                              | Save a course; lessons/topics that keep their id stay linked to reports                                        |
+| DELETE | `/admin/courses/:id`                              | Delete a course                                                                                                |
+| POST   | `/admin/courses/:id/assign`                       | Add `userIds` / `teamIds`; returns `{ reached }`                                                               |
+| GET    | `/users/:userId/courses`                          | Courses given to a learner (directly or via team), with progress                                               |
+| GET    | `/users/:userId/courses/:courseId`                | One of those courses                                                                                           |
+| GET    | `/users/:userId/lessons/:lessonId/video-progress` | How far the learner watched the lesson's current video                                                         |
+| POST   | `/users/:userId/lessons/:lessonId/video-progress` | Save a player report `{ youtubeId, positionSec, durationSec, ended }`; returns the new progress                |
+| POST   | `/users/:userId/courses/ai/words`                 | Learner gives exactly 10 words; the AI builds a course from exactly those words and assigns it to them         |
+| POST   | `/users/:userId/courses/ai/library`               | Learner sends `{ kind: "article" \| "tense", topic? }`; the AI builds a course from the existing video lessons |
 
 Notes:
 
@@ -32,3 +34,12 @@ Notes:
 - Saving a course runs many queries in one transaction, so `create` and `update` allow it up to 30 seconds (Prisma's default is 5).
 
 Changing files in another part's folder needs a written "ok" from that owner in the PR.
+
+## Course AI (Google Gemini)
+
+- Needs `GEMINI_API_KEY` in `apps/api/.env` (optional `GEMINI_MODEL`, tried first; then `gemini-3.5-flash` and `gemini-3.1-flash-lite` are tried in order). Without it the two routes answer 503.
+- The "memory" is `ai/ai-rules.ts`: the rules for each mode (exactly 10 words, only existing lessons, max lessons, 3 questions per lesson) and a version number.
+- The AI only proposes. `ai/course-ai.ts` checks the answer against the rules: every learner word exactly once and no other word; only lesson ids that were offered. If the answer breaks a rule it is asked once more, then a safe fallback course is built, so the rules always hold.
+- Library courses copy existing lessons (video, notes, gaps, topics); no link or video is made up by the AI.
+- Limit: one learner may ask 5 times per hour (`AI_RULES.limits`, counted with `allowAttempt()` from `auth/rate-limit.ts`, key `ai-course:<userId>`), because one try can cost up to 4 Gemini requests. The 6th try answers 429 before Gemini is called. A wrong request (not 10 words, unknown kind) is refused with 400 and does not use up a try. Each Gemini call times out after 20 s, so the worst case (80 s) ends before the 120 s web proxy limit.
+- A learner's course is saved with `createdById` = that learner. Courses made by a learner stay out of the admin "All courses" list and out of the lesson library (`NOT_LEARNER_MADE` in `courses.service.ts`), so library lessons are not copied again and again. They still show on the learner's own My Courses.
