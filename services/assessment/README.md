@@ -56,6 +56,9 @@ The politeness model is trained on the Stanford Politeness Corpus
 is trained on [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License). Neither dataset is
 in this repo. `politeness/office_sentences_ai_draft.csv` holds made-up example sentences drafted by an AI.
 
+The optional filler word model (off unless `FILLER_MODEL` is set) was fine-tuned on the
+[AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/license.shtml) (CC BY 4.0).
+
 ## Start
 
 ```powershell

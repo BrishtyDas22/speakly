@@ -1,0 +1,66 @@
+import subprocess
+import sys
+import time
+
+from conversation import fillers
+from conversation.filler_worker import count
+
+
+def test_counts_only_filler_sounds():
+    assert count("Umm, I uh left her um hum, er, hmm. Ah!") == 6
+    assert count("I left her there") == 0
+
+
+def test_off_without_a_model(monkeypatch):
+    monkeypatch.delenv("FILLER_MODEL", raising=False)
+    assert fillers.count(b"not used") is None
+
+
+def test_missing_model_folder_gives_no_count(monkeypatch):
+    monkeypatch.setenv("FILLER_MODEL", "outputs/no-such-model")
+    assert fillers.count(b"not used") is None
+
+
+def test_merge_keeps_the_words_and_places_the_heard_fillers():
+    own = "I was really relieved. We had a release."
+    heard = "um I was relieved we had uh a release"
+    assert fillers.merge(own, heard) == "Um, I was really relieved. We had uh, a release."
+
+
+def test_merge_replaces_the_transcripts_own_fillers():
+    assert fillers.merge("Umm, so we fixed it.", "so we um fixed it") == "so we um, fixed it."
+    assert fillers.merge("We fixed it um. Then left.", "we fixed it then left") == "We fixed it. Then left."
+
+
+def test_merge_leaves_an_empty_transcript_alone():
+    assert fillers.merge("", "um hello") == ""
+
+
+def test_merge_is_off_unless_switched_on(monkeypatch):
+    monkeypatch.delenv("FILLER_MERGE", raising=False)
+    assert not fillers.merging()
+    monkeypatch.setenv("FILLER_MERGE", "1")
+    assert fillers.merging()
+
+
+def test_strip_removes_fillers_from_a_sentence():
+    assert fillers.strip("We had uh, um, a release.") == "We had a release."  # noqa: B005
+    assert fillers.strip("um, after that I left.") == "After that I left."  # noqa: B005
+
+
+def test_merge_lowers_the_word_after_a_filler_that_opens_a_sentence():
+    assert (
+        fillers.merge("We won. After that I left.", "we won um after that I left") == "We won. Um, after that I left."
+    )
+
+
+def test_hung_worker_is_stopped(monkeypatch, tmp_path):
+    (tmp_path / "model.bin").write_bytes(b"")
+    monkeypatch.setenv("FILLER_MODEL", str(tmp_path))
+    monkeypatch.setattr(fillers, "TIMEOUT", 1)
+    start = subprocess.Popen
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    monkeypatch.setattr(fillers.subprocess, "Popen", lambda args, **pipes: start(sleeper, **pipes))
+    began = time.monotonic()
+    assert fillers.count(b"clip") is None
+    assert time.monotonic() - began < 30
