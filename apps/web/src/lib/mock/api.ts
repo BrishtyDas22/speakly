@@ -19,6 +19,7 @@ import {
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
 import { answerRealChat, checkpointRealChat, createRealChat, finishRealChat, ROLEPLAY_REAL } from "../roleplay-api";
+import { retryToApi, SPEECH_REAL, submitToApi } from "../speech-api";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -145,7 +146,16 @@ export const userApi = {
 
 // ---------- speech analyzer ----------
 
+/** The report page and the history read reports from the local db, so the API's report is put there. */
+function keepRealReport(report: Report): Report {
+  getDb().reports.push(report);
+  saveDb();
+  return report;
+}
+
 export const speechApi = {
+  /** Analyse a failed session again with the recording the API already has (no new upload). */
+  retry: async (input: { sessionId: string; recording: Recording }) => keepRealReport(await retryToApi(input)),
   /** All Speech Analyzer topics for the topic picker. */
   topics: () =>
     call(
@@ -186,6 +196,11 @@ export const speechApi = {
     courseId?: string;
     topicId?: string;
   }) => {
+    // One of the 20 Speech Analyzer topics (not a course topic): the API analyses it and saves the real report.
+    const speechTopicId = input.courseId ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
+    if (SPEECH_REAL && speechTopicId) {
+      return keepRealReport(await submitToApi({ speechTopicId, recording: input.recording }));
+    }
     const transcript = await transcribeRecording(input.recording);
     const db = getDb();
     const report: Report = {

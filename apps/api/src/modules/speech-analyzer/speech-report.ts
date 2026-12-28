@@ -1,4 +1,4 @@
-import type { PartResult } from "./speech-service.client";
+import type { PartResult } from "./speech-assessment.client";
 
 export interface ScoredPart {
   seconds: number;

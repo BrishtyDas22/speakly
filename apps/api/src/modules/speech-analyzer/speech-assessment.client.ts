@@ -23,7 +23,7 @@ export class NothingHeardError extends Error {}
 
 /** `POST /api/transcribe`, `/api/turn` and `/api/speech` of the speech assessment service (ASSESSMENT_URL). */
 @Injectable()
-export class SpeechServiceClient {
+export class SpeechAssessmentClient {
   private readonly url = (process.env.ASSESSMENT_URL ?? "http://127.0.0.1:8770").replace(/\/$/, "");
 
   async assess(wav: Buffer, question: string): Promise<PartResult> {
