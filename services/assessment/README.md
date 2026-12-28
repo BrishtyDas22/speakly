@@ -37,6 +37,12 @@ from a source you trust.
 The pronunciation models are checked before loading: each file's SHA-256 must match `scorer/models.sha256`, or it is
 refused. After retraining, replace those lines with the new hashes and commit them.
 
+## Who trains the models
+
+The trained models are trained by `py-cxcer`. The zip (`trained-models.zip`) is currently kept on their laptop:
+ask them for a copy. Unzip it inside `services/assessment`. Sharing it through a team Drive is being looked into.
+Whenever a model is retrained, `scorer/models.sha256` must be updated in a PR.
+
 ## Training data and credit
 
 The pronunciation scorers are trained on [speechocean762](https://www.openslr.org/101/) (SLR101), licensed under
