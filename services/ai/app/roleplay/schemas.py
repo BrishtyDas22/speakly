@@ -106,6 +106,8 @@ class AnswerIn(BaseModel):
 
 class NextRequest(BaseModel):
     scenario: Scenario
+    # The Role Play session id. Keeps one chat on one provider. Without it nothing is remembered.
+    session_id: str | None = Field(default=None, max_length=64)
     turn_index: int = Field(ge=1, description="Position of the current main question (1-based)")
     total_turns: int = Field(ge=2, le=10)
     is_last_turn: bool = False

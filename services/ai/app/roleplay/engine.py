@@ -46,6 +46,7 @@ from .topics import TopicPool, TopicSeed
 
 log = logging.getLogger("engine")
 
+
 WARM_UP_QUESTIONS = 2  # main questions 1-2 are easy warm-ups
 MAX_QUESTION_WORDS = 40  # prompt asks for 30; allow a little slack before falling back
 
@@ -336,6 +337,7 @@ class Engine:
                 ),
                 LLMNext,
                 max_tokens=450,
+                sticky_key=f"session:{req.session_id}" if req.session_id else None,
             )
             fallback = False
         except AllProvidersFailed:
