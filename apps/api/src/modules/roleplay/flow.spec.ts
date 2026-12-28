@@ -123,15 +123,23 @@ describe("asksToEnd: leaving by voice", () => {
 });
 
 describe("asking before ending by voice", () => {
-  it.each(["Yes.", "Yeah, please.", "Um, yes, end the chat.", "I want to end it.", "Yes, I'm done."])(
-    "takes %s as yes",
-    (said) => expect(isEndYes(said)).toBe(true),
-  );
+  it.each([
+    "Yes.",
+    "Yeah, please.",
+    "Um, yes, end the chat.",
+    "I want to end it.",
+    "Yes, I'm done.",
+    "Okay.",
+    "Of course.",
+  ])("takes %s as yes", (said) => expect(isEndYes(said)).toBe(true));
 
-  it.each(["Yes, I'm done with the report.", "Yes, I finished the task yesterday.", "No.", ""])(
-    "does not take %s as yes",
-    (said) => expect(isEndYes(said)).toBe(false),
-  );
+  it.each([
+    "Yes, I'm done with the report.",
+    "Yes, I finished the task yesterday.",
+    "Okay, let's continue.",
+    "No.",
+    "",
+  ])("does not take %s as yes", (said) => expect(isEndYes(said)).toBe(false));
 
   it.each(["No.", "No, let's continue.", "Not yet.", "No, I don't."])("takes %s as no", (said) =>
     expect(isEndNo(said)).toBe(true),

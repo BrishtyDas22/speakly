@@ -118,7 +118,10 @@ const bare = (said: string): string =>
 export function isEndYes(said: string): boolean {
   const t = bare(said);
   return (
-    (/^((yes|yeah|yep|yup|sure)( |$))*(i do|(i want to )?(end|stop)( it| the chat| here)?)?$/.test(t) && t !== "") ||
+    (/^((yes|yeah|yep|yup|sure|ok|okay|of course)( |$))*(i do|(i want to )?(end|stop)( it| the chat| here)?)?$/.test(
+      t,
+    ) &&
+      t !== "") ||
     asksToEnd(said)
   );
 }
