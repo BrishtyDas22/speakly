@@ -3,7 +3,9 @@ import logging
 
 from pydantic import BaseModel
 
+from app.roleplay.llm import providers
 from app.roleplay.llm.providers import AllProvidersFailed, LLMRouter, ProviderError, estimate_tokens
+from tests.roleplay.conftest import LONG, FakeProvider, make_engine, next_body, next_payload
 
 
 class Ok(BaseModel):
@@ -95,3 +97,43 @@ def test_the_log_has_provider_and_size_but_no_text(caplog):
 
 def test_the_token_estimate_is_about_four_characters_per_token():
     assert estimate_tokens("a" * 400, "b" * 400) == 200
+
+
+def test_a_preference_is_forgotten_after_30_minutes(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(providers.time, "monotonic", lambda: clock[0])
+    a, b = Fake("a"), Fake("b")
+    router = LLMRouter([a, b])
+    a.down = True
+    assert run(router, "chat-1")[1] == "b"
+    a.down = False
+    clock[0] += 29 * 60
+    assert run(router, "chat-1")[1] == "b"  # still within 30 minutes
+    clock[0] += 31 * 60
+    assert run(router, "chat-1")[1] == "a"  # forgotten: the order we chose comes back
+
+
+# ---- engine level: two chats on the SAME scenario (Surprise Me gives many learners the same topic) ----
+def _post(client_for, engine, session_id=None):
+    body = next_body(LONG, 30.0)
+    if session_id:
+        body["session_id"] = session_id
+    return client_for(engine).post("/v1/roleplay/next-question", json=body).json()["meta"]["provider"]
+
+
+def test_two_chats_on_one_scenario_do_not_share_a_preference(client_for):
+    # gemini fails once (chat s1 falls back to groq), then works again.
+    gemini = FakeProvider(ProviderError("gemini: HTTP 429"), next_payload(), name="gemini")
+    groq = FakeProvider(next_payload(), name="groq")
+    engine = make_engine(gemini, groq)
+    assert _post(client_for, engine, "s1") == "groq"  # s1 falls back
+    assert _post(client_for, engine, "s2") == "gemini"  # another chat, same scenario: our order, gemini first
+    assert _post(client_for, engine, "s1") == "groq"  # s1 stays on groq
+
+
+def test_without_a_session_id_nothing_is_remembered(client_for):
+    gemini = FakeProvider(ProviderError("gemini: HTTP 429"), next_payload(), name="gemini")
+    groq = FakeProvider(next_payload(), name="groq")
+    engine = make_engine(gemini, groq)
+    assert _post(client_for, engine) == "groq"
+    assert _post(client_for, engine) == "gemini"  # no key, so the chosen order is used again

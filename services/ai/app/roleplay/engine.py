@@ -6,7 +6,6 @@ The LLM only judges "answer + reason", and writes the wording.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import random
 
@@ -46,11 +45,6 @@ from .schemas import (
 from .topics import TopicPool, TopicSeed
 
 log = logging.getLogger("engine")
-
-
-def chat_key(scenario) -> str:
-    """One chat keeps one scenario, so its hash names the chat for the router. Only a hash, never text."""
-    return hashlib.sha256(scenario.model_dump_json().encode("utf-8")).hexdigest()[:16]
 
 
 WARM_UP_QUESTIONS = 2  # main questions 1-2 are easy warm-ups
@@ -343,7 +337,7 @@ class Engine:
                 ),
                 LLMNext,
                 max_tokens=450,
-                sticky_key=chat_key(req.scenario),
+                sticky_key=f"session:{req.session_id}" if req.session_id else None,
             )
             fallback = False
         except AllProvidersFailed:

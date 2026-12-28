@@ -358,6 +358,7 @@ export class RoleplayService {
     try {
       const r = await this.engine.next({
         scenario,
+        session_id: session.id,
         turn_index: session.totalTurns,
         total_turns: session.totalTurns,
         is_last_turn: false,
@@ -533,6 +534,7 @@ export class RoleplayService {
     try {
       engineResult = await this.engine.next({
         scenario,
+        session_id: session.id,
         turn_index: turn.position,
         total_turns: session.totalTurns,
         is_last_turn: isLast,

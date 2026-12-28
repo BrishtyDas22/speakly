@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from collections import OrderedDict
 from typing import Protocol, TypeVar
 
@@ -142,6 +143,7 @@ def extract_json(raw: str) -> dict:
 
 
 STICKY_MAX = 500  # how many chats the router remembers a provider for
+STICKY_TTL_SECONDS = 30 * 60  # a preference is forgotten after 30 minutes, so the chosen order comes back
 
 
 def estimate_tokens(*texts: str) -> int:
@@ -152,21 +154,32 @@ def estimate_tokens(*texts: str) -> int:
 class LLMRouter:
     """Tries providers in order. Invalid output gets one retry, then the next provider.
 
-    sticky_key (optional) names one chat. The provider that answered it last is tried first next time, so the tone
-    stays the same inside one chat. If that provider fails, the next one in the list takes over and becomes the new
-    preferred one. Only the provider name is remembered, never any text.
+    sticky_key (optional) names one chat: the real Role Play session id, never a shared value like a topic. The provider
+    that answered it last is tried first next time, so the tone stays the same inside one chat. If that provider fails,
+    the next one in the list takes over and becomes the new preferred one. A preference is forgotten after 30 minutes.
+    Only the provider name is remembered, never any text.
     """
 
     def __init__(self, providers: list[LLMProvider]):
         self.providers = providers
-        self._sticky: OrderedDict[str, str] = OrderedDict()
+        self._sticky: OrderedDict[str, tuple[str, float]] = OrderedDict()  # chat -> (provider, time)
 
     @property
     def available(self) -> bool:
         return bool(self.providers)
 
+    def _preferred(self, sticky_key: str | None) -> str | None:
+        entry = self._sticky.get(sticky_key) if sticky_key else None
+        if entry is None:
+            return None
+        name, when = entry
+        if time.monotonic() - when > STICKY_TTL_SECONDS:
+            del self._sticky[sticky_key]
+            return None
+        return name
+
     def _ordered(self, sticky_key: str | None) -> list[LLMProvider]:
-        preferred = self._sticky.get(sticky_key) if sticky_key else None
+        preferred = self._preferred(sticky_key)
         if preferred is None:
             return self.providers
         first = [p for p in self.providers if p.name == preferred]
@@ -175,10 +188,10 @@ class LLMRouter:
     def _remember(self, sticky_key: str | None, name: str) -> None:
         if not sticky_key:
             return
-        previous = self._sticky.get(sticky_key)
+        previous = self._preferred(sticky_key)
         if previous and previous != name:
             log.warning("chat switched provider: %s -> %s", previous, name)
-        self._sticky[sticky_key] = name
+        self._sticky[sticky_key] = (name, time.monotonic())
         self._sticky.move_to_end(sticky_key)
         while len(self._sticky) > STICKY_MAX:
             self._sticky.popitem(last=False)
