@@ -34,8 +34,9 @@ Not in git. They are downloaded into `outputs/` (ignored): run `python tools/dow
 The pronunciation and politeness models are trained files (`.joblib`) that run code when loaded: only use files
 from a source you trust.
 
-The pronunciation models are checked before loading: each file's SHA-256 must match `scorer/models.sha256`, or it is
-refused. After retraining, replace those lines with the new hashes and commit them.
+The trained models are checked before loading: each file's SHA-256 must match `scorer/models.sha256`, or the model is
+refused. This covers the pronunciation (`.joblib`), politeness and voice tone models; the last two are loaded only as
+`safetensors`. After retraining, replace those lines with the new hashes and commit them.
 
 ## Who trains the models
 
@@ -49,6 +50,11 @@ The pronunciation scorers are trained on [speechocean762](https://www.openslr.or
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit: Junbo Zhang, Zhiwen Zhang, Yongqing Wang,
 Zhiyong Yan, Qiong Song, Yukai Huang, Ke Li, Daniel Povey and Yujun Wang, "speechocean762: An Open-Source Non-native
 English Speech Corpus For Pronunciation Assessment", Interspeech 2021. The dataset itself is not in this repo.
+
+The politeness model is trained on the Stanford Politeness Corpus
+([ConvoKit release](https://convokit.cornell.edu/documentation/wiki_politeness.html), CC BY 4.0). The voice tone model
+is trained on [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License). Neither dataset is
+in this repo. `politeness/office_sentences_ai_draft.csv` holds made-up example sentences drafted by an AI.
 
 ## Start
 

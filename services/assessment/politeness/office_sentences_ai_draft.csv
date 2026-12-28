@@ -1,0 +1,51 @@
+text,label
+"You did this wrong.",1
+"Give me the report now.",1
+"That's a stupid idea.",1
+"Stop talking and listen.",1
+"I don't care, just fix it.",1
+"You never finish anything on time.",1
+"Why can't you get this right?",1
+"This is useless, redo it.",1
+"Don't waste my time with this.",1
+"Obviously you didn't read my message.",1
+"Send me the file.",2
+"I need this today.",2
+"Join the call now.",2
+"No, that won't work.",2
+"I disagree.",2
+"Why is this not finished yet?",2
+"Check your code again.",2
+"Tell me when it is done.",2
+"You have to change the design.",2
+"Wait, I'm not finished.",2
+"The meeting is at three.",3
+"I will send the file after lunch.",3
+"Can you send the file?",3
+"The build failed this morning.",3
+"We need to discuss the budget.",3
+"Is the report ready?",3
+"I am working on the login page.",3
+"Let's start the meeting.",3
+"The client asked for a new date.",3
+"What time is the demo?",3
+"Could you send me the file, please?",4
+"Thanks for the update.",4
+"Can you help me with this when you're free, please?",4
+"I see your point, but I have a different view.",4
+"Please let me know if you have any questions.",4
+"Sorry for the late reply.",4
+"Could we move the meeting to Friday?",4
+"Good work on the release, thanks.",4
+"Would you like me to take that task?",4
+"I think there may be a small mistake here.",4
+"Could you please send me the file when you have a moment? Thank you.",5
+"Would you mind reviewing this when you get a chance? I'd really appreciate it.",5
+"Thank you so much for your help, it made a real difference.",5
+"I'm sorry to bother you, but could you possibly spare a few minutes?",5
+"That's a great point. May I offer another perspective, if you don't mind?",5
+"I really appreciate your effort. Could we perhaps look at one more option?",5
+"I'm afraid we may need a little more time. Would Friday work for you?",5
+"Thank you for your patience. We would be happy to help in any way we can.",5
+"If it isn't too much trouble, could you share your thoughts on this?",5
+"I'm very sorry for the confusion. Would you allow me to clarify?",5
