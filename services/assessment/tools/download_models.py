@@ -23,6 +23,16 @@ MODELS = {
     "xenc_nli": "cross-encoder/nli-MiniLM2-L6-H768",  # relevance with a question hint
     "judge_deberta": "MoritzLaurer/deberta-v3-base-zeroshot-v2.0",  # relevance with a hint, and the gate, 0.4 GB
 }
+# the exact version of each repository, like == for packages
+REVISIONS = {
+    "acoustic_model": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4",
+    "whisper_small": "973afd24965f72e36ca33b3055d56a652f456b4d",
+    "whisper_base": "e37978b90ca9030d5170a5c07aadb050351a65bb",
+    "gec_unbabel": "c958d53bfbce19c87342b69fc6bcaba7303d076f",
+    "minilm": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "xenc_nli": "b95119ce93d3e065de6214e38cd4a97b0f2f2c6d",
+    "judge_deberta": "8e7e5af5983a0ddb1a5b45a38b129ab69e2258e8",
+}
 SKIP_ALWAYS = [
     "*.h5",
     "*.msgpack",
@@ -51,10 +61,11 @@ def download(name, repo, root):
         print(f"skip   {name:15} already in {target}")
         return True
     ignore = list(SKIP_ALWAYS)
-    if "model.safetensors" in HfApi().list_repo_files(repo):
+    revision = REVISIONS[name]
+    if "model.safetensors" in HfApi().list_repo_files(repo, revision=revision):
         ignore.append("*.bin")  # the same weights twice
     print(f"fetch  {name:15} {repo} ...", flush=True)
-    snapshot_download(repo_id=repo, local_dir=str(target), ignore_patterns=ignore)
+    snapshot_download(repo_id=repo, revision=revision, local_dir=str(target), ignore_patterns=ignore)
     print(f"ok     {name}")
     return True
 

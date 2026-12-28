@@ -56,6 +56,13 @@ The politeness model is trained on the Stanford Politeness Corpus
 is trained on [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License). Neither dataset is
 in this repo. `politeness/office_sentences_ai_draft.csv` holds made-up example sentences drafted by an AI.
 
+The optional filler word model (off unless `FILLER_MODEL` is set) was fine-tuned on the
+[AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/license.shtml) (CC BY 4.0).
+
+**Where the filler model comes from:** `py-cxcer` fine-tuned `openai/whisper-small` on AMI on Kaggle and converted it for
+faster-whisper. The one in use is `outputs/whisper-filler-frozen-ct2`. It is not in Git or in `trained-models.zip`: ask
+them for a copy. It is loaded only if its files match the `filler/` lines in `scorer/models.sha256`.
+
 ## Start
 
 ```powershell
