@@ -1,4 +1,5 @@
 """Wrapper around the pretrained (frozen) wav2vec2 phoneme model. Needs torch and transformers."""
+
 import json
 from pathlib import Path
 
@@ -32,6 +33,7 @@ class AcousticModel:
             vocab_path = local / "vocab.json"
         else:
             from huggingface_hub import hf_hub_download
+
             vocab_path = Path(hf_hub_download(source, "vocab.json"))
         # vocab.json is read directly, so the espeak / phonemizer tools are not needed.
         self.vocab = json.loads(vocab_path.read_text(encoding="utf-8"))

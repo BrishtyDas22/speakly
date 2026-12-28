@@ -2,9 +2,9 @@ import numpy as np
 
 from scorer import content
 
-NAMES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]    # sound id n is NAMES[n - 1]
+NAMES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]  # sound id n is NAMES[n - 1]
 WORDS = ["one", "two", "three"]
-PHONES = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]                              # expected sound ids per word
+PHONES = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]  # expected sound ids per word
 EXPECTED = [s for w in PHONES for s in w]
 
 
@@ -18,18 +18,18 @@ def test_exact_reading_is_ok():
 
 
 def test_accent_replaces_sounds_but_adds_no_runs():
-    heard = [1, 2, 11, 4, 12, 6, 7, 8, 9]          # two sounds replaced one for one
+    heard = [1, 2, 11, 4, 12, 6, 7, 8, 9]  # two sounds replaced one for one
     out = run(heard)
     assert out["extra_sounds"] == 0 and out["missing_sounds"] == 0 and out["level"] == "ok"
 
 
 def test_one_or_two_stray_sounds_are_not_a_word():
-    out = run([1, 2, 3, 10, 4, 5, 6, 7, 8, 9])            # one stray sound, as a breath or click might give
+    out = run([1, 2, 3, 10, 4, 5, 6, 7, 8, 9])  # one stray sound, as a breath or click might give
     assert out["extra_sounds"] == 0
 
 
 def test_added_word_is_found_with_its_sounds_and_time():
-    heard = [1, 2, 3, 10, 11, 12, 4, 5, 6, 7, 8, 9]           # a three-sound word inserted after the first word
+    heard = [1, 2, 3, 10, 11, 12, 4, 5, 6, 7, 8, 9]  # a three-sound word inserted after the first word
     out = run(heard)
     assert out["extra_sounds"] == 3 and out["missing_sounds"] == 0
     assert out["extra_runs"] == [{"start_sec": 0.3, "sounds": ["J", "K", "L"]}]
@@ -37,7 +37,7 @@ def test_added_word_is_found_with_its_sounds_and_time():
 
 
 def test_skipped_word_is_named():
-    out = run([1, 2, 3, 7, 8, 9])                          # second word missing
+    out = run([1, 2, 3, 7, 8, 9])  # second word missing
     assert out["missing_sounds"] == 3 and out["skipped_words"] == ["two"] and out["level"] == "mismatch"
 
 

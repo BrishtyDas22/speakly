@@ -3,6 +3,7 @@
 This only shows the learner which words were added, replaced or skipped. It never changes a score. Whisper often writes
 what the speaker meant, so a difference is reliable evidence but a clean match proves nothing.
 """
+
 import difflib
 import re
 
@@ -18,7 +19,10 @@ def compare(expected_text, heard_text):
     same and extra carry `text`; replaced carries `said` and `expected`; missing carries `text` (the skipped words).
     """
     expected, heard = words_of(expected_text), words_of(heard_text)
-    key = lambda words: [w.lower() for w in words]
+
+    def key(words):
+        return [w.lower() for w in words]
+
     matcher = difflib.SequenceMatcher(a=key(expected), b=key(heard), autojunk=False)
     segments = []
     for tag, a0, a1, b0, b1 in matcher.get_opcodes():

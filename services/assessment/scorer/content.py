@@ -9,11 +9,12 @@ correct readings and one accented real reading had no run of 3 or more; all 36 r
 repeated word had one, and so did the real recording with two inserted phrases. Few real speakers have been
 tested, so both cut-offs are provisional and should be recalibrated on pilot recordings.
 """
+
 import numpy as np
 
-MIN_RUN = 3          # sounds in a row with nothing to pair with: about one whole word
-CAUTION = 0.10       # share of the sentence's sounds in such runs: show scores with a warning
-NO_SCORE = 0.25      # at or above this the learner did not read this sentence: show no scores
+MIN_RUN = 3  # sounds in a row with nothing to pair with: about one whole word
+CAUTION = 0.10  # share of the sentence's sounds in such runs: show scores with a warning
+NO_SCORE = 0.25  # at or above this the learner did not read this sentence: show no scores
 
 
 def heard_sounds(emissions, seconds):
@@ -30,14 +31,16 @@ def heard_sounds(emissions, seconds):
 
 
 def align(expected, heard):
-    """Edit-distance alignment as a list of ops: M match, S replaced, I extra heard sound, D expected sound not heard."""
+    """Edit-distance alignment as a list of ops: M match, S replaced, I extra heard sound, D expected not heard."""
     n, m = len(expected), len(heard)
     cost = np.zeros((n + 1, m + 1), dtype=int)
     cost[:, 0] = range(n + 1)
     cost[0, :] = range(m + 1)
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            cost[i, j] = min(cost[i - 1, j] + 1, cost[i, j - 1] + 1, cost[i - 1, j - 1] + (expected[i - 1] != heard[j - 1]))
+            cost[i, j] = min(
+                cost[i - 1, j] + 1, cost[i, j - 1] + 1, cost[i - 1, j - 1] + (expected[i - 1] != heard[j - 1])
+            )
     i, j, ops = n, m, []
     while i > 0 or j > 0:
         if i > 0 and j > 0 and cost[i, j] == cost[i - 1, j - 1] + (expected[i - 1] != heard[j - 1]):
@@ -78,7 +81,7 @@ def check(expected, heard, times, words, phones_per_word, names):
     missing_n = sum(len(g) for g in missing)
     ratio = round((extra_n + missing_n) / max(len(expected), 1), 2)
 
-    owner = [w for w, ph in enumerate(phones_per_word) for _ in ph]     # which word each expected sound belongs to
+    owner = [w for w, ph in enumerate(phones_per_word) for _ in ph]  # which word each expected sound belongs to
     skipped = sorted({owner[op[1]] for g in missing for op in g})
     level = "mismatch" if ratio >= NO_SCORE else "caution" if ratio >= CAUTION else "ok"
     return {

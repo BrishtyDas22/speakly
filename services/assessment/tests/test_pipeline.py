@@ -1,9 +1,12 @@
 """Tests on synthetic data. They check the code, not pronunciation accuracy."""
+
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -13,7 +16,7 @@ from scorer.data import find_root, load_corpus  # noqa: E402
 from scorer.gop import phone_emissions  # noqa: E402
 from scorer.metrics import detection_metrics, regression_metrics  # noqa: E402
 from scorer.phones import ARPA_TO_IPA, PHONE_ID, PHONES, parse_phone  # noqa: E402
-from scorer.predict import score  # noqa: E402
+from scorer.predict import load_model, read_checksums, score  # noqa: E402
 
 
 def test_alignment_with_repeated_phone():
@@ -69,15 +72,20 @@ def make_corpus(root, rng):
                 for _ in range(3):
                     phones = [str(p) for p in rng.choice(PHONES, 3)]
                     quality = [float(q) for q in rng.choice([0.0, 1.0, 2.0], 3, p=[0.2, 0.2, 0.6])]
-                    flat += list(zip(phones, quality))
-                    words.append({"text": "WORD", "phones": phones, "phones-accuracy": quality,
-                                  "accuracy": 5 * np.mean(quality), "total": 5 * np.mean(quality)})
+                    flat += list(zip(phones, quality, strict=False))
+                    words.append(
+                        {
+                            "text": "WORD",
+                            "phones": phones,
+                            "phones-accuracy": quality,
+                            "accuracy": 5 * np.mean(quality),
+                            "total": 5 * np.mean(quality),
+                        }
+                    )
                 mean = 5 * float(np.mean([q for _, q in flat]))
-                scores[utt] = {"words": words, "accuracy": mean, "fluency": mean,
-                               "prosodic": mean, "total": mean}
+                scores[utt] = {"words": words, "accuracy": mean, "fluency": mean, "prosodic": mean, "total": mean}
                 truth[utt] = flat
-        for name, lines in (("wav.scp", scp), ("utt2spk", utt2spk), ("spk2age", ages),
-                            ("spk2gender", genders)):
+        for name, lines in (("wav.scp", scp), ("utt2spk", utt2spk), ("spk2age", ages), ("spk2gender", genders)):
             (folder / name).write_text("\n".join(lines) + "\n")
     (root / "resource").mkdir()
     (root / "resource" / "scores.json").write_text(json.dumps(scores))
@@ -112,16 +120,37 @@ def test_end_to_end(tmp_path):
     assert m["data"]["shared_speakers"] == 0
     assert m["phone"]["test"]["pcc"] > 0.7
     assert m["phone"]["detection"]["f1"] > 0.6
-    for name in ("report.md", "metrics.json", "per_phone.csv", "roc_pr.png", "confusion_matrix.png",
-                 "learning_curve.png"):
+    for name in (
+        "report.md",
+        "metrics.json",
+        "per_phone.csv",
+        "roc_pr.png",
+        "confusion_matrix.png",
+        "learning_curve.png",
+    ):
         assert (tmp_path / "out" / "report" / name).exists()
 
     checks = second_check.run(tmp_path / "features", tmp_path / "out")
     current, _, either, _ = checks["test"]
-    assert either["recall"] >= current["recall"]   # adding a check can only flag more
+    assert either["recall"] >= current["recall"]  # adding a check can only flag more
     assert (tmp_path / "out" / "second_check.md").exists()
 
     flat = truth["0000000"]
-    words = [[p for p, _ in flat[i:i + 3]] for i in (0, 3, 6)]
-    result = score(fake_emissions(flat, rng), ["a", "b", "c"], words, tmp_path / "out" / "models")
+    words = [[p for p, _ in flat[i : i + 3]] for i in (0, 3, 6)]
+    models = tmp_path / "out" / "models"
+    trained = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in models.glob("*.joblib")}
+    result = score(fake_emissions(flat, rng), ["a", "b", "c"], words, models, checksums=trained)
     assert len(result["words"]) == 3 and 0 <= result["sentence_scores_0_100"]["total"] <= 100
+
+
+def test_model_with_wrong_checksum_is_not_loaded(tmp_path):
+    model = tmp_path / "phone.joblib"
+    model.write_bytes(b"not the expected file")
+    for checksums in ({}, {"phone.joblib": "0" * 64}):
+        with pytest.raises(ValueError):
+            load_model(model, checksums)
+
+
+def test_committed_checksum_list():
+    listed = read_checksums()
+    assert len(listed) == 7 and all(name.endswith(".joblib") and len(h) == 64 for name, h in listed.items())

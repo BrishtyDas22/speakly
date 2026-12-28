@@ -1,4 +1,5 @@
 """Stage 1 (GPU): run the frozen model once over the corpus and save features."""
+
 import argparse
 import json
 from pathlib import Path
@@ -14,8 +15,13 @@ def build_tables(items, emit):
     phone_rows, word_rows, utt_rows, failed = [], [], [], []
     for n, item in enumerate(items, 1):
         words = item["scores"]["words"]
-        key = {"utt_id": item["utt_id"], "split": item["split"], "speaker": item["speaker"],
-               "age": item["age"], "gender": item["gender"]}
+        key = {
+            "utt_id": item["utt_id"],
+            "split": item["split"],
+            "speaker": item["speaker"],
+            "age": item["age"],
+            "gender": item["gender"],
+        }
         try:
             for w in words:
                 if len(w["phones"]) != len(w["phones-accuracy"]):
@@ -28,11 +34,19 @@ def build_tables(items, emit):
             label = float(words[row["word_idx"]]["phones-accuracy"][row["phone_idx"]])
             phone_rows.append({**key, **row, "y_phone": label})
         for i, w in enumerate(words):
-            word_rows.append({**key, "word_idx": i, "word": w["text"],
-                              "y_accuracy": float(w["accuracy"]), "y_total": float(w["total"])})
+            word_rows.append(
+                {
+                    **key,
+                    "word_idx": i,
+                    "word": w["text"],
+                    "y_accuracy": float(w["accuracy"]),
+                    "y_total": float(w["total"]),
+                }
+            )
         s = item["scores"]
-        utt_rows.append({**key, **timing, **{f"y_{k}": float(s[k])
-                         for k in ("accuracy", "fluency", "prosodic", "total")}})
+        utt_rows.append(
+            {**key, **timing, **{f"y_{k}": float(s[k]) for k in ("accuracy", "fluency", "prosodic", "total")}}
+        )
         if n % 250 == 0:
             print(f"  {n}/{len(items)} utterances")
     return pd.DataFrame(phone_rows), pd.DataFrame(word_rows), pd.DataFrame(utt_rows), failed
@@ -60,11 +74,11 @@ def main(argv=None):
         root = download(args.data_dir)
     items = load_corpus(root)
     if args.limit:
-        items = [x for split in ("train", "test")
-                 for x in [i for i in items if i["split"] == split][: args.limit]]
+        items = [x for split in ("train", "test") for x in [i for i in items if i["split"] == split][: args.limit]]
     print(f"{len(items)} utterances")
 
     from .acoustic import AcousticModel, load_audio
+
     model = AcousticModel()
     print("Running on", model.device)
     phones, words, utts, failed = build_tables(items, lambda p: model.emissions(load_audio(p)))

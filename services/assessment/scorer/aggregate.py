@@ -1,5 +1,4 @@
 """Turn phone-level rows into word-level and sentence-level features."""
-import pandas as pd
 
 STATS = ["mean", "min", "max", "std"]
 SOURCE = ["pred_phone", "f_gop_mean", "f_target_post", "f_margin", "f_duration"]

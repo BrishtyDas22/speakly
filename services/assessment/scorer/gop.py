@@ -1,4 +1,5 @@
 """Goodness-of-Pronunciation (GOP) features computed from phone emissions."""
+
 import numpy as np
 
 from .alignment import forced_align
@@ -39,29 +40,33 @@ def utterance_features(emissions, words):
     probs = np.exp(emissions)
     phone_probs = probs[:, 1:]
     nonblank = phone_probs.sum(axis=1) + EPS
-    norm = phone_probs / nonblank[:, None]          # distribution over phones, blank removed
+    norm = phone_probs / nonblank[:, None]  # distribution over phones, blank removed
     log_norm = np.log(norm + EPS)
 
     rows = []
-    for i, ((start, end), base) in enumerate(zip(spans, symbols)):
+    for i, ((start, end), base) in enumerate(zip(spans, symbols, strict=False)):
         pid = PHONE_ID[base]
         w_idx, p_idx, w_len, stress = meta[i]
         left = spans[i - 1][1] if i > 0 else 0
         right = spans[i + 1][0] if i + 1 < len(spans) else len(emissions)
         seg = slice(start, end)
-        region = slice(min(left, start), max(right, end))   # includes neighbouring blank frames
+        region = slice(min(left, start), max(right, end))  # includes neighbouring blank frames
 
         others = np.delete(log_norm[seg], pid, axis=1)
         lpp = log_norm[seg, pid]
-        gop = lpp - np.maximum(others.max(axis=1), lpp)     # 0 = target is the best phone
+        gop = lpp - np.maximum(others.max(axis=1), lpp)  # 0 = target is the best phone
         weights = nonblank[seg] / nonblank[seg].sum()
         posterior = weights @ norm[seg]
         competitor = np.delete(posterior, pid).max()
 
         row = {
-            "word_idx": w_idx, "phone_idx": p_idx, "phone": base,
-            "start_sec": start * FRAME_SECONDS, "end_sec": end * FRAME_SECONDS,
-            "f_gop_mean": gop.mean(), "f_gop_min": gop.min(),
+            "word_idx": w_idx,
+            "phone_idx": p_idx,
+            "phone": base,
+            "start_sec": start * FRAME_SECONDS,
+            "end_sec": end * FRAME_SECONDS,
+            "f_gop_mean": gop.mean(),
+            "f_gop_min": gop.min(),
             "f_lpp_mean": lpp.mean(),
             "f_target_max_region": log_norm[region, pid].max(),
             "f_target_post": posterior[pid],

@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ai: ${{ steps.filter.outputs.ai }}
+      assessment: ${{ steps.filter.outputs.assessment }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -31,6 +32,9 @@ jobs:
           filters: |
             ai:
               - 'services/ai/**'
+              - '.github/workflows/ci.yml'
+            assessment:
+              - 'services/assessment/**'
               - '.github/workflows/ci.yml'
 
   js:
@@ -93,6 +97,34 @@ jobs:
       - name: Unit tests (pytest)
         run: pytest -q
 
+  assessment:
+    name: "Assessment service: ruff, pytest"
+    needs: changes
+    if: needs.changes.outputs.assessment == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/assessment
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: services/assessment/requirements*.txt
+      - name: Install
+        # The CPU build of torch first: the default one for Linux pulls several GB of GPU libraries.
+        run: |
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Format check (ruff)
+        run: ruff format --check .
+      - name: Unit tests (pytest)
+        run: pytest -q tests
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
@@ -107,7 +139,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [js, ai, secrets]
+    needs: [js, ai, assessment, secrets]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed (skipped is fine)

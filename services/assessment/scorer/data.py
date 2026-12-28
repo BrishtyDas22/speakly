@@ -1,4 +1,5 @@
 """Download and read speechocean762."""
+
 import json
 import tarfile
 import urllib.request
@@ -72,10 +73,15 @@ def load_corpus(root):
                 print("Skipping (missing audio or scores):", utt_id)
                 continue
             speaker = speakers.get(utt_id, utt_id)
-            items.append({
-                "utt_id": utt_id, "split": split, "speaker": speaker,
-                "age": int(ages[speaker]) if speaker in ages else -1,
-                "gender": genders.get(speaker, "unknown"),
-                "wav": wavs[utt_id], "scores": scores[utt_id],
-            })
+            items.append(
+                {
+                    "utt_id": utt_id,
+                    "split": split,
+                    "speaker": speaker,
+                    "age": int(ages[speaker]) if speaker in ages else -1,
+                    "gender": genders.get(speaker, "unknown"),
+                    "wav": wavs[utt_id],
+                    "scores": scores[utt_id],
+                }
+            )
     return items

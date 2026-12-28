@@ -34,12 +34,24 @@ Not in git. They are downloaded into `outputs/` (ignored): run `python tools/dow
 The pronunciation and politeness models are trained files (`.joblib`) that run code when loaded: only use files
 from a source you trust.
 
+The pronunciation models are checked before loading: each file's SHA-256 must match `scorer/models.sha256`, or it is
+refused. After retraining, replace those lines with the new hashes and commit them.
+
+## Training data and credit
+
+The pronunciation scorers are trained on [speechocean762](https://www.openslr.org/101/) (SLR101), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit: Junbo Zhang, Zhiwen Zhang, Yongqing Wang,
+Zhiyong Yan, Qiong Song, Yukai Huang, Ke Li, Daniel Povey and Yujun Wang, "speechocean762: An Open-Source Non-native
+English Speech Corpus For Pronunciation Assessment", Interspeech 2021. The dataset itself is not in this repo.
+
 ## Start
 
 ```powershell
 cd services\assessment
 python -m service.app
 ```
+
+**Never set `SAVE_RECORDINGS` on staging or any server:** it is for testing on your own computer only.
 
 Wait for `Ready`. `--port 8771` starts a second copy on another port. To keep every submitted recording for testing,
 start with `$env:SAVE_RECORDINGS = '1'` first; they are written to `collected\review\` (ignored by git, private:

@@ -1,5 +1,7 @@
 """Charts written next to the metrics."""
+
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -39,8 +41,7 @@ def confusion(m, path):
     fig, ax = plt.subplots(figsize=(4.5, 4))
     ax.imshow(grid, cmap="Blues")
     for (i, j), value in np.ndenumerate(grid):
-        ax.text(j, i, f"{value}", ha="center", va="center",
-                color="white" if value > grid.max() / 2 else "black")
+        ax.text(j, i, f"{value}", ha="center", va="center", color="white" if value > grid.max() / 2 else "black")
     ax.set_xticks([0, 1], ["OK", "Flagged"])
     ax.set_yticks([0, 1], ["OK", "Mispronounced"])
     ax.set(title="Phone confusion matrix", xlabel="Model", ylabel="Human")

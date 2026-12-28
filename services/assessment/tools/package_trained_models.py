@@ -1,8 +1,12 @@
-"""Zip the models trained in this project so teammates can unzip them into their copy: python -m tools.package_trained_models
+"""Zip the models trained in this project so teammates can unzip them into their copy.
+
+    python -m tools.package_trained_models
+
 
 Writes handoff/trained-models.zip with outputs/models (pronunciation scorers) and outputs/politeness (fine-tuned
 encoder and its report), plus a SHA-256 list. The zip holds no recordings and no data, only weights and reports.
 """
+
 import hashlib
 import sys
 import zipfile

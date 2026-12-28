@@ -3,6 +3,7 @@
 Needs only phones.pkl (CPU). Cut-offs are chosen on training data; the test split is used for reporting only.
 Example: python -m scorer.second_check --features outputs/features --out outputs
 """
+
 import argparse
 from pathlib import Path
 
@@ -35,11 +36,13 @@ def run(features_dir, out_dir):
 
     print("Refitting the phone model (a few minutes) ...")
     _, oof, pred, _ = select_and_fit(train, test, "y_phone", 0, 2)
-    bad = {"train": (train.y_phone < MISPRONOUNCED_BELOW).to_numpy(),
-           "test": (test.y_phone < MISPRONOUNCED_BELOW).to_numpy()}
+    bad = {
+        "train": (train.y_phone < MISPRONOUNCED_BELOW).to_numpy(),
+        "test": (test.y_phone < MISPRONOUNCED_BELOW).to_numpy(),
+    }
     margin = {"train": train.f_margin.to_numpy(float), "test": test.f_margin.to_numpy(float)}
     threshold = best_threshold(bad["train"], oof)
-    scorer = {"train": oof < threshold, "test": pred < threshold}   # train flags are out-of-fold
+    scorer = {"train": oof < threshold, "test": pred < threshold}  # train flags are out-of-fold
     none = np.zeros(len(train), bool)
 
     alone = best_cut(bad["train"], margin["train"], none)
@@ -50,8 +53,10 @@ def run(features_dir, out_dir):
         "scorer OR another sound stronger (< 0)": lambda s: scorer[s] | (margin[s] < 0),
         f"scorer OR margin (< {added})": lambda s: scorer[s] | (margin[s] < added),
     }
-    results = {split: [{"method": name, **flag_metrics(bad[split], flags(split))}
-                       for name, flags in methods.items()] for split in ("train", "test")}
+    results = {
+        split: [{"method": name, **flag_metrics(bad[split], flags(split))} for name, flags in methods.items()]
+        for split in ("train", "test")
+    }
 
     sounds = []
     both = methods["scorer OR another sound stronger (< 0)"]("test")
@@ -63,12 +68,24 @@ def run(features_dir, out_dir):
             sounds.append({"phone": phone, "method": name, **flag_metrics(bad["test"][mask], flags[mask])})
 
     columns = ["method", "precision", "recall", "f1", "false_alarm_rate", "flagged", "tp", "fp", "fn"]
-    text = "\n".join([
-        "# Second check", "",
-        "## Training speakers (choose the method here)", "", md_table(results["train"], columns), "",
-        "## Test speakers (report only, do not choose by these)", "", md_table(results["test"], columns), "",
-        "## Focus sounds on test", "", md_table(sounds, ["phone"] + columns), "",
-    ])
+    text = "\n".join(
+        [
+            "# Second check",
+            "",
+            "## Training speakers (choose the method here)",
+            "",
+            md_table(results["train"], columns),
+            "",
+            "## Test speakers (report only, do not choose by these)",
+            "",
+            md_table(results["test"], columns),
+            "",
+            "## Focus sounds on test",
+            "",
+            md_table(sounds, ["phone"] + columns),
+            "",
+        ]
+    )
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "second_check.md").write_text(text, encoding="utf-8")

@@ -1,4 +1,5 @@
 """CTC forced alignment (Viterbi) in plain numpy."""
+
 import numpy as np
 
 
