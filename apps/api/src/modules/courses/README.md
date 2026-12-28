@@ -39,6 +39,7 @@ Changing files in another part's folder needs a written "ok" from that owner in 
 ## Course AI (Google Gemini)
 
 - Needs `GEMINI_API_KEY` in `apps/api/.env` (optional `GEMINI_MODEL`, tried first; then `gemini-3.5-flash` and `gemini-3.1-flash-lite` are tried in order). Without it the two routes answer 503.
+- Optional provider list: `LLM_PROVIDER_ORDER` (default `gemini`; for example `freellm,gemini` tries FreeLLMAPI first and Gemini if it fails). `freellm` is used only when `FREELLM_API_KEY` is set (also `FREELLM_BASE_URL`, `FREELLM_MODEL`). Code: `ai/freellm-client.ts` and `ai/provider-router.ts`. Setup and rules: `docs/llm-gateway.md`.
 - The "memory" is `ai/ai-rules.ts`: the rules for each mode (exactly 10 words, only existing lessons, max lessons, 3 questions per lesson) and a version number.
 - The AI only proposes. `ai/course-ai.ts` checks the answer against the rules: every learner word exactly once and no other word; only lesson ids that were offered. If the answer breaks a rule it is asked once more, then a safe fallback course is built, so the rules always hold.
 - Library courses copy existing lessons (video, notes, gaps, topics); no link or video is made up by the AI.
