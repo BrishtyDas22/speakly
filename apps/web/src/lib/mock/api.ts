@@ -43,8 +43,20 @@ function reportsOf(userId: string) {
     .sort(byDate);
 }
 
+/** With the real Role Play backend a made-up Role Play report must not count or be listed. */
+const isMadeUpRoleplay = (r: Report): boolean => ROLEPLAY_REAL && r.type === "roleplay";
+
 export function xpOf(userId: string): number {
-  return getDb().reports.reduce((s, r) => (r.userId === userId ? s + r.xp : s), 0);
+  return getDb().reports.reduce((s, r) => (r.userId === userId && !isMadeUpRoleplay(r) ? s + r.xp : s), 0);
+}
+
+/** The user's real Role Play sessions (real mode only), newest first. */
+function realChatsOf(userId: string) {
+  return ROLEPLAY_REAL
+    ? getDb()
+        .chats.filter((c) => c.userId === userId && c.answeredCount > 0)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    : [];
 }
 
 function scored(userId: string) {
@@ -100,6 +112,8 @@ export interface DashboardData {
   xp: number;
   latest: Report | null;
   recent: Report[];
+  /** Real Role Play sessions (only with NEXT_PUBLIC_ROLEPLAY_API=real); they open the Role Play tab. */
+  recentChats: RoleplayChat[];
   incompleteChat: RoleplayChat | null;
   sessions: number;
 }
@@ -107,7 +121,9 @@ export interface DashboardData {
 export const userApi = {
   dashboard: (userId: string) =>
     call<DashboardData>(() => {
-      const all = reportsOf(userId);
+      // In real mode a Role Play report is never made up (see roleplayApi.end), and one made earlier is hidden here.
+      const all = reportsOf(userId).filter((r) => !isMadeUpRoleplay(r));
+      const recentChats = realChatsOf(userId).slice(0, 5);
       const s = all.filter((r) => r.ielts !== null);
       const open = getDb()
         .chats.filter((c) => c.userId === userId && c.answeredCount < c.questions.length)
@@ -116,20 +132,22 @@ export const userApi = {
         xp: xpOf(userId),
         latest: s[s.length - 1] ?? null,
         recent: [...all].reverse().slice(0, 5),
+        recentChats,
         incompleteChat: open[0] ?? null,
-        sessions: all.length,
+        sessions: all.length + recentChats.length,
       };
     }),
   profile: (userId: string) =>
     call(() => {
       const user = findUser(userId);
       const team = getDb().teams.find((t) => t.id === user.teamId) ?? null;
-      const all = reportsOf(userId);
+      const all = reportsOf(userId).filter((r) => !isMadeUpRoleplay(r));
       const s = all.filter((r) => r.ielts !== null);
       return {
         user,
         team,
         reports: [...all].reverse(),
+        chats: realChatsOf(userId),
         first: s[0] ?? null,
         latest: s[s.length - 1] ?? null,
         xp: xpOf(userId),
@@ -442,6 +460,13 @@ const endMockReport = (chatId: string) =>
     const db = getDb();
     const chat = db.chats.find((x) => x.id === chatId);
     if (!chat) throw new Error("Chat not found.");
+    if (ROLEPLAY_REAL) {
+      // The real report comes from the assessment queue (see AssessmentPanel). Do not add a made-up report,
+      // which would also show up on the dashboard with sample scores.
+      chat.ended = true;
+      saveDb();
+      return null;
+    }
     if (chat.reportId) return db.reports.find((r) => r.id === chat.reportId)!;
     const s = findScenario(chat.scenario);
     const audio = chat.questions.map((_, i) => {

@@ -31,6 +31,7 @@ interface AnswerResponse {
   status: "ACTIVE" | "COMPLETED";
   decision: "NUDGE" | "NEXT" | "COMPLETE" | "CHECKPOINT";
   nudgesLeft?: number;
+  turnsCompleted: number;
   reaction: string;
   question?: QuestionView;
   checkpoint?: CheckpointView;
@@ -41,6 +42,8 @@ interface AnswerResponse {
     provider: string;
     fallback: boolean;
     durationS: number;
+    /** The answer as our own model heard it, when live transcription is on. */
+    transcript?: string;
   };
 }
 
@@ -49,16 +52,85 @@ type StartResponse =
   | { status: "NEEDS_CLARIFICATION"; message: string; suggestions: string[] }
   | { status: "REJECTED"; message: string };
 
+/** Pace and long pauses of the session (not confidence). */
+export interface DeliveryReport {
+  score: number | null;
+  paceWpm: number | null;
+  paceScore: number | null;
+  paceFromAudio: boolean;
+  /** Missing in reports built before the cut-off was recorded (one second, 2 a minute). */
+  longPauseSeconds?: number;
+  pauseAllowance?: number;
+  pausesPerMinute: number | null;
+  longPauses: number | null;
+  longestPauseSeconds: number | null;
+  pauseScore: number | null;
+  fillersHeard: number;
+  fillersFromModel?: boolean;
+}
+
+export interface FlaggedWord {
+  word: string;
+  ipa: string | null;
+  attemptId?: string;
+  start?: number;
+  end?: number;
+}
+
+export interface GrammarEdit {
+  said: string;
+  fixed: string;
+  at: number;
+  kind: "change" | "remove" | "add";
+}
+
 export interface AssessmentResult {
   status: "NOT_FINISHED" | "PENDING" | "READY" | "PARTIAL";
   progress: { finished: number; total: number };
+  sessionStatus?: string;
   report?: {
     overall: number | null;
     grammar: { average: number | null };
     relevance: { average: number | null };
-    politeness: { average: number | null };
+    politeness: { average: number | null; listeners?: string[]; casual?: boolean };
     fluency: { paceWpm: number | null; hints: number; hintList: string[] };
-    corrections: { position: number; said: string; corrected: string }[];
+    delivery?: "NOT_AVAILABLE" | DeliveryReport;
+    pronunciation?: "NOT_AVAILABLE" | { average: number | null; weakWords: string[]; flaggedWords: FlaggedWord[] };
+    vocabulary?:
+      | "NOT_AVAILABLE"
+      | {
+          varietyPer50: number | null;
+          overused: (string | { word: string })[];
+          repeated: (string | { word: string })[];
+          frequent?: { word: string; count: number; answers: number }[];
+          words?: RepeatedWord[];
+          phrases?: RepeatedWord[];
+        };
+    tone?: "NOT_AVAILABLE" | { label: string; energeticShare: number | null };
+    directCommands?: string[];
+    informalWords?: string[];
+    corrections: { position: number; said: string; corrected: string; edits?: GrammarEdit[]; lesson?: GrammarLesson }[];
+    pronunciationNote?: string;
+    turns?: {
+      position: number;
+      question: string;
+      relevance: number | null;
+      relevanceLabel: string | null;
+      answer?: string;
+      sentences?: { sentence: string; attemptId?: string; start?: number; end?: number }[];
+      hint?: string | null;
+      gaps?: { point: string; tip: string }[];
+      feedback?: { shortfall: string; improve: string; example?: string };
+      /** Politeness judged in context; only when the API has it switched on. */
+      register?: {
+        linguistic_formality_score: number;
+        contextual_appropriateness_score: number;
+        previous_turn_tone: string;
+        detected_strategies: { bucket: string; kind: string; text: string }[];
+        flagged_spans: { text: string; issue: string; severity: string; rewrite: string }[];
+        fairness_note: string;
+      };
+    }[];
     failedTurns: { position: number; reason: string }[];
     notAssessedTurns: { position: number; reason: string }[];
     mock: boolean;
@@ -149,7 +221,7 @@ export async function answerRealChat(chatId: string, rec: Recording): Promise<Ro
     from: "user",
     audioUrl: rec.url,
     durationSec: Math.round(rec.durationSec),
-    transcript: transcript || "(no speech recognised)",
+    transcript: r.debug.transcript || transcript || "(no speech recognised)",
     questionIndex: st.position - 1,
   });
   const d = r.debug;
@@ -185,12 +257,17 @@ export async function answerRealChat(chatId: string, rec: Recording): Promise<Ro
     }
     localStorage.setItem(stateKey(chatId), JSON.stringify({ position: q.position, attempt: q.attempt }));
   } else {
-    // The bonus-question limit was reached: the backend ended the chat.
+    // The backend ended the chat: the learner asked to, or the bonus-question limit was reached.
     chat.autoEnd = true;
     chat.messages.push({
       id: uid("m"),
       from: "ai",
-      text: `${r.reaction} Thank you — that's all my questions! Let me put your feedback together.`.trim(),
+      text:
+        d.provider === "end request"
+          ? r.turnsCompleted > 0
+            ? "Okay, let's stop here. Let me put your feedback together."
+            : "Okay, let's stop here."
+          : `${r.reaction} Thank you — that's all my questions! Let me put your feedback together.`.trim(),
       debug: `${verdict} · session complete`,
     });
   }
@@ -267,6 +344,70 @@ export async function finishRealChat(chatId: string): Promise<void> {
   await api<unknown>(`sessions/${chatId}/finish`, { method: "POST" });
 }
 
+export interface GrammarLesson {
+  better?: string;
+  note?: string;
+  rule: string;
+  explanation: string;
+  examples: string[];
+  drills: { sentence: string; answer: string; hint: string }[];
+}
+
+export interface RepeatedWord {
+  word: string;
+  count: number;
+  answers: number;
+  uses: { position: number; sentence: string; attemptId?: string; start?: number; end?: number }[];
+  alternatives: { word: string; example: string }[];
+}
+
+export interface WordInfo {
+  word: string;
+  say: string;
+  meaning: string;
+  example: string;
+}
+
+/** How to say one word and what it means, for the pop-up. */
+export const lookUpWord = (chatId: string, word: string): Promise<WordInfo> =>
+  api<WordInfo>(`words/${encodeURIComponent(word)}`, { method: "POST" });
+
+export interface SavedRetry {
+  id: number;
+  position: number;
+  createdAt: string;
+  transcript: string;
+  fillers?: number;
+}
+
+/** Practice attempts saved for one chat, oldest first. */
+export const listRetries = (chatId: string): Promise<SavedRetry[]> => api(`sessions/${chatId}/retries`);
+
+/** Practice: how many fillers a fresh recording of an answer has. It is saved, but nothing is scored. */
+export const saveRetry = (chatId: string, position: number, wav: Blob): Promise<SavedRetry> => {
+  const form = new FormData();
+  form.set("position", String(position));
+  form.set("audio", wav, "retry.wav");
+  return api(`sessions/${chatId}/retries`, { method: "POST", body: form });
+};
+
+export async function fetchRetryAudio(chatId: string, id: number): Promise<ArrayBuffer> {
+  const res = await fetch(`/rp-api/sessions/${chatId}/retries/${id}/audio`);
+  if (!res.ok) throw new Error("Could not load your recording.");
+  return res.arrayBuffer();
+}
+
+/** The learner's own recording of one answer (only its owner can fetch it). */
+export async function fetchAttemptAudio(chatId: string, attemptId: string): Promise<ArrayBuffer> {
+  const res = await fetch(`/rp-api/attempts/${attemptId}/audio`);
+  if (!res.ok) throw new Error("Could not load your recording.");
+  return res.arrayBuffer();
+}
+
 /** Grammar / fluency / score of the session from the assessment queue (PENDING until every answer is scored). */
-export const fetchAssessment = (chatId: string): Promise<AssessmentResult> =>
-  api<AssessmentResult>(`sessions/${chatId}/result`);
+export const fetchAssessment = async (chatId: string): Promise<AssessmentResult> => {
+  const result = await api<AssessmentResult>(`sessions/${chatId}/result`);
+  // text the model could not write earlier is asked for again; it shows the next time the report is opened
+  if (result.report) void api(`sessions/${chatId}/result/refresh`, { method: "POST" }).catch(() => undefined);
+  return result;
+};
