@@ -1,12 +1,19 @@
 import type { PrismaService } from "../../prisma/prisma.service";
 
-// Per email and per IP, 5 tries per 15 minutes unless told otherwise.
+// Every counter has its own limit per window (15 minutes unless told otherwise).
 // Counted in the database in one statement, so parallel requests cannot slip past.
 
-/** Count one attempt against every key. False when any key is over the limit. */
-export async function allowAttempt(prisma: PrismaService, keys: string[], limit = 5, minutes = 15): Promise<boolean> {
+/** One counter: its key and how many attempts the window allows. */
+export type Check = readonly [key: string, limit: number];
+
+/** Delete counters whose window is over. Run now and then, so the table does not grow without end. */
+export const purgeExpired = (prisma: PrismaService) =>
+  prisma.authRateLimit.deleteMany({ where: { resetAt: { lt: new Date() } } });
+
+/** Count one attempt against every counter. False when any counter is over its limit. */
+export async function allowAttempt(prisma: PrismaService, checks: Check[], minutes = 15): Promise<boolean> {
   let allowed = true;
-  for (const key of keys) {
+  for (const [key, limit] of checks) {
     const [row] = await prisma.$queryRaw<{ count: number }[]>`
       INSERT INTO "AuthRateLimit" AS r ("key", "count", "resetAt")
       VALUES (${key}, 1, now() + make_interval(mins => ${minutes}::int))
@@ -16,12 +23,13 @@ export async function allowAttempt(prisma: PrismaService, keys: string[], limit 
       RETURNING "count"`;
     if (row.count > limit) allowed = false;
   }
+  if (Math.random() < 0.02) await purgeExpired(prisma); // shortcut: no schedule, one call in 50 cleans up, add a cron if the table gets large
   return allowed;
 }
 
-/** After a successful login: forget the email's count and give the IP its attempt back. */
-export async function forgiveAttempt(prisma: PrismaService, emailKey: string, ipKey: string) {
-  await prisma.authRateLimit.deleteMany({ where: { key: emailKey } });
+/** After a successful login: forget the email's counts and give the IP its attempt back. */
+export async function forgiveAttempt(prisma: PrismaService, emailKeys: string[], ipKey: string) {
+  await prisma.authRateLimit.deleteMany({ where: { key: { in: emailKeys } } });
   await prisma.authRateLimit.updateMany({ where: { key: ipKey }, data: { count: { decrement: 1 } } });
 }
 
