@@ -58,9 +58,19 @@ def test_hung_worker_is_stopped(monkeypatch, tmp_path):
     (tmp_path / "model.bin").write_bytes(b"")
     monkeypatch.setenv("FILLER_MODEL", str(tmp_path))
     monkeypatch.setattr(fillers, "TIMEOUT", 1)
+    monkeypatch.setattr(fillers, "verify_folder", lambda *_: None)  # not the real model
     start = subprocess.Popen
     sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
     monkeypatch.setattr(fillers.subprocess, "Popen", lambda args, **pipes: start(sleeper, **pipes))
     began = time.monotonic()
     assert fillers.count(b"clip") is None
     assert time.monotonic() - began < 30
+
+
+def test_unlisted_model_is_not_loaded(monkeypatch, tmp_path):
+    (tmp_path / "model.bin").write_bytes(b"not the team's model")
+    monkeypatch.setenv("FILLER_MODEL", str(tmp_path))
+    started = []
+    monkeypatch.setattr(fillers.subprocess, "Popen", lambda *args, **pipes: started.append(args))
+    assert fillers.count(b"clip") is None
+    assert not started

@@ -21,6 +21,7 @@ import threading
 from pathlib import Path
 
 from conversation.filler_worker import FILLER
+from scorer.checksums import verify_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 # words that lose their capital when a filler now opens the sentence; names and "I" must keep theirs
@@ -117,6 +118,7 @@ def listen(wav_bytes):
     with _lock:
         try:
             if _worker is None or _worker.poll() is not None:
+                verify_folder(model, "filler")  # only the team's model is loaded
                 _worker = subprocess.Popen(
                     [_python(), "-B", str(Path(__file__).with_name("filler_worker.py")), str(model)],
                     stdin=subprocess.PIPE,
