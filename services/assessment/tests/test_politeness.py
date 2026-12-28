@@ -1,10 +1,12 @@
 """Tests on made-up data and a tiny untrained model. They check the code, not politeness accuracy."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -65,7 +67,11 @@ def test_train_save_and_reload(tmp_path):
     assert metrics["test"]["word baseline"]["auc_polite_vs_impolite"] > 0.9
     assert (tmp_path / "out" / "report" / "report.md").exists()
 
-    loaded, tok, info = predict.load(tmp_path / "out" / "model")
+    folder = tmp_path / "out" / "model"
+    trained = {f"politeness/{p.name}": hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir()}
+    with pytest.raises(ValueError):
+        predict.load(folder)  # not the team's model: refused
+    loaded, tok, info = predict.load(folder, checksums=trained)
     scores = predict.to_0_100(train.predict_scores(loaded, tok, ["send it now"], "cpu"), info["quantiles"])
     assert 0 <= scores[0] <= 100
     assert np.isclose(predict.to_0_100(info["quantiles"][-1], info["quantiles"]), 100)

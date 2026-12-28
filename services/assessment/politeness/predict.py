@@ -13,6 +13,7 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 from language_feedback.rules import COMMAND_ADVICE, direct_commands
+from scorer.checksums import verify_folder
 
 from .train import predict_scores
 
@@ -22,11 +23,12 @@ def to_0_100(raw, quantiles):
     return np.interp(raw, quantiles, np.linspace(0, 100, len(quantiles)))
 
 
-def load(model_dir):
+def load(model_dir, checksums=None):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+    verify_folder(model_dir, "politeness", checksums)
     info = json.loads((Path(model_dir) / "info.json").read_text())
-    model = AutoModelForSequenceClassification.from_pretrained(model_dir)
+    model = AutoModelForSequenceClassification.from_pretrained(model_dir, use_safetensors=True)
     try:
         tokenizer = AutoTokenizer.from_pretrained(model_dir)
     except Exception as error:  # tokenizer files saved by a newer transformers: use the unchanged base one

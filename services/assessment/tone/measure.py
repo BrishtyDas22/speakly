@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from scorer.checksums import verify_folder
+
 from .train import LABELS, RATE, predict
 
 PIECE = 3 * RATE  # the model learned from clips of a few seconds
@@ -22,12 +24,12 @@ def default_dir(root):
     return base if (base / "info.json").exists() else base / "tone_model_download"
 
 
-def load(model_dir):
+def load(model_dir, checksums=None):
     from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
 
-    return AutoModelForAudioClassification.from_pretrained(str(model_dir)), AutoFeatureExtractor.from_pretrained(
-        str(model_dir)
-    )
+    verify_folder(model_dir, "tone", checksums)
+    model = AutoModelForAudioClassification.from_pretrained(str(model_dir), use_safetensors=True)
+    return model, AutoFeatureExtractor.from_pretrained(str(model_dir))
 
 
 def trim(audio, frame=320):

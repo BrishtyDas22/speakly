@@ -146,7 +146,7 @@ def run(table, model, tokenizer, out_dir, device, epochs, base_model=BASE_MODEL)
         mask = (test.source == source).to_numpy()
         metrics["test"][f"fine-tuned encoder ({source} only)"] = evaluate(test[mask], predicted[mask])
 
-    model.save_pretrained(out / "model")
+    model.save_pretrained(out / "model", safe_serialization=True)
     tokenizer.save_pretrained(out / "model")
     # 101 percentiles of the training scores turn a raw output into a 0-100 rank in the app
     info = {"base_model": base_model, "quantiles": np.quantile(train.score, np.linspace(0, 1, 101)).tolist()}

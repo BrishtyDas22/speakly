@@ -16,16 +16,9 @@ import joblib
 import pandas as pd
 
 from .aggregate import utterance_table, word_table
+from .checksums import read_checksums
 from .gop import utterance_features
 from .phones import PHONES
-
-CHECKSUMS = Path(__file__).with_name("models.sha256")
-
-
-def read_checksums(path=CHECKSUMS):
-    """File name -> SHA-256, from lines of "<hash>  <name>"."""
-    pairs = (line.split() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip())
-    return {name: digest for digest, name in pairs}
 
 
 def load_model(path, checksums):

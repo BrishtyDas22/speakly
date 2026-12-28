@@ -153,4 +153,5 @@ def test_model_with_wrong_checksum_is_not_loaded(tmp_path):
 
 def test_committed_checksum_list():
     listed = read_checksums()
-    assert len(listed) == 7 and all(name.endswith(".joblib") and len(h) == 64 for name, h in listed.items())
+    assert sum(name.endswith(".joblib") for name in listed) == 7
+    assert all(len(digest) == 64 for digest in listed.values())

@@ -86,7 +86,7 @@ def check_shape(value, schema, path="reply"):
         raise ValueError(f"{path} has an unknown value")
 
 
-def ollama_chat(messages, model=DEFAULT_MODEL, timeout=600):
+def ollama_chat(messages, model=DEFAULT_MODEL, timeout=60):
     body = {
         "model": model,
         "messages": messages,

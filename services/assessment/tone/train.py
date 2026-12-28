@@ -225,7 +225,7 @@ def run(clips, model, extractor, out_dir, device, epochs=6, batch_size=16, lr=3e
         },
     }
 
-    model.save_pretrained(out / "model")
+    model.save_pretrained(out / "model", safe_serialization=True)
     extractor.save_pretrained(out / "model")
     (out / "model" / "info.json").write_text(json.dumps({"base_model": base_model, "labels": LABELS}))
     (out / "report" / "metrics.json").write_text(json.dumps(metrics, indent=2))

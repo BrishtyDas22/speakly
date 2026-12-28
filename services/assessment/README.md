@@ -34,8 +34,9 @@ Not in git. They are downloaded into `outputs/` (ignored): run `python tools/dow
 The pronunciation and politeness models are trained files (`.joblib`) that run code when loaded: only use files
 from a source you trust.
 
-The pronunciation models are checked before loading: each file's SHA-256 must match `scorer/models.sha256`, or it is
-refused. After retraining, replace those lines with the new hashes and commit them.
+The trained models are checked before loading: each file's SHA-256 must match `scorer/models.sha256`, or the model is
+refused. This covers the pronunciation (`.joblib`), politeness and voice tone models; the last two are loaded only as
+`safetensors`. After retraining, replace those lines with the new hashes and commit them.
 
 ## Who trains the models
 
