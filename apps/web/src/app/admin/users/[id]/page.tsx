@@ -9,6 +9,7 @@ import {
   LuCalendar,
   LuClipboardList,
   LuMail,
+  LuMessagesSquare,
   LuTrendingUp,
   LuUsers,
   LuUserX,
@@ -50,7 +51,7 @@ export default function AdminUserDetailPage() {
     );
   }
 
-  const { user, reports, courses } = data.detail;
+  const { user, reports, courses, roleplay } = data.detail;
   const name = user.name ?? user.email;
   const scored = reports.filter((r) => r.ielts !== null);
   const latest = scored.at(-1);
@@ -60,6 +61,9 @@ export default function AdminUserDetailPage() {
   const first = withSkills[0];
   const last = withSkills.at(-1);
   const labels = charted.map((r) => formatShortDate(r.date));
+  // Role Play has no IELTS band, so its overall score (0-100) is charted over time, oldest first.
+  const rpScored = roleplay.filter((s) => s.overall !== null).reverse();
+  const showRoleplay = charted.length < 2 && rpScored.length >= 2;
 
   return (
     <div className="space-y-6">
@@ -94,7 +98,7 @@ export default function AdminUserDetailPage() {
           </Button>
           <div className="grid grid-cols-3 gap-2 text-center">
             <MiniStat label="Current" value={<LevelBadge level={latest?.level ?? null} size="md" />} />
-            <MiniStat label="Sessions" value={reports.length} />
+            <MiniStat label="Sessions" value={reports.length + roleplay.length} />
             <MiniStat
               label="XP"
               value={
@@ -113,26 +117,40 @@ export default function AdminUserDetailPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-semibold">Progress</h2>
-              <p className="text-sm text-ink-soft">IELTS band over time</p>
+              <p className="text-sm text-ink-soft">
+                {showRoleplay ? "Role Play overall score over time" : "IELTS band over time"}
+              </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-soft">
-              <span>Show 4 criteria</span>
-              <button
-                role="switch"
-                aria-checked={split}
-                onClick={() => setSplit((s) => !s)}
-                className={cn("relative h-6 w-11 rounded-full transition", split ? "bg-brand-600" : "bg-ink/15")}
-              >
-                <span
-                  className={cn(
-                    "absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition",
-                    split && "translate-x-5",
-                  )}
-                />
-              </button>
-            </label>
+            {!showRoleplay && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-soft">
+                <span>Show 4 criteria</span>
+                <button
+                  role="switch"
+                  aria-checked={split}
+                  onClick={() => setSplit((s) => !s)}
+                  className={cn("relative h-6 w-11 rounded-full transition", split ? "bg-brand-600" : "bg-ink/15")}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition",
+                      split && "translate-x-5",
+                    )}
+                  />
+                </button>
+              </label>
+            )}
           </div>
-          {charted.length >= 2 ? (
+          {showRoleplay ? (
+            <ProgressLineChart
+              className="mt-4"
+              labels={rpScored.map((s) => formatShortDate(s.date))}
+              min={0}
+              max={100}
+              tickStep={20}
+              decimals={0}
+              series={[{ label: "Overall", color: "#087c91", values: rpScored.map((s) => s.overall!) }]}
+            />
+          ) : charted.length >= 2 ? (
             <ProgressLineChart
               className="mt-4"
               labels={labels}
@@ -187,8 +205,28 @@ export default function AdminUserDetailPage() {
       <div className="grid gap-5 lg:grid-cols-5">
         <section className="card p-5 sm:p-6 lg:col-span-3">
           <h2 className="mb-3 font-display text-lg font-semibold">Sessions</h2>
-          {reports.length ? (
+          {reports.length || roleplay.length ? (
             <div className="-mx-3 max-h-[520px] overflow-y-auto">
+              {roleplay.map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/admin/users/${user.id}/roleplay/${s.id}`}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-ink/[0.03]"
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
+                    <LuMessagesSquare className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{s.topic}</span>
+                    <span className="block text-xs text-ink-soft">
+                      Role Play · {formatShortDate(s.date)} · {s.answered}/{s.total} answers
+                    </span>
+                  </span>
+                  <span className="text-sm font-semibold">
+                    {s.overall === null ? "View report" : `${s.overall}/100`}
+                  </span>
+                </Link>
+              ))}
               {[...reports].reverse().map((r, i) => (
                 <SessionRow key={r.id} index={i} report={r} href={`/admin/users/${user.id}/reports/${r.id}`} />
               ))}

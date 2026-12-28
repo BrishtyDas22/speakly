@@ -67,14 +67,63 @@ export class UsersService {
       }),
     ]);
     const practised = new Set(user.reports.map((r) => r.lessonTopicId));
+    const roleplay = await this.roleplaySessions(id);
     return {
       user: { ...toUserRow(user), joinedAt: user.createdAt.toISOString() },
       teams,
       reports: user.reports.map(toReport), // oldest first
+      roleplay, // newest first
       courses: courses.map((c) => {
         const topics = c.lessons.flatMap((l) => l.topics);
         return { id: c.id, name: c.name, total: topics.length, done: topics.filter((t) => practised.has(t.id)).length };
       }),
+    };
+  }
+
+  /** The learner's Role Play sessions that have an answer, newest first. The score is the report's overall, if built. */
+  private async roleplaySessions(userId: string) {
+    const rows = await this.prisma.roleplaySession.findMany({
+      where: { userId, turnsCompleted: { gt: 0 } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        topicTitle: true,
+        status: true,
+        turnsCompleted: true,
+        totalTurns: true,
+        createdAt: true,
+        report: true,
+      },
+    });
+    return rows.map((r) => {
+      const overall = (r.report as { overall?: unknown } | null)?.overall;
+      return {
+        id: r.id,
+        topic: r.topicTitle,
+        date: r.createdAt.toISOString(),
+        status: r.status,
+        answered: r.turnsCompleted,
+        total: r.totalTurns,
+        overall: typeof overall === "number" ? overall : null,
+      };
+    });
+  }
+
+  /** One Role Play feedback report, in the same shape the learner's own page gets. It must belong to that learner. */
+  async roleplayResult(userId: string, sessionId: string) {
+    const row = await this.prisma.roleplaySession.findFirst({
+      where: { id: sessionId, userId, user: { role: "user" } },
+      select: { status: true, report: true },
+    });
+    if (!row) throw apiError(404, "report_not_found", "This report doesn't exist.");
+    if (!row.report) {
+      return { status: "PENDING" as const, sessionStatus: row.status, progress: { finished: 0, total: 0 } };
+    }
+    return {
+      status: row.status === "report_partial" ? ("PARTIAL" as const) : ("READY" as const),
+      sessionStatus: row.status,
+      progress: { finished: 0, total: 0 },
+      report: row.report,
     };
   }
 

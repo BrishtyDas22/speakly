@@ -29,6 +29,11 @@ export class UsersController {
     return this.users.report(id, reportId);
   }
 
+  @Get(":id/roleplay/:sessionId")
+  roleplayResult(@Param("id") id: string, @Param("sessionId") sessionId: string) {
+    return this.users.roleplayResult(id, sessionId);
+  }
+
   @Put("team")
   @HttpCode(204)
   setTeam(@Body() body: unknown) {

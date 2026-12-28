@@ -1,4 +1,5 @@
 // Calls to the admin-users API.
+import type { AssessmentResult } from "./roleplay-api";
 import type { Team } from "./team-list";
 import type { Report } from "./types";
 import type { UserListRow } from "./user-list";
@@ -28,11 +29,28 @@ async function find<T>(path: string, message: string): Promise<T | null> {
   return res.json() as Promise<T>;
 }
 
+/** A learner's Role Play session in the admin list (the report itself is loaded on its own page). */
+export interface RoleplaySessionRow {
+  id: string;
+  topic: string;
+  date: string; // ISO
+  status: string;
+  answered: number;
+  total: number;
+  overall: number | null;
+}
+
+export function getUserRoleplayResult(userId: string, sessionId: string) {
+  const path = `/admin/users/${encodeURIComponent(userId)}/roleplay/${encodeURIComponent(sessionId)}`;
+  return load<AssessmentResult>(path, "Couldn't load this Role Play report.");
+}
+
 export function getUserDetailAction(id: string) {
   return find<{
     user: UserListRow & { joinedAt: string };
     teams: { id: string; name: string }[];
     reports: Report[]; // oldest first
+    roleplay: RoleplaySessionRow[]; // newest first
     courses: { id: string; name: string; total: number; done: number }[];
   }>(`/admin/users/${encodeURIComponent(id)}`, "Couldn't load this user.");
 }
