@@ -6,7 +6,7 @@ FreeLLMAPI (<https://github.com/tashfeenahmed/freellmapi>) is a small router you
 
 ## Read first
 
-- **Test phase only, test data only.** `freellm` is used only when `APP_ENV` is in `FREELLM_ENVS` (default `development`; the team can set `development,staging`). `APP_ENV=production` is always refused, even if it is listed. The router picks from many providers, so text can reach companies we do not know: use test accounts and test text, never real learner data.
+- **Test phase only, test data only.** `freellm` is used only when `APP_ENV` is in `FREELLM_ENVS` (default `development`, which means your own PC). `APP_ENV=production` is always refused, even if it is listed. **Never turn it on for staging or any shared server:** all test traffic would go through one FreeLLMAPI, which is the shared endpoint its rules forbid. The router picks from many providers, so text can reach companies we do not know: use test accounts and test text, never real learner data.
 - Its own README says it is for personal experimentation and learning, **not production**. Before we ship, set `LLM_PROVIDER_ORDER` without `freellm` and use Gemini or a paid API.
 - Each person runs their own copy with their own provider accounts. One account per provider. Do not share one endpoint or key with other people, and do not resell it.
 - Google's free tier is limited to professional/business use. Read each provider's terms.
@@ -40,7 +40,7 @@ Set `FREELLM_BASE_URL` to your own FreeLLMAPI address. The default is `http://lo
 
 - Each person runs their own FreeLLMAPI with their own provider accounts and their own unified key. No shared endpoint, no shared key.
 - Only test data goes through it. No real learner text.
-- Staging may use it only if the team sets `FREELLM_ENVS=development,staging` there. Production never does.
+- Only on your own PC in development. Never on staging or any shared server, and never in production.
 - A key in a `.example` file, a PR or an issue must be rotated at once.
 
 ## What to ask the team
