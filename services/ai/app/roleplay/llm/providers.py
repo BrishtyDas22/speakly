@@ -1,4 +1,4 @@
-"""LLM providers (Gemini, Groq) over plain HTTP, and a router with fallback."""
+"""LLM providers (Gemini, Groq, FreeLLMAPI) over plain HTTP, and a router with fallback."""
 
 from __future__ import annotations
 
@@ -94,6 +94,42 @@ class GroqProvider:
             raise ProviderError(f"groq: {_describe(e)}") from None
 
 
+class FreeLLMProvider:
+    """FreeLLMAPI (https://github.com/tashfeenahmed/freellmapi) or any other OpenAI-compatible router.
+
+    It is a router you run yourself that holds the free-tier keys of many AI providers behind one address and one key.
+    Set FREELLM_API_KEY (the unified key from its dashboard), and FREELLM_BASE_URL / FREELLM_MODEL if they differ
+    from the defaults, then put "freellm" in LLM_PROVIDER_ORDER. Free tiers can be slow: raise LLM_TIMEOUT_SECONDS.
+    """
+
+    name = "freellm"
+
+    def __init__(self, api_key: str, base_url: str, model: str, timeout: float):
+        self.api_key, self.base_url, self.model, self.timeout = api_key, base_url.rstrip("/"), model, timeout
+
+    async def complete(self, system: str, user: str, max_tokens: int) -> str:
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "response_format": {"type": "json_object"},
+            "max_tokens": max_tokens,
+            "temperature": 0.8,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                r = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                )
+                r.raise_for_status()
+                data = r.json()
+            return data["choices"][0]["message"]["content"]
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+            # Never include the URL/headers in the message (they can carry the key).
+            raise ProviderError(f"freellm: {_describe(e)}") from None
+
+
 def extract_json(raw: str) -> dict:
     """Parse a JSON object, tolerating markdown fences or text around it."""
     text = raw.strip()
@@ -138,4 +174,13 @@ def build_router(settings: Settings) -> LLMRouter:
             )
         elif name == "groq" and settings.groq_api_key:
             providers.append(GroqProvider(settings.groq_api_key, settings.groq_model, settings.llm_timeout_seconds))
+        elif name == "freellm" and settings.freellm_api_key:
+            providers.append(
+                FreeLLMProvider(
+                    settings.freellm_api_key,
+                    settings.freellm_base_url,
+                    settings.freellm_model,
+                    settings.llm_timeout_seconds,
+                )
+            )
     return LLMRouter(providers)
