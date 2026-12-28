@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LuPause, LuPlay } from "react-icons/lu";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
+import { hasSound, takeOver } from "@/lib/playback";
 
 /**
  * Compact audio player. `url` may be null for demo recordings / seed data —
@@ -25,6 +26,11 @@ export function AudioPlayer({
   const [progress, setProgress] = useState(0);
   const [broken, setBroken] = useState(false);
   const playable = !!url && !broken;
+  const pause = useCallback(() => {
+    audio.current?.pause();
+    setPlaying(false);
+  }, []);
+  useEffect(() => () => audio.current?.pause(), []);
 
   useEffect(() => {
     const a = audio.current;
@@ -48,14 +54,13 @@ export function AudioPlayer({
   const toggle = () => {
     const a = audio.current;
     if (!a || !playable) return;
-    if (playing) {
-      a.pause();
-      setPlaying(false);
-    } else {
-      a.play()
-        .then(() => setPlaying(true))
-        .catch(() => setBroken(true));
-    }
+    if (playing) return pause();
+    takeOver(pause);
+    a.play().then(
+      () => (hasSound(pause) ? setPlaying(true) : pause()),
+      // "AbortError" only means another sound paused this one before it began
+      (e: Error) => e.name !== "AbortError" && setBroken(true),
+    );
   };
 
   const bars = 28;

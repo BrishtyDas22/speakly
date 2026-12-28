@@ -12,6 +12,7 @@ import {
   LuZap,
 } from "react-icons/lu";
 import { ProgressLineChart } from "@/components/charts";
+import { ChatActivityRow } from "@/components/chat-activity-row";
 import { LevelBadge } from "@/components/level-badge";
 import { SessionRow } from "@/components/session-row";
 import { Avatar } from "@/components/ui/primitives";
@@ -38,9 +39,11 @@ export default function ProfilePage() {
   if (loading) return <PageSkeleton />;
   if (error || !data) return <ErrorState message={error ?? ""} onRetry={reload} />;
 
-  const { user, team, first, latest, reports } = data;
+  const { user, team, first, latest, reports, chats } = data;
   const history = [...reports].reverse().filter((r) => r.ielts !== null);
   const shown = filter === "all" ? reports : reports.filter((r) => r.type === filter);
+  /** Real Role Play sessions (real mode only) open their own feedback page. */
+  const shownChats = filter === "all" || filter === "roleplay" ? chats : [];
   const delta = first && latest ? latest.ielts! - first.ielts! : 0;
 
   return (
@@ -139,7 +142,7 @@ export default function ProfilePage() {
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold">All sessions</h2>
-            <p className="text-sm text-ink-soft">{reports.length} total</p>
+            <p className="text-sm text-ink-soft">{reports.length + chats.length} total</p>
           </div>
           <div className="flex flex-wrap gap-1 rounded-full bg-ink/5 p-1">
             {FILTERS.map((f) => (
@@ -156,10 +159,13 @@ export default function ProfilePage() {
             ))}
           </div>
         </div>
-        {shown.length ? (
+        {shown.length + shownChats.length ? (
           <div className="-mx-3">
+            {shownChats.map((c, i) => (
+              <ChatActivityRow key={c.id} index={i} chat={c} />
+            ))}
             {shown.map((r, i) => (
-              <SessionRow key={r.id} index={i} report={r} href={`/app/report/${r.id}`} />
+              <SessionRow key={r.id} index={i + shownChats.length} report={r} href={`/app/report/${r.id}`} />
             ))}
           </div>
         ) : (
