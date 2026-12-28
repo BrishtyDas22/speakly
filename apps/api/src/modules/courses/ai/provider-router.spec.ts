@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 import { FreeLlmClient } from "./freellm-client";
 import { GeminiClient, type JsonModel } from "./gemini-client";
-import { ProviderRouter, buildJsonModel } from "./provider-router";
+import { ProviderRouter, buildJsonModel, freeLlmAllowed } from "./provider-router";
 
 const ok = (value: unknown): JsonModel => ({ generateJson: jest.fn().mockResolvedValue(value) });
 const broken = (): JsonModel => ({
@@ -36,8 +36,39 @@ describe("ProviderRouter", () => {
   });
 });
 
+describe("freeLlmAllowed (FREELLM_ENVS)", () => {
+  it("allows development by default and nothing else", () => {
+    expect(freeLlmAllowed({ APP_ENV: "development" })).toBe(true);
+    expect(freeLlmAllowed({ APP_ENV: "staging" })).toBe(false);
+    expect(freeLlmAllowed({})).toBe(false);
+    expect(freeLlmAllowed({ APP_ENV: "" })).toBe(false);
+  });
+
+  it("allows the environments the team lists, ignoring case and spaces", () => {
+    const env = { FREELLM_ENVS: " Development , STAGING " };
+    expect(freeLlmAllowed({ ...env, APP_ENV: "staging" })).toBe(true);
+    expect(freeLlmAllowed({ ...env, APP_ENV: "development" })).toBe(true);
+    expect(freeLlmAllowed({ ...env, APP_ENV: "qa" })).toBe(false);
+  });
+
+  it("never allows production, even when it is listed", () => {
+    expect(freeLlmAllowed({ APP_ENV: "production", FREELLM_ENVS: "production,development" })).toBe(false);
+  });
+
+  it("an empty list allows nothing", () => {
+    expect(freeLlmAllowed({ APP_ENV: "development", FREELLM_ENVS: "" })).toBe(false);
+    expect(freeLlmAllowed({ APP_ENV: "development", FREELLM_ENVS: " , " })).toBe(false);
+  });
+});
+
 describe("buildJsonModel (LLM_PROVIDER_ORDER)", () => {
   const dev = { APP_ENV: "development" };
+
+  it("uses FreeLLMAPI on staging when the team lists it, but never on production", () => {
+    const env = { LLM_PROVIDER_ORDER: "freellm", FREELLM_API_KEY: "k", FREELLM_ENVS: "development,staging,production" };
+    expect(buildJsonModel({ ...env, APP_ENV: "staging" })).toBeInstanceOf(FreeLlmClient);
+    expect(buildJsonModel({ ...env, APP_ENV: "production" })).toBeInstanceOf(GeminiClient);
+  });
 
   it.each([undefined, "", "production", "staging"])(
     "never uses FreeLLMAPI when APP_ENV is %p, even with a key",

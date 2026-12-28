@@ -6,8 +6,8 @@ FreeLLMAPI (<https://github.com/tashfeenahmed/freellmapi>) is a small router you
 
 ## Read first
 
-- **Development only.** `freellm` is skipped unless `APP_ENV=development`, in Courses and in Role Play. The router picks from many providers, so learner text could reach companies we do not know. Never turn it on for a shared or real server.
-- Its own README says it is for personal experimentation and learning, **not production**. Before we ship, swap in a paid API (set `LLM_PROVIDER_ORDER` without `freellm`).
+- **Test phase only, test data only.** `freellm` is used only when `APP_ENV` is in `FREELLM_ENVS` (default `development`; the team can set `development,staging`). `APP_ENV=production` is always refused, even if it is listed. The router picks from many providers, so text can reach companies we do not know: use test accounts and test text, never real learner data.
+- Its own README says it is for personal experimentation and learning, **not production**. Before we ship, set `LLM_PROVIDER_ORDER` without `freellm` and use Gemini or a paid API.
 - Each person runs their own copy with their own provider accounts. One account per provider. Do not share one endpoint or key with other people, and do not resell it.
 - Google's free tier is limited to professional/business use. Read each provider's terms.
 - Quality changes when a top model reaches its limit. There is no SLA. The 10.1B/month number is listed capacity, not what you can use.
@@ -19,20 +19,29 @@ FreeLLMAPI (<https://github.com/tashfeenahmed/freellmapi>) is a small router you
 2. Open its dashboard, add your own free provider keys, copy the **unified key**.
 3. Put it in your own `.env` (never commit):
 
-| File                           | Lines                                                                                   |
-| ------------------------------ | --------------------------------------------------------------------------------------- |
-| `apps/api/.env` (Courses AI)   | `LLM_PROVIDER_ORDER=freellm,gemini` `FREELLM_API_KEY=...`                               |
-| `services/ai/.env` (Role Play) | `LLM_PROVIDER_ORDER=freellm,gemini,groq` `FREELLM_API_KEY=...` `LLM_TIMEOUT_SECONDS=15` |
+| File                           | Lines                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `apps/api/.env` (Courses AI)   | `APP_ENV=development` `LLM_PROVIDER_ORDER=gemini,freellm` `FREELLM_API_KEY=...`                               |
+| `services/ai/.env` (Role Play) | `APP_ENV=development` `LLM_PROVIDER_ORDER=gemini,groq,freellm` `FREELLM_API_KEY=...` `LLM_TIMEOUT_SECONDS=15` |
 
-Optional: `FREELLM_BASE_URL` (default `http://localhost:3001/v1`), `FREELLM_MODEL` (default `auto`).
+With this order Gemini (and Groq in Role Play) go first, and FreeLLMAPI answers when they fail (limit reached, down, timeout). Put `freellm` first if you want the opposite.
+
+Set `FREELLM_BASE_URL` to your own FreeLLMAPI address. The default is `http://localhost:3001/v1`; the desktop app uses port `31415`, so `http://localhost:31415/v1`. Check the port on its dashboard. Optional: `FREELLM_MODEL` (default `auto`).
 
 4. Restart the API / AI service. If FreeLLMAPI is down or fails, the next provider in the list is used.
 
 ## How it works
 
-- Courses: `ai/provider-router.ts` reads `LLM_PROVIDER_ORDER` and tries the providers in order. `freellm` is used only when `FREELLM_API_KEY` is set. With no list, only Gemini is used (as before).
-- Role Play: `FreeLLMProvider` in `services/ai/app/roleplay/llm/providers.py` has the same shape as the Groq one and is added to the existing `LLMRouter`.
+- Courses: `ai/provider-router.ts` reads `LLM_PROVIDER_ORDER` and tries the providers in order. `freellm` is used only when `FREELLM_API_KEY` is set and `freeLlmAllowed()` says the environment is allowed (`APP_ENV` in `FREELLM_ENVS`, never production). With no list, only Gemini is used (as before).
+- Role Play: `FreeLLMProvider` in `services/ai/app/roleplay/llm/providers.py` has the same shape as the Groq one and is added to the existing `LLMRouter` when `freellm_allowed()` is true (same rule).
 - Errors never contain the key or the address.
+
+## Team rules for the test phase
+
+- Each person runs their own FreeLLMAPI with their own provider accounts and their own unified key. No shared endpoint, no shared key.
+- Only test data goes through it. No real learner text.
+- Staging may use it only if the team sets `FREELLM_ENVS=development,staging` there. Production never does.
+- A key in a `.example` file, a PR or an issue must be rotated at once.
 
 ## What to ask the team
 
