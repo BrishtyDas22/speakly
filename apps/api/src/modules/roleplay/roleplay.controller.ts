@@ -10,14 +10,13 @@ import {
   StreamableFile,
   UploadedFile,
   UseFilters,
-  UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { createReadStream } from "node:fs";
 import type { Response } from "express";
 import type { UploadedAudio } from "./audio.service";
-import { CurrentUser, DevAuthGuard } from "./dev-auth.guard";
+import { CurrentUser, RequireRole } from "../auth/require-role";
 import { roleplayConfig } from "./roleplay.config";
 import { RoleplayErrorFilter, RoleplayException } from "./roleplay.errors";
 import { RoleplayService, type CheckpointBody, type StartBody } from "./roleplay.service";
@@ -32,7 +31,7 @@ const toNumber = (value: unknown, name: string): number => {
 };
 
 @Controller("roleplay")
-@UseGuards(DevAuthGuard)
+@RequireRole("user")
 @UseFilters(RoleplayErrorFilter)
 export class RoleplayController {
   constructor(private readonly service: RoleplayService) {}

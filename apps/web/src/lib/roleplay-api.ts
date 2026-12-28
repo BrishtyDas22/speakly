@@ -4,7 +4,7 @@
  *
  * The backend owns the flow (5 questions, nudges, timing, topic cycle, assessment queue, report).
  * This file only maps its responses onto the page's existing chat shape.
- * TODO(auth): until real login exists, the learner is named in the `x-dev-user-email` header.
+ * The learner is whoever is logged in: the browser sends the session cookie with each request.
  */
 import { getDb, saveDb } from "./mock/db";
 import { uid } from "./mock/generate";
@@ -66,20 +66,11 @@ export interface AssessmentResult {
 }
 
 const stateKey = (chatId: string) => `speakly.roleplay.state.${chatId}`;
-const emailOf = (userId: string): string => {
-  const u = getDb().users.find((x) => x.id === userId);
-  if (!u) throw new Error("User not found.");
-  return u.email;
-};
-const emailOfChat = (chatId: string): string => emailOf(getDb().chats.find((c) => c.id === chatId)?.userId ?? "");
 
-async function api<T>(email: string, path: string, init: RequestInit = {}): Promise<T> {
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/rp-api/${path}`, {
-      ...init,
-      headers: { "x-dev-user-email": email, ...(init.headers ?? {}) },
-    });
+    res = await fetch(`/rp-api/${path}`, { ...init, credentials: "same-origin" });
   } catch {
     throw new Error("Can't reach the Role Play backend. Is it running on port 4000?");
   }
@@ -100,7 +91,7 @@ export async function createRealChat(
   userId: string,
   input: { kind: "custom"; text: string } | { kind: "surprise" },
 ): Promise<RoleplayChat> {
-  const r = await api<StartResponse>(emailOf(userId), "sessions", {
+  const r = await api<StartResponse>("sessions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mode: input.kind, topic: input.kind === "custom" ? input.text.trim() : undefined }),
@@ -148,7 +139,7 @@ export async function answerRealChat(chatId: string, rec: Recording): Promise<Ro
     const blob = await (await fetch(rec.url)).blob();
     form.set("audio", blob, "answer.webm");
   }
-  const r = await api<AnswerResponse>(emailOfChat(chatId), `sessions/${chatId}/answers`, {
+  const r = await api<AnswerResponse>(`sessions/${chatId}/answers`, {
     method: "POST",
     body: form,
   });
@@ -224,7 +215,7 @@ export async function checkpointRealChat(
   if (!chat || chat.ended) throw new Error("This chat has already ended.");
   const choice = "choice" in input ? input.choice : undefined;
   const transcript = "rec" in input ? (input.rec.transcript ?? "").trim() : "";
-  const r = await api<CheckpointResponse>(emailOfChat(chatId), `sessions/${chatId}/checkpoint`, {
+  const r = await api<CheckpointResponse>(`sessions/${chatId}/checkpoint`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ choice, transcript }),
@@ -273,9 +264,9 @@ export async function checkpointRealChat(
 
 /** Ends a chat whose required questions are done, so the backend starts the assessment and the report. */
 export async function finishRealChat(chatId: string): Promise<void> {
-  await api<unknown>(emailOfChat(chatId), `sessions/${chatId}/finish`, { method: "POST" });
+  await api<unknown>(`sessions/${chatId}/finish`, { method: "POST" });
 }
 
 /** Grammar / fluency / score of the session from the assessment queue (PENDING until every answer is scored). */
 export const fetchAssessment = (chatId: string): Promise<AssessmentResult> =>
-  api<AssessmentResult>(emailOfChat(chatId), `sessions/${chatId}/result`);
+  api<AssessmentResult>(`sessions/${chatId}/result`);

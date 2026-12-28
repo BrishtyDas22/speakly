@@ -22,7 +22,7 @@ cp apps/api/.env.example apps/api/.env
 pnpm db:deploy
 ```
 
-`apps/api/.env.example` sets `ALLOW_DEV_AUTH=1`, the local stand-in for login (without it every Role Play route answers 401).
+Role Play uses the app's real login: every route needs a signed-in learner (401 without a session, 403 for the admin).
 
 Then start the parts:
 
@@ -40,14 +40,16 @@ pnpm --filter @speakly/web dev
 - No `GEMINI_API_KEY` in `services/ai/.env`: Surprise Me still works with fixed questions; Create My Own needs a key.
 - `ASSESSMENT_MODE=mock` (default) gives fake scores. To use the real model see "Attach the assessment model" below.
 - After pulling a version with new migrations run `pnpm db:deploy` again (the continue/end checkpoint added a `phase` column and the `extra` stage).
-- Open http://localhost:3000 in Chrome (the mic and speech-to-text need it), log in with `user@demo.com` / `demo1234` and go to **Role Play**.
+- Open http://localhost:3000 in Chrome (the mic and speech-to-text need it), sign up as a learner (or log in) and go to **Role Play**.
   The page shows small grey debug lines under AI messages and a "type an answer instead" box (development only), and an **Assessment** panel after the last question.
 - Without `NEXT_PUBLIC_ROLEPLAY_API=real` the page uses the old demo mock (the default), so the other parts of the app are not affected.
 
 ## Try the API with curl
 
 ```bash
-H='-H x-dev-user-email:me@test.dev -H Content-Type:application/json'
+# Log in as a learner first; the cookie is kept in cookies.txt. POSTs also need the web app's Origin (WEB_ORIGIN).
+curl -c cookies.txt -H Content-Type:application/json -X POST localhost:4000/auth/login -d '{"email":"<email>","password":"<password>"}'
+H='-b cookies.txt -H Origin:http://localhost:3000 -H Content-Type:application/json'
 curl $H -X POST localhost:4000/roleplay/sessions -d '{"mode":"surprise"}'          # or {"mode":"custom","topic":"ordering coffee"}
 curl $H -X POST localhost:4000/roleplay/sessions/<id>/answers -d '{"position":1,"attempt":1,"transcript":"...","durationMs":8000}'
 curl $H localhost:4000/roleplay/sessions/<id>/result                               # PENDING -> READY / PARTIAL
@@ -93,5 +95,4 @@ learner text is never logged.
 
 ## Not final
 
-- `dev-auth.guard.ts` is a stand-in for login. It fails closed: without `ALLOW_DEV_AUTH=1` in `apps/api/.env` every Role Play route answers 401 (`.env.example` sets it for local use; never set it on a server; it is always off in production). Replace it with the real auth guard when it exists.
 - Tests: `pnpm --filter @speakly/api test`.
