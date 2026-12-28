@@ -68,7 +68,7 @@ export class CourseAiService {
   /** One try can cost up to 4 Gemini requests, so a learner gets a few per hour. Checked after the request itself is valid. */
   private async allow(userId: string): Promise<void> {
     const { coursesPerWindow, windowMinutes } = AI_RULES.limits;
-    if (!(await allowAttempt(this.db, [`ai-course:${userId}`], coursesPerWindow, windowMinutes))) {
+    if (!(await allowAttempt(this.db, [[`ai-course:${userId}`, coursesPerWindow]], windowMinutes))) {
       throw new HttpException(
         `You can create ${coursesPerWindow} AI courses per hour. Please try again a little later.`,
         HttpStatus.TOO_MANY_REQUESTS,

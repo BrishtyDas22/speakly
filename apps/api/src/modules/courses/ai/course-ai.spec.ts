@@ -135,7 +135,11 @@ describe("CourseAiService", () => {
   const createdBy: (string | undefined)[] = [];
   const assigned: [string, string[]][] = [];
   /** Fake database: only the rate-limit counter is used. `count` is how many tries the learner has made after this one. */
-  const db = (count = 1) => ({ $queryRaw: () => Promise.resolve([{ count }]) }) as unknown as PrismaService;
+  const db = (count = 1) =>
+    ({
+      $queryRaw: () => Promise.resolve([{ count }]),
+      authRateLimit: { deleteMany: () => Promise.resolve({ count: 0 }) }, // the counter now cleans old rows 1 call in 50
+    }) as unknown as PrismaService;
   const library = [
     { courseId: "g-articles", courseName: "Grammar: Articles", lesson: lesson("a1", "A or An") },
     { courseId: "g-articles", courseName: "Grammar: Articles", lesson: lesson("a2", "The Definite Article") },
@@ -248,6 +252,7 @@ describe("CourseAiService", () => {
         counted += 1;
         return Promise.resolve([{ count: 1 }]);
       },
+      authRateLimit: { deleteMany: () => Promise.resolve({ count: 0 }) },
     } as unknown as PrismaService;
     const ai = new CourseAiService(courses, counting, model([goodWordsPlan(TEN)]));
     await expect(ai.fromWords("u1", { words: TEN.slice(1) })).rejects.toThrow(BadRequestException);
