@@ -4,6 +4,8 @@
  * (nothing runs until a function is called).
  */
 
+import { pauseAll } from "./playback";
+
 /** Silence between the end of the spoken question and the beep. */
 export const VOICE_WAIT_MS = 2000;
 
@@ -49,6 +51,7 @@ export function stopSpeaking() {
 export function speakText(text: string): Promise<void> {
   if (!ttsSupported()) return Promise.resolve();
   stopSpeaking();
+  pauseAll(); // a recording must not play over the question
   const sentences = splitSentences(text);
   if (sentences.length === 0) return Promise.resolve();
   const synth = window.speechSynthesis;

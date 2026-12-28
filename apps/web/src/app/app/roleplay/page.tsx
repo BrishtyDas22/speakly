@@ -564,7 +564,7 @@ export default function RolePlayPage() {
                 <FeedbackReport report={report} onTryAgain={() => open(null)} onBack={() => router.push("/app")} />
               </div>
             )}
-            {chat.ended && !report && !chatLoading && <Skeleton className="h-40" />}
+            {chat.ended && !report && !chatLoading && !ROLEPLAY_REAL && <Skeleton className="h-40" />}
           </div>
         )}
       </ChatLayout>
