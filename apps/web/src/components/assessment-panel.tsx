@@ -96,7 +96,7 @@ export function AssessmentPanel({
   const skills: [string, number | null, string][] = [
     ["Grammar", r.grammar.average, "How correct your sentences are"],
     ["Relevance", r.relevance.average, "How well your answers fit the questions"],
-    ["Politeness", r.politeness.average, "How polite your tone is"],
+    ["Politeness", r.politeness.average, "An estimate of how polite your tone is"],
   ];
   const pron = r.pronunciation && r.pronunciation !== "NOT_AVAILABLE" ? r.pronunciation : null;
   const vocab = r.vocabulary && r.vocabulary !== "NOT_AVAILABLE" ? r.vocabulary : null;
