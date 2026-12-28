@@ -165,6 +165,11 @@ class LLMRouter:
         raise AllProvidersFailed()
 
 
+def freellm_allowed(settings: Settings) -> bool:
+    """FreeLLMAPI is for the test phase: APP_ENV must be in FREELLM_ENVS (default "development"). Never "production"."""
+    return settings.app_env not in ("", "production") and settings.app_env in settings.freellm_envs
+
+
 def build_router(settings: Settings) -> LLMRouter:
     providers: list[LLMProvider] = []
     for name in settings.provider_order:
@@ -174,7 +179,7 @@ def build_router(settings: Settings) -> LLMRouter:
             )
         elif name == "groq" and settings.groq_api_key:
             providers.append(GroqProvider(settings.groq_api_key, settings.groq_model, settings.llm_timeout_seconds))
-        elif name == "freellm" and settings.freellm_api_key and settings.app_env == "development":
+        elif name == "freellm" and settings.freellm_api_key and freellm_allowed(settings):
             providers.append(
                 FreeLLMProvider(
                     settings.freellm_api_key,
