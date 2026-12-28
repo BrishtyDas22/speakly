@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Speaking Practice Demo</title>
+    <style>
+      /* layout: one column, two cards (read aloud, wording check); colour only for meaning */
+      :root {
+        --bg: #f4f6f8;
+        --card: #fff;
+        --ink: #17212b;
+        --quiet: #5b6875;
+        --line: #d5dce3;
+        --accent: #1d5fd1;
+        --accentbg: #e5eefc;
+        --good: #0f7b6c;
+        --goodbg: #d9f2ec;
+        --fair: #9a5b00;
+        --fairbg: #fdefd3;
+        --low: #a63232;
+        --lowbg: #fbe3e3;
+        --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #11161c;
+          --card: #1a222b;
+          --ink: #e8edf2;
+          --quiet: #a9b6c2;
+          --line: #33404d;
+          --accent: #7aa7f5;
+          --accentbg: #1d2d4a;
+          --good: #55c7b3;
+          --goodbg: #123b35;
+          --fair: #e8b45a;
+          --fairbg: #43320f;
+          --low: #f08c8c;
+          --lowbg: #451f1f;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #11161c;
+        --card: #1a222b;
+        --ink: #e8edf2;
+        --quiet: #a9b6c2;
+        --line: #33404d;
+        --accent: #7aa7f5;
+        --accentbg: #1d2d4a;
+        --good: #55c7b3;
+        --goodbg: #123b35;
+        --fair: #e8b45a;
+        --fairbg: #43320f;
+        --low: #f08c8c;
+        --lowbg: #451f1f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 15px/1.5 var(--font);
+      }
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 24px 16px 56px;
+        display: grid;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      h3 {
+        font-size: 14px;
+        margin: 16px 0 6px;
+        color: var(--quiet);
+        font-weight: 600;
+      }
+      p {
+        margin: 4px 0;
+        color: var(--quiet);
+      }
+      .note {
+        background: var(--fairbg);
+        color: var(--ink);
+        border-left: 4px solid var(--fair);
+        padding: 10px 12px;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin: 10px 0;
+      }
+      select,
+      textarea,
+      button {
+        font: inherit;
+        color: var(--ink);
+      }
+      select,
+      textarea {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 96px;
+        resize: vertical;
+      }
+      button {
+        background: var(--accent);
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 9px 16px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) button {
+          color: #0b1220;
+        }
+      }
+      button.alt {
+        background: transparent;
+        color: var(--accent);
+        border: 1px solid var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .target {
+        font-size: 20px;
+        font-weight: 600;
+        margin: 6px 0;
+      }
+      .status {
+        min-height: 22px;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .status.err {
+        color: var(--low);
+      }
+      .rec {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--low);
+        margin-right: 6px;
+        animation: pulse 1s infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .rec {
+          animation: none;
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      .meters {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .meter {
+        background: var(--bg);
+        border-radius: 8px;
+        padding: 10px;
+      }
+      .meter b {
+        font-size: 22px;
+        display: block;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar {
+        height: 6px;
+        background: var(--line);
+        border-radius: 3px;
+        margin-top: 6px;
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+      .words {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      .word {
+        border-radius: 8px;
+        padding: 6px 10px;
+        border: 1px solid;
+        font-weight: 600;
+      }
+      .word small {
+        display: block;
+        font-weight: 400;
+        font-size: 12px;
+      }
+      .good {
+        background: var(--goodbg);
+        border-color: var(--good);
+      }
+      .fair {
+        background: var(--fairbg);
+        border-color: var(--fair);
+      }
+      .low {
+        background: var(--lowbg);
+        border-color: var(--low);
+      }
+      ul {
+        margin: 6px 0;
+        padding-left: 20px;
+      }
+      li {
+        margin: 3px 0;
+      }
+      .sent {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        margin: 4px 0;
+      }
+      .sent b {
+        min-width: 44px;
+        font-variant-numeric: tabular-nums;
+      }
+      .pill {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 1px 9px;
+        font-size: 12.5px;
+        border: 1px solid var(--line);
+        margin-right: 4px;
+      }
+      .small {
+        font-size: 13px;
+        color: var(--quiet);
+      }
+      .unreliable .meters,
+      .unreliable .words {
+        opacity: 0.45;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Speaking practice demo</h1>
+        <p>Runs on this computer only. Nothing is sent anywhere.</p>
+      </header>
+      <div class="note">
+        <b>Experimental.</b> These scores were tested on public recordings, not on our own speakers, and sound-level
+        hints often miss or over-flag. Do not use them to judge people.
+      </div>
+
+      <section class="card" aria-labelledby="h-read">
+        <h2 id="h-read">1. Read aloud</h2>
+        <p>Pick a sentence, record yourself reading it, and get scores for the sentence, each word and the sounds.</p>
+        <div class="row">
+          <label for="sentence">Sentence</label>
+          <select id="sentence"></select>
+        </div>
+        <div class="target" id="target"></div>
+        <div class="row">
+          <button id="record">Start recording</button>
+          <label class="alt small" for="file">or use a file:</label>
+          <input type="file" id="file" accept="audio/*" />
+        </div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <div id="result" hidden>
+          <div class="note" id="mismatch" hidden>
+            <b>This does not sound like the sentence.</b> It may be a different sentence, silence or noise, so the
+            scores below are not meaningful. Try again.
+          </div>
+          <div class="meters" id="meters"></div>
+          <h3>Words (tap or hover for sounds)</h3>
+          <div class="words" id="words"></div>
+          <div id="sounds" class="small"></div>
+          <p class="small" id="timing"></p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-word">
+        <h2 id="h-word">2. Wording check</h2>
+        <p>
+          Type or paste what you would say. We check how polite it sounds and suggest softer wording. This looks at
+          words only, not tone of voice.
+        </p>
+        <div class="row">
+          <label for="listener">Speaking to</label>
+          <select id="listener"></select>
+        </div>
+        <textarea id="text" aria-label="What you would say">Send me the file. We gonna finish it tomorrow.</textarea>
+        <div class="row"><button id="check">Check wording</button></div>
+        <div class="status" id="wstatus" role="status" aria-live="polite"></div>
+        <div id="wresult" hidden></div>
+      </section>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const LABEL = { client: "a client", manager: "a manager", colleague: "a colleague", friend: "a friend" };
+      let recorder = null,
+        chunks = [],
+        stream = null;
+
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      }
+      function setStatus(node, text, isError) {
+        node.textContent = text;
+        node.className = "status" + (isError ? " err" : "");
+      }
+
+      async function init() {
+        try {
+          const info = await (await fetch("/api/health")).json();
+          for (const s of info.sentences) {
+            const o = el("option", "", s);
+            o.value = s;
+            $("sentence").append(o);
+          }
+          for (const l of info.listeners) {
+            const o = el("option", "", LABEL[l] || l);
+            o.value = l;
+            $("listener").append(o);
+          }
+          $("listener").value = "client";
+          $("target").textContent = $("sentence").value;
+        } catch (e) {
+          setStatus($("status"), "The demo server is not running. Start it, then reload.", true);
+        }
+      }
+      $("sentence").addEventListener("change", () => {
+        $("target").textContent = $("sentence").value;
+        $("result").hidden = true;
+      });
+
+      /* ---- audio: any browser recording or file -> 16 kHz mono WAV ---- */
+      async function toWav(blob) {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+        ctx.close();
+        const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+        const src = offline.createBufferSource();
+        src.buffer = decoded;
+        src.connect(offline.destination);
+        src.start();
+        const samples = (await offline.startRendering()).getChannelData(0);
+        const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+        const w = (o, s) => [...s].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+        w(0, "RIFF");
+        view.setUint32(4, 36 + samples.length * 2, true);
+        w(8, "WAVEfmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, 16000, true);
+        view.setUint32(28, 32000, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        w(36, "data");
+        view.setUint32(40, samples.length * 2, true);
+        samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+        return new Blob([view], { type: "audio/wav" });
+      }
+
+      async function startRecording() {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (e) {
+          setStatus(
+            $("status"),
+            "The microphone is blocked. Allow it in the browser address bar, or use a file instead.",
+            true,
+          );
+          return;
+        }
+        chunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = (e) => chunks.push(e.data);
+        recorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          send(new Blob(chunks));
+        };
+        recorder.start();
+        $("record").textContent = "Stop and score";
+        $("status").className = "status";
+        $("status").textContent = "";
+        const dot = el("span", "rec");
+        $("status").append(dot, "Recording. Read the sentence, then press stop.");
+      }
+      $("record").addEventListener("click", () => {
+        if (recorder && recorder.state === "recording") {
+          recorder.stop();
+          $("record").disabled = true;
+        } else startRecording();
+      });
+      $("file").addEventListener("change", () => {
+        if ($("file").files[0]) send($("file").files[0]);
+      });
+
+      async function send(blob) {
+        $("result").hidden = true;
+        setStatus($("status"), "Scoring. This can take a few seconds.");
+        try {
+          const wav = await toWav(blob);
+          const res = await fetch("/api/pronunciation?text=" + encodeURIComponent($("sentence").value), {
+            method: "POST",
+            body: wav,
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Scoring failed.");
+          show(data);
+          setStatus($("status"), "");
+        } catch (e) {
+          setStatus($("status"), e.message || "Something went wrong.", true);
+        }
+        $("record").disabled = false;
+        $("record").textContent = "Record again";
+        $("file").value = "";
+      }
+
+      const band = (v) => (v >= 85 ? "good" : v >= 60 ? "fair" : "low");
+      function show(d) {
+        $("meters").replaceChildren();
+        $("mismatch").hidden = d.sentence_match >= 0.5; // cut-off picked from a handful of test clips
+        $("words")
+          .closest("#result")
+          .classList.toggle("unreliable", d.sentence_match < 0.5);
+        const names = { total: "Overall", accuracy: "Accuracy", fluency: "Fluency", prosodic: "Intonation" };
+        for (const k of Object.keys(names)) {
+          const v = d.sentence_scores_0_100[k],
+            m = el("div", "meter");
+          const bar = el("div", "bar"),
+            fill = el("i");
+          fill.style.width = Math.max(0, Math.min(100, v)) + "%";
+          bar.append(fill);
+          m.append(el("span", "small", names[k]), el("b", "", String(Math.round(v))), bar);
+          $("meters").append(m);
+        }
+        $("words").replaceChildren();
+        $("sounds").replaceChildren();
+        d.words.forEach((w) => {
+          const chip = el("div", "word " + band(w.score_0_100), w.word);
+          chip.tabIndex = 0;
+          chip.append(el("small", "", String(Math.round(w.score_0_100))));
+          const detail = () => {
+            $("sounds").replaceChildren(
+              el("b", "", w.word + ": "),
+              document.createTextNode(
+                w.phones
+                  .map((p) => p.phone + " " + p.score_0_2.toFixed(2) + (p.possibly_wrong ? " (may need practice)" : ""))
+                  .join("   "),
+              ),
+            );
+          };
+          chip.addEventListener("click", detail);
+          chip.addEventListener("focus", detail);
+          chip.addEventListener("mouseenter", detail);
+          $("words").append(chip);
+        });
+        const flagged = d.words.flatMap((w) =>
+          w.phones.filter((p) => p.possibly_wrong).map((p) => w.word + " (" + p.phone + ")"),
+        );
+        $("sounds").append(
+          el(
+            "div",
+            "small",
+            flagged.length
+              ? "Sounds that may need practice: " + flagged.join(", ") + ". This is a hint and is often wrong."
+              : "No sound was flagged. That does not prove every sound was right.",
+          ),
+        );
+        $("timing").textContent =
+          "Recording " +
+          d.seconds_audio +
+          " s, scored in " +
+          d.seconds_taken +
+          " s. Word colours: green 85 and above, amber 60 to 84, red below 60 (demo bands).";
+        $("result").hidden = false;
+      }
+
+      /* ---- wording check ---- */
+      $("check").addEventListener("click", async () => {
+        $("wresult").hidden = true;
+        setStatus($("wstatus"), "Checking.");
+        try {
+          const res = await fetch("/api/wording", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: $("text").value, listener: $("listener").value }),
+          });
+          const d = await res.json();
+          if (!res.ok) throw new Error(d.error || "The check failed.");
+          showWording(d);
+          setStatus($("wstatus"), "");
+        } catch (e) {
+          setStatus($("wstatus"), e.message || "Something went wrong.", true);
+        }
+      });
+
+      function showWording(d) {
+        const box = $("wresult");
+        box.replaceChildren();
+        box.append(el("h3", "", "Politeness by sentence (higher is more polite)"));
+        d.sentences.forEach((s) => {
+          const row = el("div", "sent");
+          row.append(el("b", "", String(Math.round(s.score))), el("span", "", s.text));
+          box.append(row);
+        });
+        box.append(
+          el(
+            "p",
+            "small",
+            "This number ranks each sentence against written requests. It is not a grade. Average: " +
+              Math.round(d.average) +
+              ".",
+          ),
+        );
+        const list = (title, items, render) => {
+          if (!items.length) return;
+          box.append(el("h3", "", title));
+          const ul = el("ul");
+          items.forEach((i) => ul.append(render(i)));
+          box.append(ul);
+        };
+        list("Commands that could sound blunt to " + (LABEL[d.listener] || d.listener), d.direct_commands, (c) => {
+          const li = el("li");
+          li.append(
+            el("b", "", c.text),
+            document.createTextNode(
+              " → try: " + c.suggestion + (c.advice === "optional" ? " (optional with colleagues)" : ""),
+            ),
+          );
+          return li;
+        });
+        list("Informal words for a " + d.expected_register.toLowerCase() + " setting", d.informal_words, (w) => {
+          const li = el("li");
+          li.append(el("b", "", w.text), document.createTextNode(" → " + w.suggestion));
+          return li;
+        });
+        const marks = el("div");
+        marks.append(el("h3", "", "Polite phrases found"));
+        if (d.politeness_markers.length) d.politeness_markers.forEach((m) => marks.append(el("span", "pill", m)));
+        else marks.append(el("span", "small", 'None. Words like "please" or "could you" soften a request.'));
+        box.append(marks);
+        box.hidden = false;
+      }
+      init();
+    </script>
+  </body>
+</html>
