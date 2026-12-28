@@ -57,6 +57,8 @@ export class TopicService implements OnModuleInit {
           create: { id: r.id, ...data },
         });
       }),
+      // A remote database (staging) needs more than Prisma's 5 s default for all the topics.
+      { timeout: 60_000 },
     );
     return rows.length;
   }
