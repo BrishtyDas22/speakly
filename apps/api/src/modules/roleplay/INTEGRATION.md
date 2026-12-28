@@ -123,4 +123,4 @@ that question is shown as "not scored"), any other error fails that question onl
 ## 6. Things that must not change
 
 - Never log learner text (log ids and decisions only). Never commit API keys or `.env` files.
-- `dev-auth.guard.ts` is a stand-in for login and refuses to run in production. When real auth exists, swap the guard.
+- Every Role Play route needs a signed-in learner (`@RequireRole("user")`). Keep new routes in that controller.
