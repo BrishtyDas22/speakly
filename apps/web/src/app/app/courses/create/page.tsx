@@ -69,8 +69,18 @@ export default function CreateCoursePage() {
       <div className="mb-5 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="How to build the course">
         {(
           [
-            { id: "words", icon: LuBookOpen, title: "From my words", text: `Give ${AI_WORD_COUNT} words. The course uses exactly those.` },
-            { id: "library", icon: LuClapperboard, title: "From video lessons", text: "Articles or tenses, built from our video lessons." },
+            {
+              id: "words",
+              icon: LuBookOpen,
+              title: "From my words",
+              text: `Give ${AI_WORD_COUNT} words. The course uses exactly those.`,
+            },
+            {
+              id: "library",
+              icon: LuClapperboard,
+              title: "From video lessons",
+              text: "Articles or tenses, built from our video lessons.",
+            },
           ] as const
         ).map((m) => (
           <button
@@ -158,7 +168,9 @@ export default function CreateCoursePage() {
         )}
 
         <div className="mt-5 flex items-center justify-between gap-3">
-          <span className="text-[13px] text-ink-soft">{busy ? "The AI is writing your course. This can take up to a minute." : ""}</span>
+          <span className="text-[13px] text-ink-soft">
+            {busy ? "The AI is writing your course. This can take up to a minute." : ""}
+          </span>
           <Button onClick={create} disabled={!canSend} loading={busy}>
             <LuSparkles className="size-4" /> Create course
           </Button>

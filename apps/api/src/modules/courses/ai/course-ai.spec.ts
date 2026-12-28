@@ -12,7 +12,18 @@ import {
 import { CourseAiService } from "./course-ai.service";
 import type { JsonModel } from "./gemini-client";
 
-const TEN = ["airport", "passport", "luggage", "ticket", "journey", "destination", "delay", "reservation", "souvenir", "itinerary"];
+const TEN = [
+  "airport",
+  "passport",
+  "luggage",
+  "ticket",
+  "journey",
+  "destination",
+  "delay",
+  "reservation",
+  "souvenir",
+  "itinerary",
+];
 
 const lesson = (id: string, title: string): LessonDto => ({
   id,
@@ -94,7 +105,10 @@ describe("library plan (only existing lessons)", () => {
   const ids = lessons.map((l) => l.id);
 
   it("accepts known ids", () => {
-    expect(parseLibraryPlan({ name: "n", description: "d", lessonIds: ["a2", "a1"] }, ids)?.lessonIds).toEqual(["a2", "a1"]);
+    expect(parseLibraryPlan({ name: "n", description: "d", lessonIds: ["a2", "a1"] }, ids)?.lessonIds).toEqual([
+      "a2",
+      "a1",
+    ]);
   });
   it("rejects an invented lesson id", () => {
     expect(parseLibraryPlan({ name: "n", description: "d", lessonIds: ["a1", "zzz"] }, ids)).toBeNull();
@@ -178,7 +192,9 @@ describe("CourseAiService", () => {
 
   it("refuses wrong word counts before asking the AI", async () => {
     const m = model([goodWordsPlan(TEN)]);
-    await expect(new CourseAiService(courses, m).fromWords("u1", { words: TEN.slice(1) })).rejects.toThrow(BadRequestException);
+    await expect(new CourseAiService(courses, m).fromWords("u1", { words: TEN.slice(1) })).rejects.toThrow(
+      BadRequestException,
+    );
     expect(m.calls).toBe(0);
   });
 
@@ -186,7 +202,11 @@ describe("CourseAiService", () => {
     const ai = new CourseAiService(courses, model([{ name: "Present", description: "d", lessonIds: ["t1"] }]));
     await ai.fromLibrary("u1", { kind: "tense", topic: "present" });
     expect(created[0].lessons).toHaveLength(1);
-    expect(created[0].lessons[0]).toMatchObject({ title: "Simple Present", video: { youtubeId: "abcdefghijk" }, notes: "Notes for Simple Present" });
+    expect(created[0].lessons[0]).toMatchObject({
+      title: "Simple Present",
+      video: { youtubeId: "abcdefghijk" },
+      notes: "Notes for Simple Present",
+    });
     expect(created[0].lessons[0]).not.toHaveProperty("id");
   });
 

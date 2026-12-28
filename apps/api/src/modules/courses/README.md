@@ -5,20 +5,20 @@
 Courses and lessons that the admin creates; lesson videos. The responses use the same shapes as
 `Course`, `Lesson` and `Topic` in `apps/web/src/lib/types.ts`.
 
-| Method | Path                                              | What it does                                                                                    |
-| ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| GET    | `/admin/courses`                                  | All courses, each with how many learners it reaches                                             |
-| GET    | `/admin/courses/lessons`                          | Every lesson of every course (to compose a new course)                                          |
-| GET    | `/admin/courses/:id`                              | One course                                                                                      |
-| POST   | `/admin/courses`                                  | Create a course (`name`, `description`, `builtWith`, `lessons`)                                 |
-| PUT    | `/admin/courses/:id`                              | Save a course; lessons/topics that keep their id stay linked to reports                         |
-| DELETE | `/admin/courses/:id`                              | Delete a course                                                                                 |
-| POST   | `/admin/courses/:id/assign`                       | Add `userIds` / `teamIds`; returns `{ reached }`                                                |
-| GET    | `/users/:userId/courses`                          | Courses given to a learner (directly or via team), with progress                                |
-| GET    | `/users/:userId/courses/:courseId`                | One of those courses                                                                            |
-| GET    | `/users/:userId/lessons/:lessonId/video-progress` | How far the learner watched the lesson's current video                                          |
-| POST   | `/users/:userId/lessons/:lessonId/video-progress` | Save a player report `{ youtubeId, positionSec, durationSec, ended }`; returns the new progress |
-| POST   | `/users/:userId/courses/ai/words`                 | Learner gives exactly 10 words; the AI builds a course from exactly those words and assigns it to them |
+| Method | Path                                              | What it does                                                                                                   |
+| ------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/admin/courses`                                  | All courses, each with how many learners it reaches                                                            |
+| GET    | `/admin/courses/lessons`                          | Every lesson of every course (to compose a new course)                                                         |
+| GET    | `/admin/courses/:id`                              | One course                                                                                                     |
+| POST   | `/admin/courses`                                  | Create a course (`name`, `description`, `builtWith`, `lessons`)                                                |
+| PUT    | `/admin/courses/:id`                              | Save a course; lessons/topics that keep their id stay linked to reports                                        |
+| DELETE | `/admin/courses/:id`                              | Delete a course                                                                                                |
+| POST   | `/admin/courses/:id/assign`                       | Add `userIds` / `teamIds`; returns `{ reached }`                                                               |
+| GET    | `/users/:userId/courses`                          | Courses given to a learner (directly or via team), with progress                                               |
+| GET    | `/users/:userId/courses/:courseId`                | One of those courses                                                                                           |
+| GET    | `/users/:userId/lessons/:lessonId/video-progress` | How far the learner watched the lesson's current video                                                         |
+| POST   | `/users/:userId/lessons/:lessonId/video-progress` | Save a player report `{ youtubeId, positionSec, durationSec, ended }`; returns the new progress                |
+| POST   | `/users/:userId/courses/ai/words`                 | Learner gives exactly 10 words; the AI builds a course from exactly those words and assigns it to them         |
 | POST   | `/users/:userId/courses/ai/library`               | Learner sends `{ kind: "article" \| "tense", topic? }`; the AI builds a course from the existing video lessons |
 
 Notes:

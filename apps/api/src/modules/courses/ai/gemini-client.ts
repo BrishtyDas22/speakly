@@ -51,7 +51,9 @@ export class GeminiClient implements JsonModel {
     }
     if (!res) {
       throw new ServiceUnavailableException(
-        lastStatus ? `The course AI is unavailable right now (status ${lastStatus}).` : "The course AI did not answer in time. Please try again.",
+        lastStatus
+          ? `The course AI is unavailable right now (status ${lastStatus}).`
+          : "The course AI did not answer in time. Please try again.",
       );
     }
 

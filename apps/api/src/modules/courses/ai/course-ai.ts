@@ -25,7 +25,9 @@ export function cleanWords(input: unknown): string[] {
     words.push(word);
   }
   if (words.length !== AI_RULES.words.exactCount)
-    throw new BadRequestException(`Give exactly ${AI_RULES.words.exactCount} different words (you gave ${words.length}).`);
+    throw new BadRequestException(
+      `Give exactly ${AI_RULES.words.exactCount} different words (you gave ${words.length}).`,
+    );
   return words;
 }
 
@@ -57,7 +59,8 @@ export const WORDS_SCHEMA = {
   required: ["name", "description", "lessons"],
 };
 
-const text = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+const text = (v: unknown, max: number): string | null =>
+  typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 
 /**
  * Check the AI's course plan against the rule "exactly the learner's words". Every word appears once,
@@ -181,7 +184,10 @@ export function parseLibraryPlan(raw: unknown, offeredIds: string[]): LibraryPla
 
 /** Used when the AI cannot give a valid plan: the lessons whose title fits the topic, else the first few. */
 export function fallbackLibraryPlan(kind: LibraryKind, topic: string, lessons: LessonDto[]): LibraryPlan {
-  const terms = topic.toLowerCase().split(" ").filter((t) => t.length > 2);
+  const terms = topic
+    .toLowerCase()
+    .split(" ")
+    .filter((t) => t.length > 2);
   const fitting = terms.length ? lessons.filter((l) => terms.some((t) => l.title.toLowerCase().includes(t))) : [];
   const chosen = (fitting.length ? fitting : lessons).slice(0, 5);
   const label = AI_RULES.library.kinds[kind].label;
