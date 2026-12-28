@@ -16,7 +16,7 @@ politeness, fluency, vocabulary, pronunciation and voice tone. A local FastAPI s
 | `politeness/`, `language_feedback/` | Politeness, direct commands, informal words                                                                                |
 | `tone/`                             | Calm or energetic voice (experimental)                                                                                     |
 | `tools/`                            | `download_models.py`, `check_setup.py`                                                                                     |
-| `tests/`                            | `python -m pytest tests` (98 tests)                                                                                        |
+| `tests/`                            | `python -m pytest tests`                                                                                                   |
 
 ## Routes used by Role Play
 
@@ -26,7 +26,8 @@ politeness, fluency, vocabulary, pronunciation and voice tone. A local FastAPI s
 | `POST /api/turn`       | JSON `{ question, answer, listener, hint }`    | grammar, relevance, wording, fluency_hints, vocabulary |
 | `POST /api/speech`     | WAV bytes, header `X-Transcript` (URL-encoded) | pronunciation score, flagged words, voice tone         |
 
-`/api/gate`, `/api/pronunciation`, `/api/wording` and `/api/save` are only for the demo pages.
+`/api/gate`, `/api/pronunciation`, `/api/wording` and `/api/save` are only for the demo pages; `/api/save` works only with
+`SAVE_RECORDINGS=1`.
 
 ## Models
 
