@@ -5,7 +5,7 @@ import pytest
 
 from app.roleplay.config import Settings
 from app.roleplay.llm import providers
-from app.roleplay.llm.providers import FreeLLMProvider, ProviderError, build_router
+from app.roleplay.llm.providers import FreeLLMProvider, ProviderError, build_router, freellm_allowed
 
 
 def _patch_client(monkeypatch, handler):
@@ -55,3 +55,11 @@ def test_build_router_uses_freellm_only_with_key_and_order():
 def test_build_router_skips_freellm_outside_development(env):
     settings = Settings(provider_order=("freellm",), freellm_api_key="k", app_env=env)
     assert build_router(settings).providers == []
+
+
+def test_freellm_envs_lets_the_team_allow_staging_but_never_production():
+    listed = ("development", "staging", "production")
+    assert freellm_allowed(Settings(app_env="staging", freellm_envs=listed))
+    assert not freellm_allowed(Settings(app_env="staging"))  # default list is development only
+    assert not freellm_allowed(Settings(app_env="production", freellm_envs=listed))
+    assert not freellm_allowed(Settings(app_env="", freellm_envs=listed))
