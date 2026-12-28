@@ -60,3 +60,23 @@ it("answers 404 for an unknown user, the admin, or someone else's report", async
     expect.objectContaining({ where: { id: "r1", userId: "u1", user: { role: "user" } } }),
   );
 });
+
+describe("Role Play report for the admin", () => {
+  const sessions = (row: object | null) =>
+    new UsersService({
+      roleplaySession: { findFirst: jest.fn(() => Promise.resolve(row)) },
+    } as unknown as PrismaService);
+
+  it("answers 404 for a session that is not this learner's", async () => {
+    await expect(sessions(null).roleplayResult("u1", "s9")).rejects.toThrow(failsWith(404));
+  });
+
+  it("returns the stored report, or PENDING while it is not built", async () => {
+    const ready = await sessions({ status: "report_ready", report: { overall: 90 } }).roleplayResult("u1", "s1");
+    expect(ready).toMatchObject({ status: "READY", report: { overall: 90 } });
+    const partial = await sessions({ status: "report_partial", report: { overall: 70 } }).roleplayResult("u1", "s1");
+    expect(partial.status).toBe("PARTIAL");
+    const waiting = await sessions({ status: "assessing", report: null }).roleplayResult("u1", "s1");
+    expect(waiting).toMatchObject({ status: "PENDING" });
+  });
+});
