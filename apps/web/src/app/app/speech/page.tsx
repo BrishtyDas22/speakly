@@ -27,7 +27,9 @@ import { useCurrentUser } from "@/lib/auth";
 import { useQuery, useSearchParam } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
+import { courseApi, COURSES_API_REAL } from "@/lib/courses-api";
 import { speechApi } from "@/lib/mock/api";
+import { SPEECH_ASSESSMENT_REAL, startSpeechAssessment } from "@/lib/speech-assessment";
 import type { Recording } from "@/lib/types";
 
 interface ActiveTopic {
@@ -39,6 +41,15 @@ interface ActiveTopic {
 }
 
 type Phase = "pick" | "loading" | "topic" | "analyzing" | "failed" | "loadError";
+
+/** A course topic's title and questions. With the real courses API the browser's demo data may not have it. */
+async function courseTopic(userId: string, courseId: string, topicId: string) {
+  if (!COURSES_API_REAL) return speechApi.courseTopic(courseId, topicId);
+  const course = await courseApi.detail(userId, courseId);
+  const topic = course.lessons.flatMap((l) => l.topics).find((t) => t.id === topicId);
+  if (!topic) throw new Error("This course topic could not be found.");
+  return { topic: topic.title, questions: topic.questions, courseName: course.name };
+}
 
 export default function SpeechAnalyzerPage() {
   const user = useCurrentUser();
@@ -61,7 +72,7 @@ export default function SpeechAnalyzerPage() {
     try {
       const t =
         courseId && topicId
-          ? { ...(await speechApi.courseTopic(courseId, topicId)), courseId, topicId }
+          ? { ...(await courseTopic(user.id, courseId, topicId)), courseId, topicId }
           : pickedId
             ? await speechApi.topic(pickedId)
             : await speechApi.randomTopic(active?.topic);
@@ -91,6 +102,8 @@ export default function SpeechAnalyzerPage() {
         courseId: active.courseId,
         topicId: active.topicId,
       });
+      // Real scores from the recording, filled in on the report page when ready.
+      if (SPEECH_ASSESSMENT_REAL) await startSpeechAssessment(report.id, recording, active.topic, active.questions);
       router.push(`/app/report/${report.id}?new=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Analysis failed.");

@@ -7,8 +7,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Monorepo: trace files from the repo root, not only apps/web.
   outputFileTracingRoot: path.join(__dirname, "../../"),
-  // The course AI (Create my course) can take over 30 seconds, the default proxy limit.
-  experimental: { proxyTimeout: 120_000 },
+  // The course AI and speech scoring can take longer than 30 seconds, the default proxy limit.
+  // Scoring takes about twice as long as the recording (up to 2 minutes).
+  experimental: { proxyTimeout: 600_000 },
   // Role Play: the browser reaches the Role Play backend through this proxy.
   async rewrites() {
     const api = process.env.ROLEPLAY_API_URL ?? "http://127.0.0.1:4000";
@@ -17,6 +18,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/rp-api/:path*", destination: `${api}/roleplay/:path*` },
       { source: "/api/auth/:path*", destination: `${auth}/auth/:path*` },
+      { source: "/api/speech-assessment", destination: `${auth}/speech-assessment` },
       // Courses: admin routes and the learner's own routes (both need a login).
       { source: "/api/admin/courses/:path*", destination: `${auth}/admin/courses/:path*` },
       { source: "/api/users/:userId/courses/:path*", destination: `${auth}/users/:userId/courses/:path*` },
