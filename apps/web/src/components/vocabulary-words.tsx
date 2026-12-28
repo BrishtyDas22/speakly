@@ -77,13 +77,17 @@ export function VocabularyWords({ chatId, words, audio }: { chatId: string; word
               <ul className="mt-1 space-y-1">
                 {w.alternatives.map((a) => (
                   <li key={a.word}>
-                    <button
-                      type="button"
-                      data-word={a.word}
-                      className="font-semibold text-emerald-800 underline decoration-dotted underline-offset-2"
-                    >
-                      {a.word}
-                    </button>
+                    {audio ? (
+                      <button
+                        type="button"
+                        data-word={a.word}
+                        className="font-semibold text-emerald-800 underline decoration-dotted underline-offset-2"
+                      >
+                        {a.word}
+                      </button>
+                    ) : (
+                      <span className="font-semibold text-emerald-800">{a.word}</span>
+                    )}
                     {a.example && <span className="text-ink-soft"> – {a.example}</span>}
                   </li>
                 ))}
