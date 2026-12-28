@@ -1,4 +1,6 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { allowAttempt } from "../../auth/rate-limit";
+import { PrismaService } from "../../../prisma/prisma.service";
 import type { CourseDto, LessonDto } from "../course-shapes";
 import { CoursesService } from "../courses.service";
 import { AI_RULES, systemInstruction } from "./ai-rules";
@@ -25,6 +27,7 @@ const TRIES = 2;
 export class CourseAiService {
   constructor(
     private readonly courses: CoursesService,
+    private readonly db: PrismaService,
     @Inject(JSON_MODEL) private readonly model: JsonModel,
   ) {}
 
@@ -33,6 +36,7 @@ export class CourseAiService {
     const words = cleanWords((body as { words?: unknown } | null)?.words);
     const prompt = `The learner's ${words.length} words (use each exactly once):\n${words.map((w) => `- ${w}`).join("\n")}`;
 
+    await this.allow(userId);
     let plan: WordsPlan | null = null;
     for (let i = 0; i < TRIES && !plan; i++) {
       plan = parseWordsPlan(await this.model.generateJson(systemInstruction("words"), prompt, WORDS_SCHEMA), words);
@@ -52,6 +56,7 @@ export class CourseAiService {
     const list = lessons.map((l) => `${l.id}: ${l.title} - ${(l.notes ?? "").slice(0, 100).replace(/\s+/g, " ")}`);
     const prompt = `Learner wants a course about ${AI_RULES.library.kinds[kind].label}${topic ? `, about: "${topic}"` : ""}.\nLessons you may choose from:\n${list.join("\n")}`;
 
+    await this.allow(userId);
     let plan: LibraryPlan | null = null;
     const ids = lessons.map((l) => l.id);
     for (let i = 0; i < TRIES && !plan; i++) {
@@ -60,8 +65,19 @@ export class CourseAiService {
     return this.save(userId, libraryCourseInput(plan ?? fallbackLibraryPlan(kind, topic, lessons), lessons));
   }
 
+  /** One try can cost up to 4 Gemini requests, so a learner gets a few per hour. Checked after the request itself is valid. */
+  private async allow(userId: string): Promise<void> {
+    const { coursesPerWindow, windowMinutes } = AI_RULES.limits;
+    if (!(await allowAttempt(this.db, [`ai-course:${userId}`], coursesPerWindow, windowMinutes))) {
+      throw new HttpException(
+        `You can create ${coursesPerWindow} AI courses per hour. Please try again a little later.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
   private async save(userId: string, input: Parameters<CoursesService["create"]>[0]): Promise<CourseDto> {
-    const course = await this.courses.create(input);
+    const course = await this.courses.create(input, userId);
     await this.courses.assign(course.id, [userId], []);
     return { ...course, assignedUserIds: [userId] };
   }

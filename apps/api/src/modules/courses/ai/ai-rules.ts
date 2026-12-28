@@ -35,6 +35,11 @@ export const AI_RULES = {
       "Give the course a short name and a one-sentence description.",
     ],
   },
+  /** How often one learner may ask. Every try can cost up to 4 Gemini requests, so this protects the shared free quota. */
+  limits: {
+    coursesPerWindow: 5,
+    windowMinutes: 60,
+  },
   common: [
     "Answer only in the JSON format you are asked for.",
     "Do not include personal data, links or unsafe content.",

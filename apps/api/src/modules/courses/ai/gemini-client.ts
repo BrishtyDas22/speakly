@@ -10,6 +10,8 @@ export const JSON_MODEL = Symbol("JSON_MODEL");
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 // Tried in this order. GEMINI_MODEL (if set) goes first. A model that is retired (404), busy (503) or out of quota (429) is skipped.
 const DEFAULT_MODELS = ["gemini-3.5-flash", "gemini-3.1-flash-lite"];
+// One try can ask up to 2 models, and the service tries twice: 4 x 20 s = 80 s at worst, under the 120 s web proxy limit.
+const CALL_TIMEOUT_MS = 20_000;
 const SKIP_STATUS = new Set([404, 429, 500, 502, 503, 504]);
 
 /**
@@ -37,7 +39,7 @@ export class GeminiClient implements JsonModel {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": key },
           body,
-          signal: AbortSignal.timeout(30_000),
+          signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
         });
       } catch {
         res = null; // timed out or no network: try the next model

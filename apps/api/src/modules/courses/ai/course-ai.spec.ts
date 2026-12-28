@@ -1,6 +1,8 @@
 import { BadRequestException } from "@nestjs/common";
+import type { PrismaService } from "../../../prisma/prisma.service";
 import type { CourseDto, CourseInput, LessonDto } from "../course-shapes";
 import type { CoursesService } from "../courses.service";
+import { AI_RULES } from "./ai-rules";
 import {
   cleanWords,
   fallbackLibraryPlan,
@@ -130,7 +132,10 @@ describe("library plan (only existing lessons)", () => {
 
 describe("CourseAiService", () => {
   const created: CourseInput[] = [];
+  const createdBy: (string | undefined)[] = [];
   const assigned: [string, string[]][] = [];
+  /** Fake database: only the rate-limit counter is used. `count` is how many tries the learner has made after this one. */
+  const db = (count = 1) => ({ $queryRaw: () => Promise.resolve([{ count }]) }) as unknown as PrismaService;
   const library = [
     { courseId: "g-articles", courseName: "Grammar: Articles", lesson: lesson("a1", "A or An") },
     { courseId: "g-articles", courseName: "Grammar: Articles", lesson: lesson("a2", "The Definite Article") },
@@ -139,8 +144,9 @@ describe("CourseAiService", () => {
   ];
   const courses = {
     lessonLibrary: () => Promise.resolve(library),
-    create: (input: CourseInput) => {
+    create: (input: CourseInput, by?: string) => {
       created.push(input);
+      createdBy.push(by);
       return Promise.resolve({ id: "new-course", name: input.name, assignedUserIds: [] } as unknown as CourseDto);
     },
     assign: (id: string, userIds: string[]) => {
@@ -161,11 +167,12 @@ describe("CourseAiService", () => {
   };
   beforeEach(() => {
     created.length = 0;
+    createdBy.length = 0;
     assigned.length = 0;
   });
 
   it("builds a course from exactly the learner's words and gives it to that learner", async () => {
-    const ai = new CourseAiService(courses, model([goodWordsPlan(TEN)]));
+    const ai = new CourseAiService(courses, db(), model([goodWordsPlan(TEN)]));
     const course = await ai.fromWords("u1", { words: TEN });
     expect(created[0].builtWith).toBe("ai");
     expect(created[0].lessons.flatMap((l) => l.words ?? []).sort()).toEqual([...TEN].sort());
@@ -177,7 +184,7 @@ describe("CourseAiService", () => {
     const bad = goodWordsPlan(TEN);
     bad.lessons[1].words.pop();
     const m = model([bad, goodWordsPlan(TEN)]);
-    await new CourseAiService(courses, m).fromWords("u1", { words: TEN });
+    await new CourseAiService(courses, db(), m).fromWords("u1", { words: TEN });
     expect(m.calls).toBe(2);
     expect(created[0].lessons.flatMap((l) => l.words ?? [])).toHaveLength(10);
   });
@@ -185,21 +192,21 @@ describe("CourseAiService", () => {
   it("falls back to one lesson with the 10 words when the AI keeps breaking the rule", async () => {
     const bad = goodWordsPlan(TEN);
     bad.lessons[0].words.push("visa");
-    await new CourseAiService(courses, model([bad])).fromWords("u1", { words: TEN });
+    await new CourseAiService(courses, db(), model([bad])).fromWords("u1", { words: TEN });
     expect(created[0].lessons).toHaveLength(1);
     expect(created[0].lessons[0].words).toEqual(TEN);
   });
 
   it("refuses wrong word counts before asking the AI", async () => {
     const m = model([goodWordsPlan(TEN)]);
-    await expect(new CourseAiService(courses, m).fromWords("u1", { words: TEN.slice(1) })).rejects.toThrow(
+    await expect(new CourseAiService(courses, db(), m).fromWords("u1", { words: TEN.slice(1) })).rejects.toThrow(
       BadRequestException,
     );
     expect(m.calls).toBe(0);
   });
 
   it("builds a tense course only from tense lessons, copying their video and notes", async () => {
-    const ai = new CourseAiService(courses, model([{ name: "Present", description: "d", lessonIds: ["t1"] }]));
+    const ai = new CourseAiService(courses, db(), model([{ name: "Present", description: "d", lessonIds: ["t1"] }]));
     await ai.fromLibrary("u1", { kind: "tense", topic: "present" });
     expect(created[0].lessons).toHaveLength(1);
     expect(created[0].lessons[0]).toMatchObject({
@@ -211,8 +218,40 @@ describe("CourseAiService", () => {
   });
 
   it("ignores a lesson id from another course (a pronoun lesson in an article course)", async () => {
-    const ai = new CourseAiService(courses, model([{ name: "n", description: "d", lessonIds: ["a1", "p1"] }]));
+    const ai = new CourseAiService(courses, db(), model([{ name: "n", description: "d", lessonIds: ["a1", "p1"] }]));
     await ai.fromLibrary("u1", { kind: "article" });
     expect(created[0].lessons.map((l) => l.title)).toEqual(["A or An", "The Definite Article"]);
+  });
+
+  it("saves the course as made by the learner, so it stays out of the admin list", async () => {
+    await new CourseAiService(courses, db(), model([goodWordsPlan(TEN)])).fromWords("u1", { words: TEN });
+    expect(createdBy).toEqual(["u1"]);
+  });
+
+  it("allows the 5th try in an hour and refuses the 6th before asking the AI", async () => {
+    const m = model([goodWordsPlan(TEN)]);
+    await new CourseAiService(courses, db(AI_RULES.limits.coursesPerWindow), m).fromWords("u1", { words: TEN });
+    expect(m.calls).toBe(1);
+
+    const blocked = model([goodWordsPlan(TEN)]);
+    const ai = new CourseAiService(courses, db(AI_RULES.limits.coursesPerWindow + 1), blocked);
+    await expect(ai.fromWords("u1", { words: TEN })).rejects.toMatchObject({ status: 429 });
+    await expect(ai.fromLibrary("u1", { kind: "tense" })).rejects.toMatchObject({ status: 429 });
+    expect(blocked.calls).toBe(0);
+    expect(created).toHaveLength(1);
+  });
+
+  it("does not count a wrong request against the limit", async () => {
+    let counted = 0;
+    const counting = {
+      $queryRaw: () => {
+        counted += 1;
+        return Promise.resolve([{ count: 1 }]);
+      },
+    } as unknown as PrismaService;
+    const ai = new CourseAiService(courses, counting, model([goodWordsPlan(TEN)]));
+    await expect(ai.fromWords("u1", { words: TEN.slice(1) })).rejects.toThrow(BadRequestException);
+    await expect(ai.fromLibrary("u1", { kind: "noun" })).rejects.toThrow(BadRequestException);
+    expect(counted).toBe(0);
   });
 });
