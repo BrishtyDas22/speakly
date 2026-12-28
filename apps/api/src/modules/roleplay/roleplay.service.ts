@@ -4,6 +4,7 @@ import { AssessmentQueue } from "./assessment/assessment.queue";
 import { AudioService, type UploadedAudio } from "./audio.service";
 import { EngineClient, EngineUnavailableError } from "./engine.client";
 import {
+  asksToEnd,
   CHECKPOINT_RETRY_TEXT,
   CHECKPOINT_TEXT,
   classifyCheckpoint,
@@ -13,6 +14,8 @@ import {
   stageFor,
   typeFor,
   type CheckpointChoice,
+  MAX_END_REQUEST_WORDS,
+  wordCount,
 } from "./flow";
 import { PrismaService } from "./prisma.service";
 import { ReportService } from "./report.service";
@@ -233,6 +236,8 @@ export class RoleplayService {
         progress,
       };
     }
+    // in the background: the page does not wait for the model
+    void this.reports.refill(id).catch(() => this.log.warn("could not fill in the missing report text"));
     return {
       status: session.status === "report_partial" ? ("PARTIAL" as const) : ("READY" as const),
       sessionStatus: session.status,
@@ -453,7 +458,33 @@ export class RoleplayService {
       throw new RoleplayException("WRONG_ATTEMPT", `Expected attempt ${attemptNo}.`, HttpStatus.CONFLICT);
     }
 
-    const transcript = body.transcript.trim();
+    // Our own model hears the answer far better than the browser does; the browser's text is the fallback.
+    const heard = cfg.liveStt && file ? await this.engine.transcribe(file.buffer) : null;
+    const transcript = heard ?? body.transcript.trim();
+
+    // At any question the learner can say they want to finish. That is not an answer to score.
+    const isBonus = turn.position > session.totalTurns;
+    if ((isBonus || wordCount(transcript) <= MAX_END_REQUEST_WORDS) && asksToEnd(transcript)) {
+      if (session.turnsCompleted > 0) await this.finishSession(sessionId);
+      // nothing answered yet: there is nothing to report on
+      else await this.prisma.roleplaySession.update({ where: { id: sessionId }, data: { status: "abandoned" } });
+      return {
+        status: "COMPLETED",
+        decision: "COMPLETE",
+        turnsCompleted: session.turnsCompleted,
+        totalTurns: session.totalTurns,
+        reaction: "",
+        debug: {
+          quality: "ok",
+          durationOk: true,
+          hasReason: false,
+          provider: "end request",
+          fallback: false,
+          durationS: Math.round(body.durationMs / 100) / 10,
+          transcript,
+        },
+      };
+    }
     const audioKey = file ? await this.audio.save(sessionId, turn.position, attemptNo, file) : null;
     const measured = audioKey ? await this.audio.measureSeconds(audioKey) : null;
     const clientS = Math.max(0, body.durationMs / 1000);
@@ -573,7 +604,15 @@ export class RoleplayService {
         },
       });
 
-      const debug = { quality, durationOk, hasReason, provider, fallback, durationS: Math.round(durationS * 10) / 10 };
+      const debug = {
+        quality,
+        durationOk,
+        hasReason,
+        provider,
+        fallback,
+        durationS: Math.round(durationS * 10) / 10,
+        ...(heard ? { transcript: heard } : {}),
+      };
       let out: AnswerResponse;
 
       if (decision === "nudge") {

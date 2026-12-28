@@ -54,7 +54,12 @@ function setup(opts: {
   const prisma = {
     ...tx,
     roleplayAttempt: { ...tx.roleplayAttempt, count: jest.fn().mockResolvedValue(opts.recentAnswers ?? 0) },
-    roleplaySession: { ...tx.roleplaySession, findFirst: jest.fn().mockResolvedValue(session), count: jest.fn() },
+    roleplaySession: {
+      ...tx.roleplaySession,
+      findFirst: jest.fn().mockResolvedValue(session),
+      count: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const engine = {
@@ -79,11 +84,11 @@ function setup(opts: {
     queue as never,
     reports as never,
   );
-  const answer = (attempt = nudgesUsed + 1) =>
+  const answer = (attempt = nudgesUsed + 1, transcript = LONG_ANSWER) =>
     service.answer("u1", "s1", {
       position: opts.position,
       attempt,
-      transcript: LONG_ANSWER,
+      transcript,
       durationMs: 30000,
     });
   return { service, prisma, tx, engine, queue, answer };
@@ -133,6 +138,38 @@ describe("RoleplayService: the flow limits do not trust the LLM", () => {
     const created = firstArg<{ data: { stage: string; questionType: string } }>(tx.roleplayTurn.create);
     expect(created.data.stage).toBe("extra");
     expect(created.data.questionType).toBe("short");
+  });
+
+  it("ends the chat when a bonus answer only asks to finish, without scoring it", async () => {
+    const { answer, tx, queue } = setup({ position: 7, engine: { decision: "next" } });
+    const res = await answer(1, "And please, uh, let's stop here for now. Thank you very much.");
+    expect(res.status).toBe("COMPLETED");
+    expect(res.decision).toBe("COMPLETE");
+    expect(tx.roleplayTurn.create).not.toHaveBeenCalled();
+    expect(tx.roleplayAssessmentJob.create).not.toHaveBeenCalled();
+    expect(queue.kick).toHaveBeenCalled();
+  });
+
+  it("ends the chat during the main questions too", async () => {
+    const { answer, tx, queue } = setup({ position: 3, engine: {} });
+    const res = await answer(1, "Please stop here for now.");
+    expect(res.status).toBe("COMPLETED");
+    expect(tx.roleplayAssessmentJob.create).not.toHaveBeenCalled();
+    expect(queue.kick).toHaveBeenCalled();
+  });
+
+  it("drops a chat ended before anything was answered, as there is nothing to report", async () => {
+    const { answer, tx, queue } = setup({ position: 1, engine: {} });
+    expect((await answer(1, "End chat.")).status).toBe("COMPLETED");
+    expect(tx.roleplaySession.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "abandoned" } }));
+    expect(queue.kick).not.toHaveBeenCalled();
+  });
+
+  it("treats a long main answer that mentions stopping as an answer", async () => {
+    const { answer, tx } = setup({ position: 3, engine: {} });
+    const res = await answer(1, `${LONG_ANSWER} ${LONG_ANSWER} We can stop.`);
+    expect(res.status).toBe("ACTIVE");
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalled();
   });
 
   it("ends the chat when the bonus-question cap is reached", async () => {

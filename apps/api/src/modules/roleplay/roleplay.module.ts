@@ -11,6 +11,8 @@ import { ReportService } from "./report.service";
 import { roleplayConfig } from "./roleplay.config";
 import { RoleplayController } from "./roleplay.controller";
 import { RoleplayService } from "./roleplay.service";
+import { WordService } from "./word.service";
+import { RetryService } from "./retry.service";
 import { TopicService } from "./topic.service";
 
 @Module({
@@ -24,6 +26,8 @@ import { TopicService } from "./topic.service";
     ReportService,
     AssessmentQueue,
     RoleplayService,
+    WordService,
+    RetryService,
     // THE switch for the assessment model: ASSESSMENT_MODE=mock (default, fake scores) or http (the real service).
     {
       provide: ASSESSMENT_CLIENT,

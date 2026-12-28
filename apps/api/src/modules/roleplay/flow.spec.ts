@@ -1,4 +1,4 @@
-import { chooseTopic, classifyCheckpoint, localDecision, stageFor, typeFor } from "./flow";
+import { asksToEnd, chooseTopic, classifyCheckpoint, localDecision, stageFor, typeFor } from "./flow";
 
 describe("flow", () => {
   it("5 questions = 2 warm-up, 2 explanation, 1 ending", () => {
@@ -87,4 +87,28 @@ describe("classifyCheckpoint", () => {
   ])("%s -> %s", (said, expected) => {
     expect(classifyCheckpoint(said)).toBe(expected);
   });
+});
+
+describe("asksToEnd: leaving by voice", () => {
+  it.each([
+    "Uh, I want to end the chat, thank you.",
+    "It was a horrible deal. Thank you. And please, uh, let's stop here for now. Thank you very much for conversing with me.",
+    "Can we end this conversation?",
+    "End chat.",
+    "Stop here.",
+    "I want to finish now.",
+    "Please stop here for now.",
+    "I’m done.",
+    "Stop.",
+  ])("ends on %s", (said) => expect(asksToEnd(said)).toBe(true));
+
+  it.each([
+    "We had to stop the release because of the bug.",
+    "The app should end the session after ten minutes.",
+    "I don't want to end the chat.",
+    "No, let's not stop.",
+    "I tested it and fixed it. That's all.",
+    "I want to finish the report before lunch.",
+    "The sign said stop. So I waited.",
+  ])("does not end on %s", (said) => expect(asksToEnd(said)).toBe(false));
 });

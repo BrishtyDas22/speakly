@@ -70,6 +70,37 @@ export function classifyCheckpoint(transcript: string): CheckpointChoice {
   return "unclear";
 }
 
+// Words that can surround a request to leave without changing it.
+const PADDING =
+  /\b(um+|uh+|erm?|hmm+|please|thank you( (very|so) much)?|thanks|okay|ok|so|and|yeah|yes|no|well|actually|i think|for now|right now|now|good ?bye|bye)\b/g;
+const LEAVE_REQUEST =
+  /^((i (want|would like|wanna|need)( to)?|i'd like( to)?|let'?s|can (we|you|i)|could (we|you|i)|we can) )?(end|stop|finish|close|quit|exit)( (here|it here|(this |the |our )?(chat|conversation|session|practice)( here)?))?$/;
+
+/** In a main question a longer answer that merely contains such a sentence is still an answer. */
+export const MAX_END_REQUEST_WORDS = 25;
+
+/**
+ * Whether an answer is really the learner asking to finish. Much stricter than the checkpoint: an answer
+ * may well talk about stopping or ending something, so a whole sentence has to be the request and nothing else.
+ */
+export function asksToEnd(transcript: string): boolean {
+  const sentences = transcript
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .split(/[.!?]+/)
+    .map((s) =>
+      s
+        .replace(/[^a-z' ]+/g, " ")
+        .replace(PADDING, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean);
+  if (sentences.length === 1 && /^i( a|')m (done|finished)$/.test(sentences[0])) return true;
+  // A single bare word ("Stop.") inside a longer answer is not a request.
+  return sentences.some((s) => LEAVE_REQUEST.test(s) && (sentences.length === 1 || s.includes(" ")));
+}
+
 /** Only explanation questions need the depth rule (an answer, a reason and speaking time). */
 export function typeFor(stage: Stage): QuestionType {
   return stage === "explanation" ? "explain" : "short";
