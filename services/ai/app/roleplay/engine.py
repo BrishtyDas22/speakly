@@ -52,6 +52,7 @@ def chat_key(scenario) -> str:
     """One chat keeps one scenario, so its hash names the chat for the router. Only a hash, never text."""
     return hashlib.sha256(scenario.model_dump_json().encode("utf-8")).hexdigest()[:16]
 
+
 WARM_UP_QUESTIONS = 2  # main questions 1-2 are easy warm-ups
 MAX_QUESTION_WORDS = 40  # prompt asks for 30; allow a little slack before falling back
 
