@@ -29,6 +29,11 @@ def _float(name: str, default: float) -> float:
 class Settings:
     gemini_api_key: str = ""
     groq_api_key: str = ""
+    # FreeLLMAPI (or any OpenAI-compatible router). Used only when "freellm" is in LLM_PROVIDER_ORDER and a key is set.
+    app_env: str = ""  # "development" on a developer PC. FreeLLMAPI is skipped in any other environment.
+    freellm_api_key: str = ""
+    freellm_base_url: str = "http://localhost:3001/v1"
+    freellm_model: str = "auto"
     provider_order: tuple[str, ...] = ("gemini", "groq")
     gemini_model: str = "gemini-3.5-flash-lite"
     groq_model: str = "llama-3.3-70b-versatile"
@@ -52,6 +57,10 @@ def get_settings() -> Settings:
     return Settings(
         gemini_api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
         groq_api_key=os.environ.get("GROQ_API_KEY", "").strip(),
+        app_env=os.environ.get("APP_ENV", "").strip().lower(),
+        freellm_api_key=os.environ.get("FREELLM_API_KEY", "").strip(),
+        freellm_base_url=os.environ.get("FREELLM_BASE_URL", "").strip() or "http://localhost:3001/v1",
+        freellm_model=os.environ.get("FREELLM_MODEL", "").strip() or "auto",
         provider_order=tuple(p.strip().lower() for p in order.split(",") if p.strip()),
         gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         groq_model=os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
