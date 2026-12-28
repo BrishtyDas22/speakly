@@ -43,6 +43,21 @@ Set `FREELLM_BASE_URL` to your own FreeLLMAPI address. The default is `http://lo
 - Only on your own PC in development. Never on staging or any shared server, and never in production.
 - A key in a `.example` file, a PR or an issue must be rotated at once.
 
+## FreeLLMAPI or one shared key? (test phase)
+
+Two different things. Do not mix them up.
+
+|               | FreeLLMAPI                                                                | One shared key on the server                                     |
+| ------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Where it runs | Your own PC, development only                                             | The staging server                                               |
+| Who uses it   | Only you                                                                  | Everyone who tests staging                                       |
+| Whose quota   | Your own provider accounts                                                | The key's owner (for example `GEMINI_API_KEY` set by the team)   |
+| Rule          | One FreeLLMAPI per person. Never shared, never staging, never production. | Allowed. Set in the server's secret settings, never in the repo. |
+
+- If the whole team should test without each person needing keys, put **one Gemini key in the staging server's settings** and keep `freellm` out of `LLM_PROVIDER_ORDER` there. Staging then spends that key's quota, and FreeLLMAPI is never exposed.
+- Staging gets test data only. Free tiers may use requests to improve the provider's products, and they allow few requests per minute.
+- When the test phase ends, remove or revoke the shared key, and switch to the team's real key.
+
 ## What to ask the team
 
 - Who wants to use it? Each person runs their own FreeLLMAPI with their own accounts.
