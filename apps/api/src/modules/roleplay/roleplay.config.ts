@@ -36,6 +36,10 @@ export function roleplayConfig() {
     engineServiceKey: process.env.ENGINE_SERVICE_KEY ?? "",
     engineTimeoutMs: num("ENGINE_TIMEOUT_MS", 15000),
 
+    // "engine": the live chat transcribes each answer with our own model instead of trusting the browser's text.
+    liveStt: process.env.ROLEPLAY_LIVE_STT === "engine",
+    liveSttTimeoutMs: num("ROLEPLAY_LIVE_STT_TIMEOUT_MS", 20000),
+
     // Limits per learner. Looser outside production so testing is not blocked.
     sessionsPerDay: num("SESSIONS_PER_DAY", production ? 10 : 200),
     answersPerMinute: num("ANSWERS_PER_MINUTE", 30),
@@ -45,6 +49,9 @@ export function roleplayConfig() {
     audioMaxSeconds: num("AUDIO_MAX_SECONDS", 90),
     ffmpegPath: process.env.FFMPEG_PATH ?? "ffmpeg",
     ffprobePath: process.env.FFPROBE_PATH ?? "ffprobe",
+
+    // "context": the report also judges politeness turn by turn, using who is listening and what was said before.
+    politenessContext: process.env.ROLEPLAY_POLITENESS === "context",
 
     // "mock" gives fake scores so the whole flow works without the assessment model. "http" calls the real one.
     assessmentMode: (process.env.ASSESSMENT_MODE ?? "mock") as "mock" | "http",

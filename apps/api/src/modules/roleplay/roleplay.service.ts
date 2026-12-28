@@ -4,15 +4,23 @@ import { AssessmentQueue } from "./assessment/assessment.queue";
 import { AudioService, type UploadedAudio } from "./audio.service";
 import { EngineClient, EngineUnavailableError } from "./engine.client";
 import {
+  asksToEnd,
   CHECKPOINT_RETRY_TEXT,
   CHECKPOINT_TEXT,
   classifyCheckpoint,
+  END_CONFIRM_TEXT,
+  END_DECLINED_LEAD,
+  isEndNo,
+  isEndYes,
+  namesTheChat,
   CONTINUE_LEAD,
   localDecision,
   staticExtra,
   stageFor,
   typeFor,
   type CheckpointChoice,
+  MAX_END_REQUEST_WORDS,
+  wordCount,
 } from "./flow";
 import { PrismaService } from "./prisma.service";
 import { ReportService } from "./report.service";
@@ -241,6 +249,13 @@ export class RoleplayService {
     };
   }
 
+  /** Asks the model again for report text it could not write earlier. The page does not wait for it. */
+  async refresh(userId: string, id: string) {
+    await this.load(userId, id);
+    void this.reports.refill(id).catch(() => this.log.warn("could not fill in the missing report text"));
+    return { status: "OK" as const };
+  }
+
   async abandon(userId: string, id: string) {
     const session = await this.load(userId, id);
     if (session.status === "active") {
@@ -453,7 +468,50 @@ export class RoleplayService {
       throw new RoleplayException("WRONG_ATTEMPT", `Expected attempt ${attemptNo}.`, HttpStatus.CONFLICT);
     }
 
-    const transcript = body.transcript.trim();
+    // Our own model hears the answer far better than the browser does; the browser's text is the fallback.
+    const heard = cfg.liveStt && file ? await this.engine.transcribe(file.buffer) : null;
+    const transcript = heard ?? body.transcript.trim();
+
+    // At any question the learner can say they want to finish. They are asked first, as an ended chat stays ended.
+    const isBonus = turn.position > session.totalTurns;
+    const asked = turn.currentPrompt === END_CONFIRM_TEXT;
+    if (asked && isEndYes(transcript)) {
+      if (session.turnsCompleted > 0) await this.finishSession(sessionId);
+      // nothing answered yet: there is nothing to report on
+      else await this.prisma.roleplaySession.update({ where: { id: sessionId }, data: { status: "abandoned" } });
+      return {
+        status: "COMPLETED",
+        decision: "COMPLETE",
+        turnsCompleted: session.turnsCompleted,
+        totalTurns: session.totalTurns,
+        reaction: "",
+        debug: {
+          quality: "ok",
+          durationOk: true,
+          hasReason: false,
+          provider: "end request",
+          fallback: false,
+          durationS: Math.round(body.durationMs / 100) / 10,
+          transcript,
+        },
+      };
+    }
+    if (asked) {
+      const previous = this.promptBefore(turn);
+      const resumed = `${END_DECLINED_LEAD} ${previous}`;
+      if (isEndNo(transcript)) return this.say(session, turn, attemptNo, resumed, body, transcript);
+      // neither yes nor no: they went on with their answer
+      turn.currentPrompt = resumed;
+    }
+    const declined = turn.currentPrompt.startsWith(END_DECLINED_LEAD);
+    if (
+      (isBonus || wordCount(transcript) <= MAX_END_REQUEST_WORDS) &&
+      asksToEnd(transcript) &&
+      (!declined || namesTheChat(transcript))
+    ) {
+      return this.say(session, turn, attemptNo, END_CONFIRM_TEXT, body, transcript);
+    }
+
     const audioKey = file ? await this.audio.save(sessionId, turn.position, attemptNo, file) : null;
     const measured = audioKey ? await this.audio.measureSeconds(audioKey) : null;
     const clientS = Math.max(0, body.durationMs / 1000);
@@ -573,7 +631,15 @@ export class RoleplayService {
         },
       });
 
-      const debug = { quality, durationOk, hasReason, provider, fallback, durationS: Math.round(durationS * 10) / 10 };
+      const debug = {
+        quality,
+        durationOk,
+        hasReason,
+        provider,
+        fallback,
+        durationS: Math.round(durationS * 10) / 10,
+        ...(heard ? { transcript: heard } : {}),
+      };
       let out: AnswerResponse;
 
       if (decision === "nudge") {
@@ -688,6 +754,43 @@ export class RoleplayService {
     });
     if (!session) throw new RoleplayException("NOT_FOUND", "Session not found.", HttpStatus.NOT_FOUND);
     return session;
+  }
+
+  /** The question that was open before the learner was asked about ending. */
+  private promptBefore(turn: SessionFull["turns"][number]): string {
+    const last = [...turn.attempts].sort((a, b) => b.attemptNo - a.attemptNo)[0];
+    const snapshot = last?.responseSnapshot as unknown as AnswerResponse | null | undefined;
+    return (turn.nudgesUsed > 0 && snapshot?.question?.text) || turn.question;
+  }
+
+  /** Says something about the open question. Nothing is scored and no attempt or nudge is used up. */
+  private async say(
+    session: SessionFull,
+    turn: SessionFull["turns"][number],
+    attemptNo: number,
+    text: string,
+    body: AnswerBody,
+    transcript: string,
+  ): Promise<AnswerResponse> {
+    await this.prisma.roleplayTurn.update({ where: { id: turn.id }, data: { currentPrompt: text } });
+    return {
+      status: "ACTIVE",
+      decision: "NUDGE",
+      turnsCompleted: session.turnsCompleted,
+      totalTurns: session.totalTurns,
+      nudgesLeft: Math.max(0, roleplayConfig().maxNudges - turn.nudgesUsed),
+      reaction: "",
+      question: this.questionView(turn.position, attemptNo, text, turn.questionType, turn.minSeconds),
+      debug: {
+        quality: "ok",
+        durationOk: true,
+        hasReason: false,
+        provider: "end request",
+        fallback: false,
+        durationS: Math.round(body.durationMs / 100) / 10,
+        transcript,
+      },
+    };
   }
 
   private questionView(

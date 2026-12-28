@@ -1,4 +1,5 @@
 import { EngineUnavailableError } from "./engine.client";
+import { END_CONFIRM_TEXT, END_DECLINED_LEAD } from "./flow";
 import { RoleplayService } from "./roleplay.service";
 import type { EngineNextResult } from "./roleplay.types";
 
@@ -12,6 +13,8 @@ function setup(opts: {
   nudgesUsed?: number;
   engine: Partial<EngineNextResult>;
   recentAnswers?: number;
+  /** What is on screen now, when it is not the question itself. */
+  prompt?: string;
 }) {
   const nudgesUsed = opts.nudgesUsed ?? 0;
   const turn = {
@@ -25,7 +28,7 @@ function setup(opts: {
     listener: "friend",
     minSeconds: 25,
     nudgesUsed,
-    currentPrompt: "Why does this matter to you?",
+    currentPrompt: opts.prompt ?? "Why does this matter to you?",
     currentHint: null,
     status: "open",
     attempts: Array.from({ length: nudgesUsed }, (_, i) => ({
@@ -54,7 +57,12 @@ function setup(opts: {
   const prisma = {
     ...tx,
     roleplayAttempt: { ...tx.roleplayAttempt, count: jest.fn().mockResolvedValue(opts.recentAnswers ?? 0) },
-    roleplaySession: { ...tx.roleplaySession, findFirst: jest.fn().mockResolvedValue(session), count: jest.fn() },
+    roleplaySession: {
+      ...tx.roleplaySession,
+      findFirst: jest.fn().mockResolvedValue(session),
+      count: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const engine = {
@@ -79,11 +87,11 @@ function setup(opts: {
     queue as never,
     reports as never,
   );
-  const answer = (attempt = nudgesUsed + 1) =>
+  const answer = (attempt = nudgesUsed + 1, transcript = LONG_ANSWER) =>
     service.answer("u1", "s1", {
       position: opts.position,
       attempt,
-      transcript: LONG_ANSWER,
+      transcript,
       durationMs: 30000,
     });
   return { service, prisma, tx, engine, queue, answer };
@@ -133,6 +141,65 @@ describe("RoleplayService: the flow limits do not trust the LLM", () => {
     const created = firstArg<{ data: { stage: string; questionType: string } }>(tx.roleplayTurn.create);
     expect(created.data.stage).toBe("extra");
     expect(created.data.questionType).toBe("short");
+  });
+
+  it.each(["Yes, I'm done.", "We can stop.", "And please, uh, let's stop here for now. Thank you very much."])(
+    "asks before ending on %s",
+    async (said) => {
+      const { answer, tx, queue } = setup({ position: 3, engine: {} });
+      const res = await answer(1, said);
+      expect(res.status).toBe("ACTIVE");
+      expect(res.question).toMatchObject({ text: END_CONFIRM_TEXT, position: 3, attempt: 1 });
+      expect(tx.roleplayTurn.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentPrompt: END_CONFIRM_TEXT } }),
+      );
+      expect(tx.roleplayAttempt.create).not.toHaveBeenCalled();
+      expect(queue.kick).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([3, 7])("ends the chat at question %i on a clear yes, without scoring it", async (position) => {
+    const { answer, tx, queue } = setup({ position, engine: {}, prompt: END_CONFIRM_TEXT });
+    const res = await answer(1, "Yes, please.");
+    expect(res.status).toBe("COMPLETED");
+    expect(res.decision).toBe("COMPLETE");
+    expect(tx.roleplayAssessmentJob.create).not.toHaveBeenCalled();
+    expect(queue.kick).toHaveBeenCalled();
+  });
+
+  it("asks the question again after a no", async () => {
+    const { answer, engine, tx } = setup({ position: 3, engine: {}, prompt: END_CONFIRM_TEXT });
+    const res = await answer(1, "No.");
+    expect(res.question?.text).toBe(`${END_DECLINED_LEAD} Why does this matter to you?`);
+    expect(engine.next).not.toHaveBeenCalled();
+    expect(tx.roleplayAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("takes anything else said to the confirmation as the answer", async () => {
+    const { answer, tx } = setup({ position: 3, engine: {}, prompt: END_CONFIRM_TEXT });
+    expect((await answer(1, LONG_ANSWER)).decision).toBe("NEXT");
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalled();
+  });
+
+  it("does not ask twice about the same words after a no", async () => {
+    const prompt = `${END_DECLINED_LEAD} Have you finished the task?`;
+    const { answer, tx } = setup({ position: 3, engine: {}, prompt });
+    expect((await answer(1, "Yes, I'm done.")).decision).toBe("NEXT");
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalled();
+  });
+
+  it("drops a chat ended before anything was answered, as there is nothing to report", async () => {
+    const { answer, tx, queue } = setup({ position: 1, engine: {}, prompt: END_CONFIRM_TEXT });
+    expect((await answer(1, "Yes.")).status).toBe("COMPLETED");
+    expect(tx.roleplaySession.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "abandoned" } }));
+    expect(queue.kick).not.toHaveBeenCalled();
+  });
+
+  it("treats a long main answer that mentions stopping as an answer", async () => {
+    const { answer, tx } = setup({ position: 3, engine: {} });
+    const res = await answer(1, `${LONG_ANSWER} ${LONG_ANSWER} We can stop.`);
+    expect(res.status).toBe("ACTIVE");
+    expect(tx.roleplayAssessmentJob.create).toHaveBeenCalled();
   });
 
   it("ends the chat when the bonus-question cap is reached", async () => {

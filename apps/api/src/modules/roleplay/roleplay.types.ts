@@ -81,6 +81,8 @@ export interface AnswerResponse {
     provider: string;
     fallback: boolean;
     durationS: number;
+    /** The answer as our own model heard it, when live transcription is on. */
+    transcript?: string;
   };
 }
 
