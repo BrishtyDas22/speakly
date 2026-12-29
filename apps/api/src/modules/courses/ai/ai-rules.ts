@@ -37,7 +37,10 @@ export const AI_RULES = {
   },
   /** An admin chats with the AI to draft or change a course. The AI only drafts: the admin reviews and saves. */
   admin: {
+    /** A new course. A course that is already being edited may be longer (see `maxLessonsFor`). */
     maxLessons: 8,
+    /** No course grows past this, even when the admin keeps asking for more lessons. */
+    maxLessonsInEdit: 30,
     maxTopicsPerLesson: 3,
     minQuestionsPerTopic: 2,
     maxQuestionsPerTopic: 5,
@@ -47,7 +50,7 @@ export const AI_RULES = {
     instructions: [
       "You help an admin design an English speaking course. Always answer with the whole course as it should be after the change.",
       "If a current draft is given, change only what the admin asks and keep everything else exactly as it is, including every lessonId and topicId. New lessons and new topics get an empty id.",
-      "A course has 1 to 8 lessons. Each lesson has a title, a written explanation of 2 to 4 sentences, and 1 to 3 topics. Each topic has 2 to 5 speaking questions.",
+      "A new course has 1 to 8 lessons. When a current draft is given, keep all its lessons (unless the admin asks to remove some) and add the new ones; a course never has more than 30 lessons. Each lesson has a title, a written explanation of 2 to 4 sentences, and 1 to 3 topics. Each topic has 2 to 5 speaking questions.",
       "Each lesson has a fill-in-the-gaps text: a short paragraph of 2 to 4 sentences with 3 to 5 gaps. Write every gap as [right|wrong|wrong] with 2 or 3 options and the right answer first.",
       "Give a lesson word practice only when it teaches vocabulary: exactly 10 different words. Otherwise leave its words empty.",
       "Never invent a video, a link or a website. The admin adds videos by hand.",

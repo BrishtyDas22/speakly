@@ -146,6 +146,13 @@ export const ADMIN_SCHEMA = {
 
 const newId = (prefix: string) => `${prefix}_${randomUUID().slice(0, 8)}`;
 
+/** A new course has up to `maxLessons`; an existing draft may grow by 4 lessons at a time, up to `maxLessonsInEdit`. */
+export function maxLessonsFor(previous: AdminDraft | null): number {
+  const rules = AI_RULES.admin;
+  if (!previous) return rules.maxLessons;
+  return Math.min(rules.maxLessonsInEdit, Math.max(rules.maxLessons, previous.lessons.length + 4));
+}
+
 /**
  * Check the AI's answer against AI_RULES.admin and turn it into a draft, or return null if a rule is broken.
  * - Lesson and topic ids are kept only when they were in the draft the admin sent (and used once); everything else is new.
@@ -158,7 +165,7 @@ export function parseAdminAnswer(raw: unknown, previous: AdminDraft | null): Adm
   const reply = str(raw.reply, 600);
   const name = str(raw.name, 120);
   if (!reply || !name) return null;
-  if (raw.lessons.length < 1 || raw.lessons.length > rules.maxLessons) return null;
+  if (raw.lessons.length < 1 || raw.lessons.length > maxLessonsFor(previous)) return null;
 
   const oldLessons = new Map((previous?.lessons ?? []).map((l) => [l.id, l]));
   const usedLessons = new Set<string>();
