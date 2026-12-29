@@ -91,6 +91,8 @@ export interface FluencyMeasures {
     all: { at: number; after: string; sec: number }[];
   };
   band: { band: number; reasons: string[]; too_short: boolean };
+  /** The words behind the counts (missing in old reports). */
+  details?: FluencyDetails;
   feedback?: {
     band_range: [number, number];
     cefr: string | null;
@@ -104,6 +106,22 @@ export interface FluencyMeasures {
       text: string;
     }[];
   };
+}
+
+export interface FluencyDetails {
+  repetitions: { phrase: string; times: number; at: number[] }[];
+  fillers: { word: string; times: number; at: number[] }[];
+  selfCorrections: { marker: string; at: number; context: string }[];
+  longPauses: { at: number; sec: number; before: string; after: string }[];
+}
+
+/** Personal fluency coaching written by the LLM (Speech Analyzer, fluency only). */
+export interface FluencyCoaching {
+  /** One entry per question: did the learner answer it? Null when it could not be checked. */
+  answered?: boolean[] | null;
+  tips: { quote: string; better: string; explain: string; practice: string }[] | null;
+  /** The learner's own answer and a fluent version of it; `add` says what would make it stronger. */
+  answers: { question: string; answered: boolean; said: string; better: string; add: string[] }[] | null;
 }
 
 export interface Report {
@@ -125,6 +143,8 @@ export interface Report {
   questions: QuestionResult[];
   tips: string[];
   fluency?: FluencyMeasures;
+  /** Saved once, so the LLM is not asked again. */
+  coaching?: FluencyCoaching;
   /** TOEFL Speaking (new 1–6 scale) split into its three rubric areas */
   toeflDetail?: ToeflDetail | null;
   /** CEFR level for each aspect of spoken language */
@@ -149,6 +169,8 @@ export interface Report {
   courseId?: string;
   topicId?: string;
   category?: SpeechCategory;
+  /** Could not be saved to the database yet; the next page load tries again. */
+  unsaved?: boolean;
 }
 
 export interface Topic {

@@ -26,6 +26,11 @@ def _is_filler(word: str) -> bool:
     return bool(FILLER_SOUND.match(re.sub(r"[^a-z0-9]", "", word.lower())))
 
 
+def _word_times(words: list) -> list[tuple[float, float]]:
+    """(start, end) for every word of the reference text built from these transcript words."""
+    return [(w.start, w.end) for w in words if not _is_filler(w.word) for _ in re.findall(r"[A-Za-z0-9']+", w.word)]
+
+
 @router.post("/pronunciation")
 def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")) -> dict:
     """Pronunciation result only. No fluency data in this response."""
@@ -37,12 +42,16 @@ def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Audio conversion failed: {exc}") from exc
 
-        try:
-            transcript = transcribe(wav_path)
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Transcription failed: {exc}") from exc
+        # With a given text (word practice) there is nothing to transcribe.
+        reference_text = text.strip()
+        transcript = None
+        if not reference_text:
+            try:
+                transcript = transcribe(wav_path)
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail=f"Transcription failed: {exc}") from exc
+            reference_text = " ".join(w.word for w in transcript.words if not _is_filler(w.word))
 
-        reference_text = text.strip() or " ".join(w.word for w in transcript.words if not _is_filler(w.word))
         if not re.search(r"[A-Za-z0-9]", reference_text):
             raise HTTPException(
                 status_code=400,
@@ -56,13 +65,20 @@ def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Pronunciation analysis failed: {exc}") from exc
 
+    # Where each word is in the recording, so the learner can listen to it.
+    if transcript:
+        times = _word_times(transcript.words)
+        for word in [*result.get("words", []), *result.get("problemWords", [])]:
+            if word.get("index", len(times)) < len(times):
+                word["start"], word["end"] = times[word["index"]]
+
     return {
         **result,
         "pronunciation": result,
         "transcript": {
-            "text": transcript.text,
-            "words": [asdict(w) for w in transcript.words],
-            "duration": transcript.duration,
+            "text": transcript.text if transcript else "",
+            "words": [asdict(w) for w in transcript.words] if transcript else [],
+            "duration": transcript.duration if transcript else 0,
         },
         "referenceText": reference_text,
     }

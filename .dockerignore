@@ -1,0 +1,16 @@
+# For the images built from the repo root (apps/api, apps/web).
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/.venv
+**/.env
+**/.env.*
+!**/.env.example
+**/storage
+**/*.tsbuildinfo
+apps/api/src/generated
+services
+memory
+tests
+.git

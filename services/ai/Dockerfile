@@ -6,9 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     MODEL_CACHE_DIR=/models \
     HOME=/home/app
 
-# ffmpeg is called by app/core/audio.py
+# ffmpeg is called by app/core/audio.py, eSpeak NG by the pronunciation check
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ffmpeg espeak-ng \
     && rm -rf /var/lib/apt/lists/*
 
 # Non-root user. /models is created and owned before the volume is mounted,
@@ -21,7 +21,9 @@ WORKDIR /app
 
 # Dependencies first, so code changes do not reinstall them
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# The CPU build of torch: the default Linux one brings several GB of GPU libraries.
+RUN pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu \
+    && pip install -r requirements.txt
 
 COPY app ./app
 

@@ -30,18 +30,25 @@ docker-compose.yml    the whole stack on one machine (empty: Docker setup is a t
 - Docker Desktop (Windows: with WSL2)
 - Python 3.12 (only if you work on `services/ai`)
 
-## Docker (to do)
+## Run everything with Docker
 
-These files exist but are **empty** on purpose. Writing them is a team task, done in a PR:
+Only Docker Desktop is needed: no Node, Python, Ollama or `.env` file.
 
-| File                                         | What it must do                                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/Dockerfile`                        | Build the Next.js app (`output: "standalone"` is already set in `next.config.ts`). Build context: repo root.                        |
-| `apps/api/Dockerfile`                        | Build NestJS, run `prisma migrate deploy` on start, serve on port 4000 with `/health`. Build context: repo root.                    |
-| `services/ai/Dockerfile`                     | Python 3.12 + ffmpeg, install `requirements.txt`, run uvicorn on port 8000 with `/health`. Models go in a `/models` volume.         |
-| `.dockerignore`, `services/ai/.dockerignore` | Keep `node_modules`, `.next`, `dist`, `.venv`, `.env` files and model files out of the images.                                      |
-| `docker-compose.yml`                         | `db` (Postgres 16), `ai`, `api`, `web`, with healthchecks; `docker compose up --build` must start everything without a `.env` file. |
-| `.github/workflows/docker.yml`               | Now a placeholder. Real version: build all images, start the stack, `curl` every `/health`. Job name: `Docker build & smoke test`.  |
+```bash
+docker compose up --build        # then open http://localhost:3000
+```
+
+- **First start is slow:** it downloads several GB (the images, the `qwen2.5:7b` model, then the speech
+  models on first use). Later starts are quick. Give Docker at least 10 GB of memory and 25 GB of disk.
+- **After a `git pull`:** run the same command again. New database migrations are applied by itself.
+- **Stop:** `docker compose down`. The data stays; `down -v` deletes the database, recordings and models.
+- **Ports in use:** stop your dev servers on 3000, 4000 and 8000, or set `WEB_PORT`, `API_PORT`, `AI_PORT`.
+- **Admin account** (email `manager@example.com`), once:
+  `docker compose exec -e ADMIN_NAME=Manager -e ADMIN_PASSWORD=<your password> api pnpm admin:create`
+- **Data is per computer:** accounts and reports are not shared between developers.
+- This setup is for local use only. A real server needs its own secret, `APP_ENV` and email key.
+
+To run only the database for daily development: `docker compose up -d postgres`.
 
 ## Daily development (faster, with hot reload)
 

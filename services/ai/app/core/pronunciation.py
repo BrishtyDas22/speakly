@@ -13,6 +13,8 @@ from phonemizer import phonemize
 from phonemizer.separator import Separator
 from transformers import AutoModelForCTC, AutoProcessor
 
+from app.core.pronunciation_words import change_advice, easy_spelling
+
 WINDOWS_ESPEAK = r"C:\Program Files\eSpeak NG\libespeak-ng.dll"
 if os.path.exists(WINDOWS_ESPEAK):
     os.environ.setdefault("PHONEMIZER_ESPEAK_LIBRARY", WINDOWS_ESPEAK)
@@ -27,7 +29,8 @@ CHUNK_SECONDS = 20
 SCORE_LEVELS = ((80, "B2"), (70, "B1"), (60, "A2"), (0, "A1"))
 
 MAX_ERRORS = 15  # phone errors listed in the result (the ones with a tip come first)
-MAX_PROBLEM_WORDS = 6  # words shown in "Words to practise"
+MAX_PROBLEM_WORDS = 12  # words shown in "Words to practise"
+MAX_ADVICE = 2  # sentences of advice for one word
 
 TIPS = {
     "θ": "Put your tongue between your teeth and blow for 'th': think, three.",
@@ -45,6 +48,8 @@ CLUSTER_TIP = "Do not add a vowel before 's': say 'school', not 'iskool'."
 VOWELS = set("aeiouæɑɒɔəɚɛɜɝɪʊʌɐᵻ")
 # Last sounds that learners often voice by mistake: expected -> what they say.
 FINAL_VOICING = {"t": "d", "k": "ɡ", "p": "b"}
+# Small words that are normally said with a weak "uh" vowel inside a sentence.
+WEAK_WORDS = {"a", "an", "and", "at", "can", "for", "from", "of", "that", "the", "to", "was", "you"}
 # Symbols that stand for the same sound in this app.
 SAME_SOUND = {"r": "ɹ", "ə": "ɐ", "ᵻ": "ɪ", "əl": "l"}
 # A flap ("completed", "water") is a normal way to say t or d between vowels.
@@ -156,7 +161,7 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
 
     words, errors, tips, problems = [], [], [], []
     position = 0
-    for text, phones in zip(texts, word_phones, strict=False):
+    for index, (text, phones) in enumerate(zip(texts, word_phones, strict=False)):
         said = heard[position : position + len(phones)]
         extra = inserted.get(position, [])
         found = []  # (expected, said, tip)
@@ -166,7 +171,7 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
             found.append(("s", " ".join(extra) + " s", CLUSTER_TIP))
         wrong = 0
         for n, (want, got) in enumerate(zip(phones, said, strict=False)):
-            if _equal(want, got):
+            if _equal(want, got) or (text.lower() in WEAK_WORDS and want in VOWELS and got == "ɐ"):
                 continue
             wrong += 1
             last = n == len(phones) - 1
@@ -177,11 +182,21 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
                 tip = FINAL_VOICE_TIP
             found.append((want, got or "not heard", tip))
 
+        advice = [
+            CLUSTER_TIP if tip == CLUSTER_TIP else change_advice(want, None if got == "not heard" else got, tip)
+            for want, got, tip in sorted(found, key=lambda f: not f[2])[:MAX_ADVICE]
+        ]
         entry = {
             "word": text,
             "expected": " ".join(phones),
             "said": " ".join(p for p in said if p),
             "ok": not found,
+            # Only one sound differs: shown as "almost right", not as a clear mistake.
+            "close": len(found) == 1 and len(phones) > 1,
+            "index": index,
+            "expectedEasy": easy_spelling(phones),
+            "saidEasy": easy_spelling([p for p in said if p]),
+            "advice": advice,
         }
         words.append(entry)
         if wrong:
@@ -198,10 +213,8 @@ def analyze_pronunciation(wav_path: Path, reference_text: str, *, device: str | 
 
     # Worst words first (most wrong sounds, then the biggest share of the word).
     problems.sort(key=lambda p: (p["wrong"], p["share"]), reverse=True)
-    problem_words = [
-        {"word": p["word"], "expected": p["expected"], "said": p["said"], "wrong": p["wrong"]}
-        for p in problems[:MAX_PROBLEM_WORDS]
-    ]
+    shown = ("index", "word", "expected", "said", "wrong", "expectedEasy", "saidEasy", "advice")
+    problem_words = [{key: p[key] for key in shown} for p in problems[:MAX_PROBLEM_WORDS]]
     errors.sort(key=lambda e: not e["tip"])  # errors that carry a tip come first (stable)
 
     return {

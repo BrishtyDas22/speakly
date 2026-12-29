@@ -31,13 +31,19 @@ services:
   ai:
     build: ./services/ai
     container_name: speakly-ai
-    profiles: ["ai"]
+    # Downloads the pronunciation model before serving, so the first check does not time out.
+    command:
+      - sh
+      - -c
+      - python -c "from app.core.pronunciation import _load; _load()" && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
     restart: unless-stopped
     ports:
       - "${AI_PORT:-8000}:8000"
     environment:
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
       AI_CORS_ORIGINS: ${AI_CORS_ORIGINS:-http://localhost:3000}
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
     volumes:
       - ai_models:/models
     healthcheck:
@@ -45,8 +51,83 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 300s # first start downloads the Whisper model
+      start_period: 1800s # first start downloads the speech models
+
+  # The local LLM for fluency coaching. No port is published, so it never clashes with an installed Ollama.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: speakly-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Runs once: downloads the model (about 4.7 GB the first time), then stops.
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: speakly-ollama-pull
+    environment:
+      OLLAMA_HOST: ollama:11434
+    command: ["pull", "${LLM_MODEL:-qwen2.5:7b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: speakly-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-4000}:4000"
+    environment:
+      # Local defaults only. A real server must set its own secret and APP_ENV.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-speakly}:${POSTGRES_PASSWORD:-speakly_local_pw}@postgres:5432/${POSTGRES_DB:-speakly_dev}
+      APP_ENV: development
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-docker-secret-change-on-a-real-server}
+      MANAGER_EMAIL: ${MANAGER_EMAIL:-manager@example.com}
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-3000}
+      TRUST_PROXY_HOPS: 1
+      FASTAPI_URL: http://ai:8000
+      ENGINE_URL: http://ai:8000
+      SPEECH_AUDIO_DIR: /data/speech-audio
+      AUDIO_STORAGE_DIR: /data/roleplay-audio
+    volumes:
+      - audio:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: speakly-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:
   ai_models:
+  ollama_models:
+  audio:

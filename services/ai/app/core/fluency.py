@@ -348,6 +348,12 @@ def _find_restart(tokens: list[str], index: int) -> tuple[int, int] | None:
     return None
 
 
+def _spoken(words: Sequence[Word]) -> list[tuple[str, int]]:
+    """(cleaned token, index in `words`) for every word that is not empty or a filler sound."""
+    pairs = ((_clean(word.word), position) for position, word in enumerate(words))
+    return [(token, position) for token, position in pairs if token and not FILLER_SOUND.match(token)]
+
+
 def count_repetitions(words: Sequence[Word]) -> RepetitionCount:
     """Count repeats: "its a, its a", "and, and", and restarts like "I went to the, I went to the market".
 
@@ -356,28 +362,36 @@ def count_repetitions(words: Sequence[Word]) -> RepetitionCount:
     Filler sounds are removed first (they are counted as fillers), so
     "I have, uh, I have" is a repeat.
     """
-    tokens = [token for token in (_clean(word.word) for word in words) if token and not FILLER_SOUND.match(token)]
-    total = 0
-    examples: list[str] = []
+    found = find_repetitions(words)
+    return RepetitionCount(total=sum(r["extra"] for r in found), examples=[r["phrase"] for r in found])
+
+
+def find_repetitions(words: Sequence[Word]) -> list[dict]:
+    """Each repeat: [{"phrase": "i went", "extra": 1, "at": 3.2}], in spoken order."""
+    spoken = _spoken(words)
+    tokens = [token for token, _ in spoken]
+    repeats: list[dict] = []
+
+    def add(index: int, block: list[str], extra: int) -> None:
+        repeats.append({"phrase": " ".join(block), "extra": extra, "at": words[spoken[index][1]].start})
+
     index = 0
     while index < len(tokens):
         found = _best_repeat(tokens, index)
         if found is not None:
             copies, end, block = found
             if tuple(block) not in ALLOWED_REPEATS:
-                total += copies - 1
-                examples.append(" ".join(block))
+                add(index, block, copies - 1)
             index = end
             continue
         restart = _find_restart(tokens, index)
         if restart is not None:
             size, second = restart
-            total += 1
-            examples.append(" ".join(tokens[index : index + size]))
+            add(index, tokens[index : index + size], 1)
             index = second  # carry on from the second copy, so nothing is counted twice
             continue
         index += 1
-    return RepetitionCount(total=total, examples=examples)
+    return repeats
 
 
 def _overlaps(tokens: list[str], marker_start: int, marker_len: int) -> bool:
@@ -417,9 +431,15 @@ def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
     This count is approximate and a lower bound: corrections without a marker
     are missed, and Whisper may clean some markers away before we see them.
     """
-    tokens = [token for token in (_clean(word.word) for word in words) if token and not FILLER_SOUND.match(token)]
-    total = 0
-    examples: list[str] = []
+    found = find_self_corrections(words)
+    return SelfCorrectionCount(total=len(found), examples=[c["marker"] for c in found])
+
+
+def find_self_corrections(words: Sequence[Word]) -> list[dict]:
+    """Each correction: [{"marker": "no wait", "at": 3.2, "context": "on monday no wait on friday"}]."""
+    spoken = _spoken(words)
+    tokens = [token for token, _ in spoken]
+    corrections: list[dict] = []
     index = 0
     while index < len(tokens):
         found = _match_marker(tokens, index)
@@ -441,10 +461,17 @@ def count_self_corrections(words: Sequence[Word]) -> SelfCorrectionCount:
         # markers needs the words around it to overlap.
         counted = has_strong or _overlaps(tokens, index, len(chain[0]))
         if counted:
-            total += 1
-            examples.append(" ".join(" ".join(marker) for marker in chain))
+            first = spoken[max(0, index - 4)][1]
+            last = spoken[min(len(spoken), end + 4) - 1][1]
+            corrections.append(
+                {
+                    "marker": " ".join(" ".join(marker) for marker in chain),
+                    "at": words[spoken[index][1]].start,
+                    "context": " ".join(word.word for word in words[first : last + 1]),
+                }
+            )
         index = end
-    return SelfCorrectionCount(total=total, examples=examples)
+    return corrections
 
 
 def _match_linker(tokens: list[str], index: int) -> tuple[tuple[str, ...], bool] | None:

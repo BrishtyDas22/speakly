@@ -115,7 +115,8 @@ def build_feedback(
         strengths.append("No long pauses")
     else:
         longest = pauses.longest
-        weaknesses.append(f"{pauses.long_total} long pauses (longest {longest}s)")
+        noun = "pause" if pauses.long_total == 1 else "pauses"
+        weaknesses.append(f"{pauses.long_total} long {noun} (longest {longest}s)")
         tips.append("When you need time, use a phrase like 'let me think' or 'well' instead of staying silent")
         # Evidence: long pauses first
         long_pauses = [
@@ -219,14 +220,14 @@ def build_feedback(
         lead = f"Your fluency band is around {band.band:.1f}."
     top_weak = weaknesses[0] if weaknesses else ""
     top_strength = strengths[0] if strengths else ""
-    if top_weak and top_strength:
-        summary = f"{lead} You {top_strength.lower()}, but {top_weak.lower()}."
-    elif top_weak:
-        summary = f"{lead} The main area to work on is {top_weak.lower()}."
-    elif top_strength:
-        summary = f"{lead} You {top_strength.lower()}."
-    else:
-        summary = f"{lead} Your delivery is steady overall."
+    parts = [lead]
+    if top_strength:
+        parts.append(f"Strong point: {top_strength[0].lower()}{top_strength[1:]}.")
+    if top_weak:
+        parts.append(f"To work on: {top_weak[0].lower()}{top_weak[1:]}.")
+    if not top_strength and not top_weak:
+        parts.append("Your delivery is steady overall.")
+    summary = " ".join(parts)
 
     return FluencyFeedback(
         band_range=(band_lo, band_hi),

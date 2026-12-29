@@ -1,6 +1,21 @@
 "use client";
 
-import type { FluencyMeasures } from "@/lib/types";
+import {
+  LuCircleCheck,
+  LuGauge,
+  LuLink,
+  LuMessageCircle,
+  LuPause,
+  LuPencil,
+  LuRepeat,
+  LuTarget,
+  LuTimer,
+} from "react-icons/lu";
+import type { Cefr, FluencyCoaching, FluencyDetails, FluencyMeasures } from "@/lib/types";
+import { diffWords } from "@/lib/word-diff";
+import { LevelBadge } from "./level-badge";
+import { MarkedWords } from "./marked-words";
+import { ScoreRing } from "./score-bar";
 
 /** Seconds -> m:ss, e.g. 56 -> "0:56", 67 -> "1:07". */
 function formatTime(seconds: number): string {
@@ -14,7 +29,16 @@ function formatBand(value: number): string {
   return value.toFixed(1);
 }
 
-export function FluencyCard({ fluency }: { fluency: FluencyMeasures }) {
+export function FluencyCard({
+  fluency,
+  coachTips,
+  coachStatus,
+}: {
+  fluency: FluencyMeasures;
+  coachTips?: FluencyCoaching["tips"];
+  coachStatus?: React.ReactNode;
+}) {
+  const details = fluency.details;
   const band = fluency.band;
   const feedback = fluency.feedback;
   const tooShort = band.too_short;
@@ -57,121 +81,242 @@ export function FluencyCard({ fluency }: { fluency: FluencyMeasures }) {
       ? `${linkerStrong} strong${linkerWeak > 0 ? `, ${linkerWeak} basic` : ""}`
       : "none";
 
+  // With the exact words listed, the count-only lines would say the same thing twice.
+  const otherWeaknesses = details
+    ? weaknesses.filter((w) => !/long pause|^Filler|^Repeated|^Self-corr/.test(w))
+    : weaknesses;
+  const stats = [
+    { icon: LuGauge, label: "Pace", value: `${fluency.wpm} wpm`, note: "Aim for 110–160 wpm" },
+    { icon: LuTimer, label: "Pauses", value: pauseText },
+    { icon: LuMessageCircle, label: "Fillers", value: fillerText },
+    { icon: LuLink, label: "Linkers", value: linkerText },
+  ];
+
   return (
-    <div className="card p-6">
-      <header className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-[15px] font-semibold">Fluency level (CEFR-aligned)</h2>
+    <div className="card animate-rise overflow-hidden">
+      <header className="flex flex-col items-start gap-5 border-b border-line bg-brand-50 p-6 sm:flex-row sm:items-center">
+        {!tooShort && (
+          <ScoreRing
+            value={band.band}
+            max={9}
+            size={96}
+            stroke={8}
+            label={<span className="text-2xl text-brand-700">{formatBand(band.band)}</span>}
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[15px] font-semibold">Fluency level (CEFR-aligned)</h2>
+            {!tooShort && cefr && <LevelBadge level={cefr as Cefr} size="sm" />}
+          </div>
           {tooShort ? (
-            <p className="mt-1 text-xs text-amber-600">
-              Your answer is too short to score. Speak for at least 30 seconds.
-            </p>
+            <p className="mt-1 text-xs text-sun-700">Your answer is too short to score. Say at least 30 words.</p>
           ) : (
-            <div className="mt-1">
-              <p className="text-3xl font-bold text-brand-600">{formatBand(band.band)}</p>
-              {cefr && <p className="mb-1 text-sm text-ink-faint">CEFR: {cefr}</p>}
+            <>
               {range && (
-                <p className="text-sm text-ink-faint">
+                <p className="text-xs text-ink-faint">
                   Band {formatBand(range[0])}-{formatBand(range[1])}
                 </p>
               )}
-            </div>
+              {feedback?.summary && <p className="mt-2 max-w-xl text-sm text-ink-soft">{feedback.summary}</p>}
+            </>
           )}
         </div>
-
-        {!tooShort && feedback?.summary && <p className="max-w-md text-sm text-ink-soft">{feedback.summary}</p>}
       </header>
 
-      {/* Stat boxes */}
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div>
-          <p className="text-[11px] text-ink-faint">Pace</p>
-          <p className="text-xl font-medium tabular-nums">{fluency.wpm} wpm</p>
-          <p className="text-[10px] text-ink-faint sm:mt-1">Aim for 110–160 wpm</p>
+      <div className="p-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {stats.map(({ icon: Icon, label, value, note }) => (
+            <div key={label} className="rounded-xl border border-line p-3">
+              <p className="flex items-center gap-1.5 text-[11px] text-ink-faint">
+                <Icon className="size-3.5 text-brand-600" /> {label}
+              </p>
+              <p className="mt-1 text-base font-semibold tabular-nums">{value}</p>
+              {note && <p className="text-[10px] text-ink-faint">{note}</p>}
+            </div>
+          ))}
         </div>
-        <div>
-          <p className="text-[11px] text-ink-faint">Pauses</p>
-          <p className="text-xl font-medium tabular-nums">{pauseText}</p>
-        </div>
-        <div>
-          <p className="text-[11px] text-ink-faint">Fillers</p>
-          <p className="text-xl font-medium tabular-nums">{fillerText}</p>
-        </div>
-        <div>
-          <p className="text-[11px] text-ink-faint">Linkers</p>
-          <p className="text-xl font-medium tabular-nums">{linkerText}</p>
-        </div>
+
+        {/* Too short: one tip only */}
+        {tooShort && (
+          <p className="mt-6 text-sm text-ink-faint">{tips[0] ?? "Answer each question with 3-4 sentences."}</p>
+        )}
+
+        {!tooShort && strengths.length > 0 && (
+          <Section icon={LuCircleCheck} title="What went well">
+            <ul className="flex flex-wrap gap-2">
+              {strengths.map((s) => (
+                <li key={s} className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
+                  ✓ {s}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {!tooShort && (
+          <Section icon={LuTarget} title="What to improve">
+            {details && <WhatYouDid details={details} />}
+            {otherWeaknesses.length > 0 && (
+              <ul className="mt-3 space-y-1 text-[13px] text-ink-soft">
+                {otherWeaknesses.map((w) => (
+                  <li key={w}>• {w}</li>
+                ))}
+              </ul>
+            )}
+            {!details && (
+              <p className="mt-2 text-xs text-ink-faint">This is an old report. Record again to see the exact words.</p>
+            )}
+          </Section>
+        )}
+
+        {/* Personal tips when the coach has written them, else the rule-based ones */}
+        {coachStatus && <div className="mt-6 rounded-xl bg-canvas px-4 py-3">{coachStatus}</div>}
+        {coachTips && coachTips.length > 0 ? (
+          <Section icon={LuPencil} title="How to improve">
+            <CoachTips tips={coachTips} />
+          </Section>
+        ) : (
+          !tooShort &&
+          tips.length > 0 && (
+            <Section icon={LuPencil} title="How to improve">
+              <ol className="space-y-1.5 text-[13px] text-ink-soft">
+                {tips.map((tip, i) => (
+                  <li key={tip} className="flex gap-2">
+                    <span className="font-semibold text-brand-600">{i + 1}.</span>
+                    {tip}
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )
+        )}
+
+        {/* Old reports have no details: keep the timeline */}
+        {!tooShort && !details && evidenceRows.length > 0 && (
+          <Section icon={LuTimer} title="Where it happened">
+            <div className="space-y-1 text-xs text-ink-soft">
+              {evidenceRows.map((row) => (
+                <div key={row.id} className="flex items-center gap-2">
+                  <span className="tabular-nums text-brand-700">{row.time}</span>
+                  <span>{row.text}</span>
+                </div>
+              ))}
+            </div>
+          </Section>
+        )}
       </div>
+    </div>
+  );
+}
 
-      {/* Too short: one tip only */}
-      {tooShort && (
-        <div className="mt-6 border-t border-line pt-4">
-          <p className="text-sm text-ink-faint">{tips[0] ?? "Answer each question with 3-4 sentences."}</p>
-        </div>
-      )}
+function Section({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-7">
+      <h3 className="mb-3 flex items-center gap-2 text-[14px] font-semibold">
+        <Icon className="size-4 text-brand-600" /> {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
 
-      {/* Strengths and weaknesses */}
-      {!tooShort && (strengths.length > 0 || weaknesses.length > 0) && (
-        <div className="mt-6 border-t border-line pt-6">
-          {strengths.length > 0 && (
-            <>
-              <p className="text-[11px] uppercase text-ink-faint">What went well</p>
-              <ul className="mt-2 space-y-1.5 text-[12px] text-emerald-700">
-                {strengths.map((s, i) => (
-                  <li key={`s-${i}`} className="flex items-start gap-2">
-                    <span className="flex-shrink-0 text-emerald-600">✓</span>
-                    <span className="flex-1">{s}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+const times = (n: number) => (n === 1 ? "once" : `${n} times`);
 
-          {weaknesses.length > 0 && (
-            <>
-              <p className="mt-4 text-[11px] uppercase text-ink-faint">What to improve</p>
-              <ul className="mt-2 space-y-1.5 text-[12px] text-amber-700">
-                {weaknesses.map((w, i) => (
-                  <li key={`w-${i}`} className="flex items-start gap-2">
-                    <span className="flex-shrink-0 text-amber-600">⚠</span>
-                    <span className="flex-1">{w}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+/** The exact words behind the counts. */
+function WhatYouDid({ details }: { details: FluencyDetails }) {
+  const groups = [
+    {
+      icon: LuRepeat,
+      label: "Repeated words",
+      items: details.repetitions.map((r) => ({ word: r.phrase, note: `said ${times(r.times)}` })),
+    },
+    {
+      icon: LuMessageCircle,
+      label: "Fillers",
+      items: details.fillers.map((f) => ({
+        word: f.word,
+        note: `${times(f.times)} · at ${f.at.map(formatTime).join(", ")}`,
+      })),
+    },
+    {
+      icon: LuPause,
+      label: "Long pauses",
+      items: details.longPauses.map((p) => ({
+        word: `${p.before} … ${p.after}`,
+        note: `${p.sec}s silent at ${formatTime(p.at)}`,
+      })),
+    },
+    {
+      icon: LuPencil,
+      label: "Changed your sentence",
+      items: details.selfCorrections.map((c) => ({ word: c.context, note: `at ${formatTime(c.at)}` })),
+    },
+  ].filter((group) => group.items.length > 0);
 
-      {/* Tips */}
-      {!tooShort && tips.length > 0 && (
-        <div className="mt-6 border-t border-line pt-6">
-          <p className="text-[11px] uppercase text-ink-faint">How to improve</p>
-          <ol className="mt-2 space-y-1 text-[12px] text-ink-soft">
-            {tips.map((tip, i) => (
-              <li key={`t-${i}`} className="flex items-start gap-2">
-                <span className="flex-shrink-0 text-brand-600">{i + 1}.</span>
-                <span className="flex-1">{tip}</span>
+  if (groups.length === 0) {
+    return <p className="text-[13px] text-ink-soft">No repeats, fillers or long pauses. Well done.</p>;
+  }
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {groups.map(({ icon: Icon, label, items }) => (
+        <div key={label} className="rounded-xl border border-line p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+            <Icon className="size-3.5 text-sun-600" /> {label}
+          </p>
+          <ul className="mt-2 space-y-2">
+            {items.map((item, i) => (
+              <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="rounded-md bg-sun-100 px-2 py-0.5 text-[13px] font-semibold text-sun-700">
+                  “{item.word}”
+                </span>
+                <span className="text-xs text-ink-faint">{item.note}</span>
               </li>
             ))}
-          </ol>
+          </ul>
         </div>
-      )}
-
-      {/* Evidence */}
-      {!tooShort && evidenceRows.length > 0 && (
-        <div className="mt-6 border-t border-line pt-4">
-          <p className="text-[11px] uppercase text-ink-faint">Where it happened</p>
-          <div className="mt-2 space-y-1 text-[11px] text-ink-soft">
-            {evidenceRows.map((row) => (
-              <div key={row.id} className="flex items-center gap-2">
-                <span className="tabular-nums text-emerald-600">{row.time}</span>
-                <span>{row.text}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      ))}
     </div>
+  );
+}
+
+function CoachTips({ tips }: { tips: NonNullable<FluencyCoaching["tips"]> }) {
+  return (
+    <ol className="space-y-3">
+      {tips.map((t, i) => {
+        const diff = diffWords(t.quote, t.better || t.quote);
+        return (
+          <li key={i} className="flex gap-3 rounded-xl border border-line p-4">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1 space-y-2 text-[13px]">
+              <p className="text-ink-soft">
+                <span className="mr-2 text-[11px] font-semibold text-ink-faint uppercase">You said</span>
+                <MarkedWords words={diff.said} kind="removed" />
+              </p>
+              {t.better && (
+                <p className="text-ink">
+                  <span className="mr-2 text-[11px] font-semibold text-brand-700 uppercase">Try</span>
+                  <MarkedWords words={diff.better} kind="added" />
+                </p>
+              )}
+              <p className="leading-relaxed text-ink">{t.explain}</p>
+              <p className="rounded-lg bg-brand-50 px-3 py-2 text-brand-800">
+                <b className="font-semibold">Practice:</b> {t.practice}
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

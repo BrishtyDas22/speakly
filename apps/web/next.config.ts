@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Monorepo: trace files from the repo root, not only apps/web.
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  // Speech analysis takes longer than the proxy's 30 s default. The api itself gives up at 120 s.
+  experimental: { proxyTimeout: 130_000 },
   // Role Play: the browser reaches the Role Play backend through this proxy.
   async rewrites() {
     const api = process.env.ROLEPLAY_API_URL ?? "http://127.0.0.1:4000";

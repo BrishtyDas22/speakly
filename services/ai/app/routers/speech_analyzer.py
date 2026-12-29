@@ -7,7 +7,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 
+from app.core import coach
 from app.core.audio import AudioConversionError, to_wav_16k_mono
 from app.core.filled_pauses import detect_hidden_fillers, insert_fillers
 from app.core.fluency import (
@@ -20,6 +22,7 @@ from app.core.fluency import (
     speaking_rate_wpm,
 )
 from app.core.fluency_band import fluency_band
+from app.core.fluency_evidence import build_details
 from app.core.fluency_feedback import build_feedback
 from app.core.transcribe import Transcript, transcribe
 
@@ -87,7 +90,12 @@ def analyze_audio(file: UploadFile, vad_filter: bool = False) -> dict:
         "band": asdict(band),
     }
 
-    # Feedback is an addition: if it fails, the rest of the result is still returned.
+    # Details and feedback are additions: if one fails, the rest of the result is still returned.
+    try:
+        fluency["details"] = build_details(words, pauses)
+    except Exception:
+        logger.exception("Building fluency details failed")
+
     try:
         filler_times = find_filler_times(words)
         feedback = asdict(
@@ -99,3 +107,25 @@ def analyze_audio(file: UploadFile, vad_filter: bool = False) -> dict:
         logger.exception("Building fluency feedback failed")
 
     return {"transcript": asdict(transcript), "fluency": fluency}
+
+
+class CoachRequest(BaseModel):
+    transcript: str = Field(min_length=1, max_length=20_000)
+    questions: list[str] = Field(min_length=1, max_length=10)
+    level: str | None = Field(default=None, max_length=2)
+    details: dict = Field(default_factory=dict)
+
+
+@router.post("/speech/coach")
+def start_coach(request: CoachRequest) -> dict:
+    """Start the LLM coaching in the background. Ask GET /speech/coach/{jobId} for the result."""
+    job_id = coach.start_job(request.transcript, request.questions, request.details)
+    return {"jobId": job_id}
+
+
+@router.get("/speech/coach/{job_id}")
+def coach_status(job_id: str) -> dict:
+    job = coach.get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Unknown coaching job.")
+    return job

@@ -28,6 +28,7 @@ import {
   SURPRISE_SCENARIOS,
   type Scenario,
 } from "./content";
+import { saveReport, syncReports } from "../report-sync";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
 import { answerRealChat, createRealChat, ROLEPLAY_REAL } from "../roleplay-api";
@@ -118,41 +119,47 @@ export interface DashboardData {
 
 export const userApi = {
   dashboard: (userId: string) =>
-    call<DashboardData>(() => {
-      const all = reportsOf(userId);
-      const s = all.filter((r) => r.ielts !== null);
-      const open = getDb()
-        .chats.filter((c) => c.userId === userId && c.answeredCount < c.questions.length)
-        .sort((a, b) => Number(a.ended) - Number(b.ended) || b.createdAt.localeCompare(a.createdAt));
-      return {
-        xp: xpOf(userId),
-        latest: s[s.length - 1] ?? null,
-        recent: [...all].reverse().slice(0, 5),
-        incompleteChat: open[0] ?? null,
-        sessions: all.length,
-      };
-    }),
+    syncReports(userId).then(() =>
+      call<DashboardData>(() => {
+        const all = reportsOf(userId);
+        const s = all.filter((r) => r.ielts !== null);
+        const open = getDb()
+          .chats.filter((c) => c.userId === userId && c.answeredCount < c.questions.length)
+          .sort((a, b) => Number(a.ended) - Number(b.ended) || b.createdAt.localeCompare(a.createdAt));
+        return {
+          xp: xpOf(userId),
+          latest: s[s.length - 1] ?? null,
+          recent: [...all].reverse().slice(0, 5),
+          incompleteChat: open[0] ?? null,
+          sessions: all.length,
+        };
+      }),
+    ),
   profile: (userId: string) =>
-    call(() => {
-      const user = findUser(userId);
-      const team = getDb().teams.find((t) => t.id === user.teamId) ?? null;
-      const all = reportsOf(userId);
-      const s = all.filter((r) => r.ielts !== null);
-      return {
-        user,
-        team,
-        reports: [...all].reverse(),
-        first: s[0] ?? null,
-        latest: s[s.length - 1] ?? null,
-        xp: xpOf(userId),
-      };
-    }),
+    syncReports(userId).then(() =>
+      call(() => {
+        const user = findUser(userId);
+        const team = getDb().teams.find((t) => t.id === user.teamId) ?? null;
+        const all = reportsOf(userId);
+        const s = all.filter((r) => r.ielts !== null);
+        return {
+          user,
+          team,
+          reports: [...all].reverse(),
+          first: s[0] ?? null,
+          latest: s[s.length - 1] ?? null,
+          xp: xpOf(userId),
+        };
+      }),
+    ),
   report: (reportId: string, userId?: string) =>
-    call(() => {
-      const r = getDb().reports.find((x) => x.id === reportId && (!userId || x.userId === userId));
-      if (!r) throw new Error("This report doesn't exist or you don't have access to it.");
-      return r;
-    }),
+    syncReports(userId).then(() =>
+      call(() => {
+        const r = getDb().reports.find((x) => x.id === reportId && (!userId || x.userId === userId));
+        if (!r) throw new Error("This report doesn't exist or you don't have access to it.");
+        return r;
+      }),
+    ),
 };
 
 // ---------- speech analyzer ----------
@@ -308,10 +315,7 @@ export const speechApi = {
         fixes: null,
         feedback: null,
       };
-      const db = getDb();
-      db.reports.push(report);
-      saveDb();
-      return report;
+      return keep(report);
     }
 
     const transcript = await transcribeRecording(input.recording);
@@ -328,12 +332,19 @@ export const speechApi = {
       fixes: null,
       feedback: null,
     };
-    const db = getDb();
-    db.reports.push(report);
-    saveDb();
-    return report;
+    return keep(report);
   },
 };
+
+/** Saves a new report to the database and keeps a copy in the browser. */
+async function keep(report: Report): Promise<Report> {
+  // Course topics are still demo data in the web, so their reports stay in the browser.
+  if (report.type === "speech" && !(await saveReport(report))) report.unsaved = true;
+  const db = getDb();
+  db.reports.push(report);
+  saveDb();
+  return report;
+}
 
 /** Plain lines for the report's tips list, until the report page has its own fluency section. */
 function fluencyLines(f: FluencyMeasures | null): string[] {
