@@ -69,6 +69,17 @@ def _equal(a, b) -> bool:
     return "ɾ" in (a, b) and a in FLAP_GROUP and b in FLAP_GROUP
 
 
+def enabled() -> bool:
+    """Off unless PRONUNCIATION_ENABLED=true, so other parts do not download the model."""
+    return os.getenv("PRONUNCIATION_ENABLED", "").strip().lower() == "true"
+
+
+def load() -> None:
+    """Load the model at startup, never on a learner's first request."""
+    if enabled():
+        _load()
+
+
 @lru_cache(maxsize=1)
 def _load():
     """Load the model once and reuse it for every request."""

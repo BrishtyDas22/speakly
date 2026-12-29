@@ -15,7 +15,7 @@ from fastapi import APIRouter, File, Form, HTTPException
 
 from app.core.audio import to_wav_16k_mono
 from app.core.fluency import FILLER_SOUND
-from app.core.pronunciation import analyze_pronunciation
+from app.core.pronunciation import analyze_pronunciation, enabled
 from app.core.transcribe import transcribe
 
 router = APIRouter(prefix="/speech", tags=["pronunciation"])
@@ -34,6 +34,8 @@ def _word_times(words: list) -> list[tuple[float, float]]:
 @router.post("/pronunciation")
 def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")) -> dict:
     """Pronunciation result only. No fluency data in this response."""
+    if not enabled():
+        raise HTTPException(status_code=503, detail="Pronunciation check is not switched on.")
     with tempfile.TemporaryDirectory() as tmpdir:
         source = Path(tmpdir) / "upload"
         source.write_bytes(file)

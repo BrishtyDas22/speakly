@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core import pronunciation as pronunciation_model
 from app.core.transcribe import get_model
 from app.roleplay import stt
 from app.routers import pronunciation, roleplay, speech_analyzer
@@ -28,6 +29,7 @@ def cors_origins() -> list[str]:
 async def lifespan(_: FastAPI):
     get_model()  # load the Whisper model once, at startup
     stt.load()  # only when ROLEPLAY_STT_MODEL is set
+    pronunciation_model.load()  # only when PRONUNCIATION_ENABLED=true
     yield
 
 
