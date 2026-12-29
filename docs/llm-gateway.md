@@ -6,9 +6,9 @@ FreeLLMAPI (<https://github.com/tashfeenahmed/freellmapi>) is a small router you
 
 ## Read first
 
-- **Test phase only, test data only.** `freellm` is used only when `APP_ENV` is in `FREELLM_ENVS` (default `development`, which means your own PC). `APP_ENV=production` is always refused, even if it is listed. **Never turn it on for staging or any shared server:** all test traffic would go through one FreeLLMAPI, which is the shared endpoint its rules forbid. The router picks from many providers, so text can reach companies we do not know: use test accounts and test text, never real learner data.
+- **Test phase only, test data only.** `freellm` is used only when `APP_ENV` is in `FREELLM_ENVS` (default `development`, which means your own PC). `APP_ENV=production` is always refused, even if it is listed. **Never turn it on for staging or for any server.** The only shared use allowed is the team host described below, reached from each person's own PC in development. The router picks from many providers, so text can reach companies we do not know: use test accounts and test text, never real learner data.
 - Its own README says it is for personal experimentation and learning, **not production**. Before we ship, set `LLM_PROVIDER_ORDER` without `freellm` and use Gemini or a paid API.
-- Each person runs their own copy with their own provider accounts. One account per provider. Do not share one endpoint or key with other people, and do not resell it.
+- Each person may run their own copy with their own provider accounts (one account per provider), **or** use the one team host below. Do not share an endpoint or key with anyone outside the team, and do not resell it.
 - Google's free tier is limited to professional/business use. Read each provider's terms.
 - Quality changes when a top model reaches its limit. There is no SLA. The 10.1B/month number is listed capacity, not what you can use.
 - Never put any key in the repo, a PR or an issue.
@@ -30,6 +30,40 @@ Set `FREELLM_BASE_URL` to your own FreeLLMAPI address. The default is `http://lo
 
 4. Restart the API / AI service. If FreeLLMAPI is down or fails, the next provider in the list is used.
 
+## Using the team host (test phase)
+
+One team member (now Raian, `raianrunam`) hosts a single FreeLLMAPI on their own PC for the whole team. You use it instead of running your own.
+
+Conditions, all of them:
+
+- It is reachable **only over a private network (Tailscale)**. Never public: no Tailscale Funnel, no ngrok, no open router ports.
+- Development and test data only. Never staging, never production, never real learner text.
+- The host owns the provider accounts and the key. The host sends the key **privately** (direct message). It never goes in the repo, a PR, an issue, `.env.example` or a group chat.
+- Only invited team members join the private network. Nobody shares access with outsiders.
+- If the key leaks, or when the test phase ends, the host regenerates it. Before launch, remove `freellm` from `LLM_PROVIDER_ORDER`.
+- The host's PC must be on. If it is off, requests fail over to the next provider (after the timeout).
+
+**Teammate setup**
+
+1. Install Tailscale (<https://tailscale.com/download>), accept the host's invite and sign in.
+2. In your own `.env` files (never commit), set the URL the host gives you and the key they send you privately:
+
+| File                           | Lines                                                                                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/.env` (Courses AI)   | `APP_ENV=development` `LLM_PROVIDER_ORDER=gemini,freellm` `FREELLM_BASE_URL=<team host URL>/v1` `FREELLM_API_KEY=...`                               |
+| `services/ai/.env` (Role Play) | `APP_ENV=development` `LLM_PROVIDER_ORDER=gemini,groq,freellm` `FREELLM_BASE_URL=<team host URL>/v1` `FREELLM_API_KEY=...` `LLM_TIMEOUT_SECONDS=15` |
+
+3. Restart the API / AI service. Check with `curl <team host URL>/v1/models -H "Authorization: Bearer <key>"`: it should list models.
+
+**Host setup** (the host only)
+
+1. Run FreeLLMAPI and add your own provider keys.
+2. Install Tailscale and run `tailscale serve --bg --http=8080 31415` (use your FreeLLMAPI port). The team URL is then `http://<pc-name>.<tailnet-name>.ts.net:8080`.
+3. Invite teammates in the Tailscale admin page. Remove people who leave.
+4. Turn sharing off with `tailscale serve --http=8080 off`.
+
+All requests spend the host's provider quotas, and one key cannot be limited per person: to cut someone off, regenerate the key and send the new one to the rest.
+
 ## How it works
 
 - Courses: `ai/provider-router.ts` reads `LLM_PROVIDER_ORDER` and tries the providers in order. `freellm` is used only when `FREELLM_API_KEY` is set and `freeLlmAllowed()` says the environment is allowed (`APP_ENV` in `FREELLM_ENVS`, never production). With no list, only Gemini is used (as before).
@@ -38,21 +72,21 @@ Set `FREELLM_BASE_URL` to your own FreeLLMAPI address. The default is `http://lo
 
 ## Team rules for the test phase
 
-- Each person runs their own FreeLLMAPI with their own provider accounts and their own unified key. No shared endpoint, no shared key.
+- Run your own FreeLLMAPI with your own accounts and key, or use the team host (see above). No other shared endpoint or key.
 - Only test data goes through it. No real learner text.
-- Only on your own PC in development. Never on staging or any shared server, and never in production.
+- Only from your own PC in development. Never on staging or any server, and never in production.
 - A key in a `.example` file, a PR or an issue must be rotated at once.
 
 ## FreeLLMAPI or one shared key? (test phase)
 
 Two different things. Do not mix them up.
 
-|               | FreeLLMAPI                                                                | One shared key on the server                                     |
-| ------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Where it runs | Your own PC, development only                                             | The staging server                                               |
-| Who uses it   | Only you                                                                  | Everyone who tests staging                                       |
-| Whose quota   | Your own provider accounts                                                | The key's owner (for example `GEMINI_API_KEY` set by the team)   |
-| Rule          | One FreeLLMAPI per person. Never shared, never staging, never production. | Allowed. Set in the server's secret settings, never in the repo. |
+|               | FreeLLMAPI                                                                              | One shared key on the server                                     |
+| ------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Where it runs | Your own PC, development only                                                           | The staging server                                               |
+| Who uses it   | Only you                                                                                | Everyone who tests staging                                       |
+| Whose quota   | Your own provider accounts                                                              | The key's owner (for example `GEMINI_API_KEY` set by the team)   |
+| Rule          | Your own, or the one team host over a private network. Never staging, never production. | Allowed. Set in the server's secret settings, never in the repo. |
 
 - If the whole team should test without each person needing keys, put **one Gemini key in the staging server's settings** and keep `freellm` out of `LLM_PROVIDER_ORDER` there. Staging then spends that key's quota, and FreeLLMAPI is never exposed.
 - Staging gets test data only. Free tiers may use requests to improve the provider's products, and they allow few requests per minute.
@@ -60,7 +94,7 @@ Two different things. Do not mix them up.
 
 ## What to ask the team
 
-- Who wants to use it? Each person runs their own FreeLLMAPI with their own accounts.
+- Who wants to use it? Run your own FreeLLMAPI, or use the team host.
 - Role Play owners (Bishal, Hasibul) and Brishty: please give a written ok in the PR for the `services/ai` provider change.
 - Does anyone have the Role Play timeout or request-per-minute limits in mind? Free tiers allow few requests per minute, so many learners at once can hit them.
 - Do not add the key to CI, Docker images or shared files.
