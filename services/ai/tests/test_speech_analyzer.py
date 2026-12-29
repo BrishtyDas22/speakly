@@ -44,3 +44,17 @@ def test_wav_returns_the_converted_audio(monkeypatch):
     assert response.status_code == 200
     assert response.content == b"RIFFwav"
     assert response.headers["content-type"] == "audio/wav"
+
+
+def test_fluency_returns_the_transcript_and_measures(monkeypatch):
+    words = [Word("Um,", 0.0, 0.4, 0.9), Word("I", 0.5, 0.7, 0.9), Word("agree.", 0.8, 1.2, 0.9)]
+    result = Transcript(text="Um, I agree.", words=words, duration=1.5)
+    monkeypatch.setattr(speech_analyzer, "to_wav_16k_mono", lambda source, target: target)
+    monkeypatch.setattr(speech_analyzer, "transcribe", lambda wav, vad_filter: result)
+
+    response = client.post("/speech/fluency", files=FILES)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["transcript"]["text"] == "Um, I agree."
+    assert {"wpm", "fillers", "pauses", "band", "details", "feedback"} <= body["fluency"].keys()
