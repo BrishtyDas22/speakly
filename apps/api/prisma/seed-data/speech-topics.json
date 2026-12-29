@@ -550,5 +550,125 @@
       "How do you describe your ideal team composition using character idioms?"
     ],
     "position": 45
+  },
+  {
+    "id": "fluency-memorable-trip",
+    "title": "A trip you remember",
+    "description": "Tell the story of a journey from start to end without long pauses.",
+    "imageKeywords": "suitcase,road",
+    "questions": [
+      "Describe a trip you still remember and why it was special to you.",
+      "Explain what happened from the morning to the night on the best day of that trip.",
+      "Tell me what you would change if you could take the same trip again."
+    ],
+    "position": 46
+  },
+  {
+    "id": "fluency-free-time",
+    "title": "How you spend your free time",
+    "description": "Talk at length about your hobbies and why you enjoy them.",
+    "imageKeywords": "guitar,garden",
+    "questions": [
+      "Describe the hobby you enjoy most and how you started it.",
+      "Explain what a relaxing weekend looks like for you from start to finish.",
+      "Tell me about a new activity you want to try and what attracts you to it."
+    ],
+    "position": 47
+  },
+  {
+    "id": "fluency-study-work",
+    "title": "Your studies or work",
+    "description": "Speak smoothly about what you do, what is hard and what you like.",
+    "imageKeywords": "desk,laptop",
+    "questions": [
+      "Describe what you study or do at work in a way a child could understand.",
+      "Explain the most difficult part of your day and how you handle it.",
+      "Tell me what you have learned from the people you study or work with."
+    ],
+    "position": 48
+  },
+  {
+    "id": "fluency-technology",
+    "title": "Technology in your life",
+    "description": "Give connected answers about how you use technology every day.",
+    "imageKeywords": "phone,city",
+    "questions": [
+      "Describe how you use your phone on a normal day.",
+      "Explain how life would change for you without the internet for a week.",
+      "Tell me about one piece of technology that you find really useful and why."
+    ],
+    "position": 49
+  },
+  {
+    "id": "fluency-food-culture",
+    "title": "Food and celebrations",
+    "description": "Keep talking about food, festivals and family habits.",
+    "imageKeywords": "festival,food",
+    "questions": [
+      "Describe your favourite festival and what your family does on that day.",
+      "Explain which dish you would cook for a guest from another country.",
+      "Tell me how the food you eat now is different from the food of your childhood."
+    ],
+    "position": 50
+  },
+  {
+    "id": "pron-th-sounds",
+    "title": "The two th sounds",
+    "description": "Practise th as in think and th as in this.",
+    "imageKeywords": "feather,lips",
+    "questions": [
+      "Describe three things that you think about on a Thursday morning.",
+      "Tell me about your mother, father or brother and the things they do together.",
+      "Explain how you would thank someone who helped you through a tough month."
+    ],
+    "position": 51
+  },
+  {
+    "id": "pron-v-w-b",
+    "title": "V, W and B sounds",
+    "description": "Keep very, west and best clearly different.",
+    "imageKeywords": "violin,window",
+    "questions": [
+      "Describe a village or a town that you would love to visit in winter.",
+      "Tell me which vegetables you buy every week and what you make with them.",
+      "Explain what you would do if you won a brand new van."
+    ],
+    "position": 52
+  },
+  {
+    "id": "pron-r-l",
+    "title": "R and L sounds",
+    "description": "Practise words like right and light, road and load.",
+    "imageKeywords": "lantern,river",
+    "questions": [
+      "Describe the road you take to reach your favourite place.",
+      "Tell me about a lovely restaurant and what you usually order there.",
+      "Explain the rules you follow in your own room or library."
+    ],
+    "position": 53
+  },
+  {
+    "id": "pron-long-short-vowels",
+    "title": "Long and short vowels",
+    "description": "Keep ship and sheep, full and fool apart.",
+    "imageKeywords": "ship,sheep",
+    "questions": [
+      "Describe a meal you would eat on a ship in the middle of the sea.",
+      "Tell me what makes you feel good when you are at school or at home.",
+      "Explain how you keep your things neat when you live in a small space."
+    ],
+    "position": 54
+  },
+  {
+    "id": "pron-s-sh-ch",
+    "title": "S, SH and CH sounds",
+    "description": "Say see, she and cheese without mixing them.",
+    "imageKeywords": "shell,chess",
+    "questions": [
+      "Describe what you would choose if you went shopping for a special occasion.",
+      "Tell me about a snack or sweet that children in your family cherish.",
+      "Explain how you would teach a simple game such as chess to a beginner."
+    ],
+    "position": 55
   }
 ]
