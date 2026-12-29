@@ -1,7 +1,7 @@
 import { BadGatewayException, BadRequestException } from "@nestjs/common";
 import type { PrismaService } from "../../../prisma/prisma.service";
 import type { CoursesService } from "../courses.service";
-import { parseAdminAnswer, parseAdminRequest, type AdminDraft } from "./admin-draft";
+import { maxLessonsFor, parseAdminAnswer, parseAdminRequest, type AdminDraft } from "./admin-draft";
 import { AI_RULES } from "./ai-rules";
 import { CourseAiService } from "./course-ai.service";
 import type { JsonModel } from "./gemini-client";
@@ -120,6 +120,32 @@ describe("parseAdminAnswer (the AI may only draft within the rules)", () => {
     expect(
       parseAdminAnswer(answer([lesson({ words: [...ten.slice(0, 9), "WORDA"] })]), null)?.draft.lessons[0],
     ).not.toHaveProperty("words");
+  });
+
+  describe("lesson limit", () => {
+    const longDraft = (n: number) => ({
+      ...previous(),
+      lessons: Array.from({ length: n }, (_, i) => ({ ...previous().lessons[0], id: `L${i}`, topics: [] })),
+    });
+    const keep = (n: number) => Array.from({ length: n }, (_, i) => lesson({ lessonId: `L${i}` }));
+
+    it("lets an existing course of 8 lessons get a 9th", () => {
+      expect(parseAdminAnswer(answer(keep(9)), longDraft(8))?.draft.lessons).toHaveLength(9);
+    });
+
+    it("keeps new courses at 8 lessons", () => {
+      expect(parseAdminAnswer(answer(keep(9)), null)).toBeNull();
+    });
+
+    it("lets an existing course grow by 4 lessons at a time", () => {
+      expect(parseAdminAnswer(answer(keep(24)), longDraft(20))).not.toBeNull();
+      expect(parseAdminAnswer(answer(keep(25)), longDraft(20))).toBeNull();
+    });
+
+    it("never goes past 30 lessons", () => {
+      expect(maxLessonsFor(longDraft(29))).toBe(30);
+      expect(parseAdminAnswer(answer(keep(31)), longDraft(30))).toBeNull();
+    });
   });
 
   it.each([
