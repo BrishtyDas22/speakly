@@ -36,7 +36,8 @@ One team member (now Raian, `raianrunam`) hosts a single FreeLLMAPI on their own
 
 Conditions, all of them:
 
-- It is reachable **only over a private network (Tailscale)**. Never public: no Tailscale Funnel, no ngrok, no open router ports.
+- It is reachable **only through Tailscale node sharing**: the host shares only the host machine with each teammate. Teammates are **not** invited into the host's tailnet, and only the FreeLLMAPI port is allowed. Never public: no Tailscale Funnel, no ngrok, no open router ports.
+- Only the API path `/v1` is published. The FreeLLMAPI **dashboard is never published**: the desktop app signs in local connections automatically, and a proxy on the host looks local to it.
 - Development and test data only. Never staging, never production, never real learner text.
 - The host owns the provider accounts and the key. The host sends the key **privately** (direct message). It never goes in the repo, a PR, an issue, `.env.example` or a group chat.
 - Only invited team members join the private network. Nobody shares access with outsiders.
@@ -45,7 +46,7 @@ Conditions, all of them:
 
 **Teammate setup**
 
-1. Install Tailscale (<https://tailscale.com/download>), accept the host's invite and sign in.
+1. Install Tailscale (<https://tailscale.com/download>), sign in with your own account, and open the machine-share link the host sends you (it adds only the host machine to your devices).
 2. In your own `.env` files (never commit), set the URL the host gives you and the key they send you privately:
 
 | File                           | Lines                                                                                                                                               |
@@ -58,9 +59,10 @@ Conditions, all of them:
 **Host setup** (the host only)
 
 1. Run FreeLLMAPI and add your own provider keys.
-2. Install Tailscale and run `tailscale serve --bg --http=8080 31415` (use your FreeLLMAPI port). The team URL is then `http://<pc-name>.<tailnet-name>.ts.net:8080`.
-3. Invite teammates in the Tailscale admin page. Remove people who leave.
-4. Turn sharing off with `tailscale serve --http=8080 off`.
+2. Install Tailscale and publish **only `/v1`** (use your FreeLLMAPI port; on Windows run it from PowerShell, because Git Bash changes `/v1` into a file path): `tailscale serve --bg --http=8080 --set-path /v1 http://127.0.0.1:31415/v1`. The team URL is then `http://<pc-name>.<tailnet-name>.ts.net:8080`. The dashboard (`/`) must answer 404.
+3. Share **only this machine**, not your tailnet: in the Tailscale admin page, Machines, the `...` menu of this PC, Share, and send each teammate the link (one link per person, so you can revoke one). Do not invite them as users.
+4. In the Tailscale access controls, allow shared users to reach this machine on **TCP port 8080 only** (shared machines are otherwise reachable on every port, including any dev server running on this PC).
+5. Remove a person's share when they leave. Turn sharing off with `tailscale serve --http=8080 off`.
 
 All requests spend the host's provider quotas, and one key cannot be limited per person: to cut someone off, regenerate the key and send the new one to the rest.
 
