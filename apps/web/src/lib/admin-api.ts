@@ -1,4 +1,5 @@
 // Calls to the admin-users API.
+import type { AssessmentResult } from "./roleplay-api";
 import type { Team } from "./team-list";
 import type { Report } from "./types";
 import type { UserListRow } from "./user-list";
@@ -28,11 +29,28 @@ async function find<T>(path: string, message: string): Promise<T | null> {
   return res.json() as Promise<T>;
 }
 
+/** A learner's Role Play session in the admin list (the report itself is loaded on its own page). */
+export interface RoleplaySessionRow {
+  id: string;
+  topic: string;
+  date: string; // ISO
+  status: string;
+  answered: number;
+  total: number;
+  overall: number | null;
+}
+
+export function getUserRoleplayResult(userId: string, sessionId: string) {
+  const path = `/admin/users/${encodeURIComponent(userId)}/roleplay/${encodeURIComponent(sessionId)}`;
+  return load<AssessmentResult>(path, "Couldn't load this Role Play report.");
+}
+
 export function getUserDetailAction(id: string) {
   return find<{
     user: UserListRow & { joinedAt: string };
     teams: { id: string; name: string }[];
     reports: Report[]; // oldest first
+    roleplay: RoleplaySessionRow[]; // newest first
     courses: { id: string; name: string; total: number; done: number }[];
   }>(`/admin/users/${encodeURIComponent(id)}`, "Couldn't load this user.");
 }
@@ -42,7 +60,7 @@ export function getUserReportAction(userId: string, reportId: string) {
   return find<Report>(path, "Couldn't load this report.");
 }
 
-type Failure = { ok: false; error: string; field?: "name" | "description" };
+type Failure = { ok: false; error: string; field?: "name" | "description" | "email"; userId?: string };
 
 const FAILED: Failure = { ok: false, error: "Something went wrong. Please try again." };
 
@@ -55,8 +73,12 @@ async function write(method: string, path: string, body?: object): Promise<{ ok:
   }).catch(() => null);
   if (!res) return FAILED;
   if (res.ok) return { ok: true, res };
-  const data = (await res.json().catch(() => null)) as { error?: { message: string; field?: Failure["field"] } } | null;
-  return data?.error ? { ok: false, error: data.error.message, field: data.error.field } : FAILED;
+  const data = (await res.json().catch(() => null)) as {
+    error?: { message: string; field?: Failure["field"]; userId?: string };
+  } | null;
+  return data?.error
+    ? { ok: false, error: data.error.message, field: data.error.field, userId: data.error.userId }
+    : FAILED;
 }
 
 async function saveTeam(method: string, path: string, name: string, description: string) {
@@ -91,3 +113,23 @@ export function setTeamAction(id: string, teamId: string | null) {
 export function addMembersAction(userIds: string[], teamId: string) {
   return saveMembers(userIds, teamId);
 }
+
+/** `emailSent: false` means the user is invited but the email failed: use Resend. */
+export async function inviteUser(email: string, teamId: string | null) {
+  const r = await write("POST", "/admin/users", { email, teamId });
+  return r.ok ? { ok: true as const, ...((await r.res.json()) as { email: string; emailSent: boolean }) } : r;
+}
+
+export async function resendInvite(id: string) {
+  const r = await write("POST", `/admin/users/${encodeURIComponent(id)}/resend-invite`);
+  return r.ok ? { ok: true as const, ...((await r.res.json()) as { email: string; emailSent: boolean }) } : r;
+}
+
+async function change(method: string, path: string) {
+  const r = await write(method, path);
+  return r.ok ? { ok: true as const } : r;
+}
+
+export const revokeInvite = (id: string) => change("DELETE", `/admin/users/${encodeURIComponent(id)}/invite`);
+export const deactivateUser = (id: string) => change("POST", `/admin/users/${encodeURIComponent(id)}/deactivate`);
+export const reactivateUser = (id: string) => change("POST", `/admin/users/${encodeURIComponent(id)}/reactivate`);

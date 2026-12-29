@@ -25,6 +25,8 @@ export function roleplayConfig() {
     // The agreed session shape: 5 main questions = 2 warm-up, 2 explanation, 1 ending.
     totalTurns: 5,
     warmUpTurns: 2,
+    // After the 5 required questions the learner may continue; the system ends the chat after this many bonus questions.
+    maxExtraTurns: num("MAX_EXTRA_TURNS", 20),
     maxNudges: num("MAX_NUDGES_PER_QUESTION", 2),
     minExplainSeconds: num("MIN_EXPLAIN_SECONDS", 25),
     // Saying this many words also meets the speaking-time rule (a fast speaker is not nudged for being quick).
@@ -33,6 +35,10 @@ export function roleplayConfig() {
     engineUrl: (process.env.ENGINE_URL ?? "http://localhost:8000").replace(/\/$/, ""),
     engineServiceKey: process.env.ENGINE_SERVICE_KEY ?? "",
     engineTimeoutMs: num("ENGINE_TIMEOUT_MS", 15000),
+
+    // "engine": the live chat transcribes each answer with our own model instead of trusting the browser's text.
+    liveStt: process.env.ROLEPLAY_LIVE_STT === "engine",
+    liveSttTimeoutMs: num("ROLEPLAY_LIVE_STT_TIMEOUT_MS", 20000),
 
     // Limits per learner. Looser outside production so testing is not blocked.
     sessionsPerDay: num("SESSIONS_PER_DAY", production ? 10 : 200),
@@ -43,6 +49,9 @@ export function roleplayConfig() {
     audioMaxSeconds: num("AUDIO_MAX_SECONDS", 90),
     ffmpegPath: process.env.FFMPEG_PATH ?? "ffmpeg",
     ffprobePath: process.env.FFPROBE_PATH ?? "ffprobe",
+
+    // "context": the report also judges politeness turn by turn, using who is listening and what was said before.
+    politenessContext: process.env.ROLEPLAY_POLITENESS === "context",
 
     // "mock" gives fake scores so the whole flow works without the assessment model. "http" calls the real one.
     assessmentMode: (process.env.ASSESSMENT_MODE ?? "mock") as "mock" | "http",

@@ -13,6 +13,7 @@ import {
 } from "react-icons/lu";
 import { RadarChart } from "@/components/charts";
 import { LevelBadge } from "@/components/level-badge";
+import { ChatActivityRow } from "@/components/chat-activity-row";
 import { SessionRow } from "@/components/session-row";
 import { ButtonLink, ProgressBar, Words } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/states";
@@ -170,16 +171,19 @@ export default function DashboardPage() {
         <section className="card p-5 lg:col-span-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[15px] font-semibold">Recent activity</h2>
-            {data.recent.length > 0 && (
+            {data.recent.length + data.recentChats.length > 0 && (
               <Link href="/app/profile" className="text-xs font-medium text-ink-soft hover:text-ink">
                 View all
               </Link>
             )}
           </div>
-          {data.recent.length ? (
+          {data.recent.length + data.recentChats.length ? (
             <div className="-mx-3">
-              {data.recent.map((r, i) => (
-                <SessionRow key={r.id} index={i} report={r} href={`/app/report/${r.id}`} />
+              {data.recentChats.map((c, i) => (
+                <ChatActivityRow key={c.id} index={i} chat={c} />
+              ))}
+              {data.recent.slice(0, Math.max(0, 5 - data.recentChats.length)).map((r, i) => (
+                <SessionRow key={r.id} index={i + data.recentChats.length} report={r} href={`/app/report/${r.id}`} />
               ))}
             </div>
           ) : (

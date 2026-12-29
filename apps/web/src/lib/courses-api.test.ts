@@ -11,7 +11,11 @@ const reply = (status: number, body?: unknown) =>
     }),
   );
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 describe("request", () => {
   it("returns the JSON of a successful call", async () => {
@@ -68,6 +72,23 @@ describe("request", () => {
         keepalive: true,
         body: '{"a":1}',
         headers: { "Content-Type": "application/json" },
+      }) as unknown,
+    );
+  });
+});
+
+describe("admin AI builder", () => {
+  it("with the real API on, sends the message and the draft on screen to the AI draft route", async () => {
+    vi.stubEnv("NEXT_PUBLIC_COURSES_API", "real");
+    vi.resetModules();
+    const { courseAdminApi } = await import("./courses-api");
+    reply(200, { reply: "Done.", draft: null });
+    await expect(courseAdminApi.aiBuild("add a lesson", null)).resolves.toEqual({ reply: "Done.", draft: null });
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/courses/ai/draft",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ prompt: "add a lesson", draft: null }),
       }) as unknown,
     );
   });

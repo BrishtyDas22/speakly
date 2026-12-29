@@ -27,8 +27,10 @@ import { useCurrentUser } from "@/lib/auth";
 import { useQuery, useSearchParam } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
+import { courseApi, COURSES_API_REAL } from "@/lib/courses-api";
 import { speechApi } from "@/lib/mock/api";
 import { SPEECH_CATEGORIES } from "@/lib/mock/content";
+import { SpeechSessionFailed } from "@/lib/speech-api";
 import type { Recording, SpeechCategory } from "@/lib/types";
 
 interface ActiveTopic {
@@ -40,6 +42,15 @@ interface ActiveTopic {
 }
 
 type Phase = "pick" | "loading" | "topic" | "analyzing" | "failed" | "loadError";
+
+/** A course topic's title and questions. With the real courses API the browser's demo data may not have it. */
+async function courseTopic(userId: string, courseId: string, topicId: string) {
+  if (!COURSES_API_REAL) return speechApi.courseTopic(courseId, topicId);
+  const course = await courseApi.detail(userId, courseId);
+  const topic = course.lessons.flatMap((l) => l.topics).find((t) => t.id === topicId);
+  if (!topic) throw new Error("This course topic could not be found.");
+  return { topic: topic.title, questions: topic.questions, courseName: course.name };
+}
 
 export default function SpeechAnalyzerPage() {
   const user = useCurrentUser();
@@ -53,23 +64,32 @@ export default function SpeechAnalyzerPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<SpeechCategory>("fluency");
 
-  const fromCourse = !!(courseId && topicId);
-
   // Initialize tab from URL (?tab=grammar) so refresh / back button work.
   useEffect(() => {
     const urlTab = new URLSearchParams(window.location.search).get("tab") as SpeechCategory | null;
     if (urlTab && SPEECH_CATEGORIES.some((c) => c.id === urlTab)) setTab(urlTab);
   }, []);
 
+  // Set when the API analysed the recording and failed: "Try again" then retries that session (no new upload).
+  const [failedSessionId, setFailedSessionId] = useState<string | null>(null);
+
+  const fromCourse = !!(courseId && topicId);
+
+  /** A new (or cleared) recording is a new upload, so an earlier failed session is forgotten. */
+  const changeRecording = (r: Recording | null) => {
+    setRecording(r);
+    setFailedSessionId(null);
+  };
+
   /** course topic → that topic; picked id → that topic; otherwise a random one */
   const loadTopic = async (pickedId?: string) => {
     setPhase("loading");
     setError(null);
-    setRecording(null);
+    changeRecording(null);
     try {
       const t =
         courseId && topicId
-          ? { ...(await speechApi.courseTopic(courseId, topicId)), courseId, topicId }
+          ? { ...(await courseTopic(user.id, courseId, topicId)), courseId, topicId }
           : pickedId
             ? await speechApi.topic(pickedId)
             : await speechApi.randomTopic(active?.topic, tab);
@@ -98,18 +118,21 @@ export default function SpeechAnalyzerPage() {
     if (!active || !recording) return;
     setPhase("analyzing");
     try {
-      const report = await speechApi.submit({
-        userId: user.id,
-        topic: active.topic,
-        questions: active.questions,
-        recording,
-        courseId: active.courseId,
-        topicId: active.topicId,
-        // The tab decides which feedback the user gets. Course topics keep the default (fluency).
-        category: fromCourse ? undefined : tab,
-      });
+      const report = failedSessionId
+        ? await speechApi.retry({ sessionId: failedSessionId, recording })
+        : await speechApi.submit({
+            userId: user.id,
+            topic: active.topic,
+            questions: active.questions,
+            recording,
+            courseId: active.courseId,
+            topicId: active.topicId,
+            // The tab decides which feedback the user gets. Course topics keep the default (fluency).
+            category: fromCourse ? undefined : tab,
+          });
       router.push(`/app/report/${report.id}?new=1`);
     } catch (e) {
+      setFailedSessionId(e instanceof SpeechSessionFailed ? e.sessionId : null);
       setError(e instanceof Error ? e.message : "Analysis failed.");
       setPhase("failed");
     }
@@ -155,7 +178,7 @@ export default function SpeechAnalyzerPage() {
             variant="secondary"
             size="sm"
             onClick={() => {
-              setRecording(null);
+              changeRecording(null);
               setPhase("pick");
             }}
             disabled={phase === "analyzing"}
@@ -201,7 +224,7 @@ export default function SpeechAnalyzerPage() {
 
       {/* One recorder for the whole topic */}
       <section className="card animate-rise mt-4 p-5">
-        <SessionRecorder value={recording} onChange={setRecording} disabled={phase === "analyzing"} />
+        <SessionRecorder value={recording} onChange={changeRecording} disabled={phase === "analyzing"} />
       </section>
 
       <div className="mt-4 flex items-center justify-end gap-3">

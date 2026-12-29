@@ -389,6 +389,10 @@ model Report {
   cefrDetail  Json? // CefrDetail
   fixes       Json? // Fixes
   feedback    Json? // FeedbackPoint[]
+  /// Speech Analyzer: the transcript with the time of each word, TimedWord[]
+  timedWords  Json?
+  /// Speech Analyzer: scores of the speech assessment service, { status, report? }; null when it is off
+  assessment  Json?
   tips        String[]
 
   // Speech Analyzer results, in the shapes of apps/web/src/lib/types.ts
@@ -396,7 +400,6 @@ model Report {
   fluency       Json? // FluencyMeasures
   coaching      Json? // FluencyCoaching
   pronunciation Json?
-  timedWords    Json? // TimedWord[]
 
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   speechTopic   SpeechTopic?     @relation(fields: [speechTopicId], references: [id], onDelete: SetNull)
@@ -485,11 +488,19 @@ enum RoleplaySessionStatus {
   abandoned
 }
 
-/// warm_up = main questions 1-2, explanation = 3-4, ending = 5.
+/// warm_up = main questions 1-2, explanation = 3-4, ending = 5, extra = bonus questions after the learner chose to continue.
 enum RoleplayStage {
   warm_up
   explanation
   ending
+  extra
+}
+
+/// core = the 5 required questions, checkpoint = waiting for "continue or end?", extended = bonus questions until the learner ends.
+enum RoleplayPhase {
+  core
+  checkpoint
+  extended
 }
 
 /// explain needs an answer plus a reason and a minimum speaking time; short does not.
@@ -551,6 +562,11 @@ model RoleplaySession {
   totalTurns     Int                   @default(5)
   turnsCompleted Int                   @default(0)
   status         RoleplaySessionStatus @default(active)
+  phase          RoleplayPhase         @default(core)
+  /// Set when the 5 required questions are done: the system's target for the learner is met.
+  coreCompletedAt DateTime?
+  /// How many times the checkpoint answer was not understood (after 2 the learner must use the buttons).
+  checkpointTries Int                  @default(0)
   /// The finished report (scores come from the assessment service).
   report         Json?
   createdAt      DateTime              @default(now())

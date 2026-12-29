@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LuArrowRight, LuBookOpen, LuLayers, LuMessagesSquare, LuMic } from "react-icons/lu";
+import { LuArrowRight, LuBookOpen, LuLayers, LuMessagesSquare, LuMic, LuSparkles } from "react-icons/lu";
 import { ButtonLink, PageHeader, ProgressBar } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useCurrentUser } from "@/lib/auth";
@@ -14,7 +14,16 @@ export default function MyCoursesPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Learning path" title="My Courses" subtitle="Courses assigned to you by your admin." />
+      <PageHeader
+        eyebrow="Learning path"
+        title="My Courses"
+        subtitle="Courses assigned to you by your admin, and the ones you create."
+        actions={
+          <ButtonLink href="/app/courses/create">
+            <LuSparkles className="size-4" /> Create my course
+          </ButtonLink>
+        }
+      />
       {loading && (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (

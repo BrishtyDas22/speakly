@@ -37,6 +37,12 @@ export const welcomeEmail = (to: string): Email => ({
   text: "Welcome to Speakly. Your account has been created.",
 });
 
+export const inviteEmail = (to: string, link: string): Email => ({
+  to,
+  subject: "You're invited to Speakly",
+  text: `You've been invited to Speakly.\n\nCreate your account: ${link}\n\nThe link works once and expires in 7 days.`,
+});
+
 export const resetEmail = (to: string, link: string): Email => ({
   to,
   subject: "Reset your Speakly password",

@@ -112,6 +112,8 @@ export function ProgressLineChart({
   height = 260,
   min = 0,
   max = 9,
+  tickStep,
+  decimals = 1,
   className,
 }: {
   labels: string[];
@@ -119,6 +121,10 @@ export function ProgressLineChart({
   height?: number;
   min?: number;
   max?: number;
+  /** Gap between the grid lines; by default 1.5 for a wide range and 1 for a narrow one (the IELTS chart). */
+  tickStep?: number;
+  /** Decimals shown in the hover value. */
+  decimals?: number;
   className?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -132,7 +138,7 @@ export function ProgressLineChart({
   const x = (i: number) => (n <= 1 ? L + (W - L - Rr) / 2 : L + (i * (W - L - Rr)) / (n - 1));
   const y = (v: number) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const ticks: number[] = [];
-  for (let t = min; t <= max; t += max - min > 5 ? 1.5 : 1) ticks.push(t);
+  for (let t = min; t <= max; t += tickStep ?? (max - min > 5 ? 1.5 : 1)) ticks.push(t);
   const labelEvery = Math.max(1, Math.ceil(n / 8));
   const single = series.length === 1;
 
@@ -235,7 +241,7 @@ export function ProgressLineChart({
           {series.map((s) => (
             <div key={s.label} className="flex items-center gap-2 whitespace-nowrap">
               <span className="size-2 rounded-full" style={{ background: s.color }} />
-              {s.label}: <b className="tabular-nums">{s.values[hover].toFixed(1)}</b>
+              {s.label}: <b className="tabular-nums">{s.values[hover].toFixed(decimals)}</b>
             </div>
           ))}
         </div>

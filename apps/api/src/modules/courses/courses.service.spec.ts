@@ -161,3 +161,29 @@ describe("CoursesService.update (saving lessons)", () => {
     expect(SAVE_TRANSACTION.timeout).toBeGreaterThan(5_000);
   });
 });
+
+describe("courses made by a learner (AI builder)", () => {
+  const learnerMade = { OR: [{ createdById: null }, { createdBy: { is: { role: { not: "user" } } } }] };
+
+  it("keeps them out of the admin list and out of the lesson library", async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new CoursesService({
+      course: { findMany },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService);
+    await service.list();
+    await service.lessonLibrary();
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls as [{ where: unknown }][]) expect(args.where).toEqual(learnerMade);
+  });
+
+  it("saves the learner as the creator, and no creator for admin courses", async () => {
+    const { service, tx } = setup();
+    const create = jest.fn().mockResolvedValue({ id: "c9" });
+    (tx as unknown as { course: Record<string, unknown> }).course.create = create;
+    await service.create(input([]), "u1");
+    await service.create(input([]));
+    expect(create).toHaveBeenNthCalledWith(1, { data: has({ createdById: "u1" }) });
+    expect(create).toHaveBeenNthCalledWith(2, { data: has({ createdById: undefined }) });
+  });
+});

@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.transcribe import get_model
+from app.roleplay import stt
 from app.routers import pronunciation, roleplay, speech_analyzer
 
 DEFAULT_CORS_ORIGINS = "http://localhost:3000"
@@ -26,6 +27,7 @@ def cors_origins() -> list[str]:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     get_model()  # load the Whisper model once, at startup
+    stt.load()  # only when ROLEPLAY_STT_MODEL is set
     yield
 
 

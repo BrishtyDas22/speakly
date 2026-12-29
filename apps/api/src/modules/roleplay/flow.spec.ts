@@ -1,10 +1,24 @@
-import { chooseTopic, localDecision, stageFor, typeFor } from "./flow";
+import {
+  asksToEnd,
+  chooseTopic,
+  classifyCheckpoint,
+  isEndNo,
+  isEndYes,
+  localDecision,
+  stageFor,
+  typeFor,
+} from "./flow";
 
 describe("flow", () => {
   it("5 questions = 2 warm-up, 2 explanation, 1 ending", () => {
     const stages = [1, 2, 3, 4, 5].map((p) => stageFor(p, 5));
     expect(stages).toEqual(["warm_up", "warm_up", "explanation", "explanation", "ending"]);
     expect(stages.map(typeFor)).toEqual(["short", "short", "explain", "explain", "short"]);
+  });
+
+  it("questions after the 5th are bonus ('extra') questions without the depth rule", () => {
+    expect([6, 7, 12].map((p) => stageFor(p, 5))).toEqual(["extra", "extra", "extra"]);
+    expect(typeFor("extra")).toBe("short");
   });
 
   const base = {
@@ -56,5 +70,82 @@ describe("chooseTopic", () => {
   });
   it("starts a new cycle when every topic was used", () => {
     expect(chooseTopic(topics, new Set(["a", "b", "c"]), 1).cycle).toBe(2);
+  });
+});
+
+describe("classifyCheckpoint", () => {
+  it.each([
+    ["yes", "continue"],
+    ["Yes, let's continue!", "continue"],
+    ["I want to keep going", "continue"],
+    ["sure, one more", "continue"],
+    ["no, I don't want to stop", "continue"],
+    ["I do not want to end yet, more please", "continue"],
+    ["I'm not done yet", "continue"],
+    ["I am not finished", "continue"],
+    ["I'm not done, more please", "continue"],
+    ["not enough, more", "continue"],
+    ["end", "end"],
+    ["No thanks, I'm done", "end"],
+    ["let's stop here", "end"],
+    ["yes, let's stop", "end"],
+    ["that's all", "end"],
+    ["", "unclear"],
+    ["hmm", "unclear"],
+    ["banana", "unclear"],
+  ])("%s -> %s", (said, expected) => {
+    expect(classifyCheckpoint(said)).toBe(expected);
+  });
+});
+
+describe("asksToEnd: leaving by voice", () => {
+  it.each([
+    "Uh, I want to end the chat, thank you.",
+    "It was a horrible deal. Thank you. And please, uh, let's stop here for now. Thank you very much for conversing with me.",
+    "Can we end this conversation?",
+    "End chat.",
+    "Stop here.",
+    "I want to finish now.",
+    "Please stop here for now.",
+    "I’m done.",
+    "Stop.",
+  ])("ends on %s", (said) => expect(asksToEnd(said)).toBe(true));
+
+  it.each([
+    "We had to stop the release because of the bug.",
+    "The app should end the session after ten minutes.",
+    "I don't want to end the chat.",
+    "No, let's not stop.",
+    "I tested it and fixed it. That's all.",
+    "I want to finish the report before lunch.",
+    "The sign said stop. So I waited.",
+  ])("does not end on %s", (said) => expect(asksToEnd(said)).toBe(false));
+});
+
+describe("asking before ending by voice", () => {
+  it.each([
+    "Yes.",
+    "Yeah, please.",
+    "Um, yes, end the chat.",
+    "I want to end it.",
+    "Yes, I'm done.",
+    "Okay.",
+    "Of course.",
+  ])("takes %s as yes", (said) => expect(isEndYes(said)).toBe(true));
+
+  it.each([
+    "Yes, I'm done with the report.",
+    "Yes, I finished the task yesterday.",
+    "Okay, let's continue.",
+    "No.",
+    "",
+  ])("does not take %s as yes", (said) => expect(isEndYes(said)).toBe(false));
+
+  it.each(["No.", "No, let's continue.", "Not yet.", "No, I don't."])("takes %s as no", (said) =>
+    expect(isEndNo(said)).toBe(true),
+  );
+
+  it("takes a real answer as neither", () => {
+    expect(isEndNo("No, the report is still waiting for review.")).toBe(false);
   });
 });

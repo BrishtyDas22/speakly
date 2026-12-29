@@ -27,6 +27,9 @@ import {
 import type { Cefr, FeedbackPoint, Fixes, Report } from "@/lib/types";
 import { LevelBadge } from "./level-badge";
 import { ScoreBar, ScoreRing } from "./score-bar";
+import { takeOver } from "@/lib/playback";
+
+const stopWord = () => window.speechSynthesis.cancel();
 
 export function speak(text: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -34,6 +37,7 @@ export function speak(text: string) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "en-GB";
   u.rate = 0.85;
+  takeOver(stopWord);
   window.speechSynthesis.speak(u);
 }
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { LuPause, LuPlay, LuRotateCcw, LuRotateCw } from "react-icons/lu";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
+import { hasSound, takeOver } from "@/lib/playback";
 
 /** Seconds the back and forward buttons jump. */
 const SKIP_SECONDS = 5;
@@ -40,6 +41,11 @@ export function AudioPlayer({
   const [time, setTime] = useState(0);
   const [broken, setBroken] = useState(false);
   const playable = !!url && !broken;
+  const pause = useCallback(() => {
+    audio.current?.pause();
+    setPlaying(false);
+  }, []);
+  useEffect(() => () => audio.current?.pause(), []);
 
   useEffect(() => {
     const a = audio.current;
@@ -75,11 +81,17 @@ export function AudioPlayer({
 
   const length = Math.max(1, durationSec);
 
-  const play = () =>
-    audio.current
-      ?.play()
-      .then(() => setPlaying(true))
-      .catch(() => setBroken(true));
+  // Only one recording plays at a time on the page.
+  const play = () => {
+    const a = audio.current;
+    if (!a) return;
+    takeOver(pause);
+    a.play().then(
+      () => (hasSound(pause) ? setPlaying(true) : pause()),
+      // "AbortError" only means another sound paused this one before it began
+      (e: Error) => e.name !== "AbortError" && setBroken(true),
+    );
+  };
 
   const seek = (seconds: number) => {
     const a = audio.current;
@@ -92,19 +104,15 @@ export function AudioPlayer({
   useImperativeHandle(ref, () => ({
     playFrom: (seconds) => {
       seek(seconds);
-      if (playable) void play();
+      if (playable) play();
     },
   }));
 
   const toggle = () => {
     const a = audio.current;
     if (!a || !playable) return;
-    if (playing) {
-      a.pause();
-      setPlaying(false);
-    } else {
-      void play();
-    }
+    if (playing) return pause();
+    play();
   };
 
   const bars = 28;
