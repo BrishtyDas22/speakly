@@ -25,13 +25,15 @@ import {
   SKILL_ORDER,
 } from "@/lib/level";
 import type { Fixes, QuestionResult, Report, TimedWord, Token } from "@/lib/types";
-import { AudioPlayer } from "./audio-player";
+import { FluencyReport } from "./fluency-coaching";
+import { AudioPlayer, type AudioPlayerHandle } from "./audio-player";
 import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
 import { ScoreBar } from "./score-bar";
 import { TimedTranscript } from "./timed-transcript";
 import { Button, Chip } from "./ui/primitives";
 import { XpCounter } from "./xp-counter";
+import { PronunciationCard, type PronunciationResult } from "./pronunciation-card";
 
 /**
  * <FeedbackReport /> — same layout in Speech Analyzer, Role Play, Course and
@@ -178,7 +180,7 @@ export function FeedbackReport({
           {report.audio && report.audio.durationSec > 0 && (
             <div className="card mt-3 flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="text-[13px] font-medium text-ink-soft">Your recording</span>
-              <AudioPlayer url={report.audio.url} durationSec={report.audio.durationSec} />
+              <AudioPlayer url={report.audio.url} durationSec={report.audio.durationSec} seekable />
               <span className="text-xs text-ink-faint">One recording for all questions</span>
             </div>
           )}
@@ -199,6 +201,19 @@ export function FeedbackReport({
             </div>
           )}
         </section>
+      )}
+
+      {/* 6. Fluency card (shown when transcript exists) */}
+      {/* 6. One card per tab: a tab only ever shows its own feedback */}
+      {report.fluency && (!report.category || report.category === "fluency") && (
+        <FluencyReport report={report} readOnly={readOnly} />
+      )}
+      {report.pronunciation && report.category === "pronunciation" && (
+        <PronunciationCard
+          result={report.pronunciation as unknown as PronunciationResult}
+          audioUrl={report.audio?.url}
+          practise={!readOnly}
+        />
       )}
 
       {/* 6. Feedback (single recording) or tips (Role Play) */}
@@ -330,6 +345,8 @@ function TranscriptReport({
   audio: { url: string | null; durationSec: number } | null | undefined;
 }) {
   const durationSec = audio?.durationSec ?? (words.length ? words[words.length - 1].end : 0);
+  const player = useRef<AudioPlayerHandle>(null);
+  const [currentTime, setCurrentTime] = useState(0);
   return (
     <section>
       <SectionTitle title="Your transcript" subtitle="Every line shows when you said it" />
@@ -347,9 +364,20 @@ function TranscriptReport({
         </div>
         <div className="px-4 pt-3 pb-4">
           <div className="mb-2 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Your recording</div>
-          <AudioPlayer url={audio?.url ?? null} durationSec={durationSec} />
+          <AudioPlayer
+            ref={player}
+            url={audio?.url ?? null}
+            durationSec={durationSec}
+            seekable
+            onTimeChange={setCurrentTime}
+          />
+          {audio?.url && <p className="mt-1.5 text-xs text-ink-faint">Click a line below to hear it.</p>}
           <div className="mt-4 mb-1 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Your answer</div>
-          <TimedTranscript words={words} />
+          <TimedTranscript
+            words={words}
+            currentTime={currentTime}
+            onPlayFrom={audio?.url ? (seconds) => player.current?.playFrom(seconds) : undefined}
+          />
         </div>
       </div>
     </section>

@@ -42,3 +42,4 @@ Thumbs.db
 
 # Role Play uploaded audio
 apps/api/storage/
+services/ai/models
