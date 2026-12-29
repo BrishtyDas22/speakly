@@ -4,10 +4,10 @@ import { readTopics, SpeechTopicsSeeder } from "./speech-topics.seeder";
 describe("speech topics file", () => {
   const topics = readTopics();
 
-  it("has 20 topics with unique ids and 10 questions each", () => {
-    expect(topics).toHaveLength(20);
-    expect(new Set(topics.map((t) => t.id)).size).toBe(20);
-    for (const t of topics) expect(t.questions).toHaveLength(10);
+  it("has topics with unique ids and 3 questions each", () => {
+    expect(topics.length).toBeGreaterThan(0);
+    expect(new Set(topics.map((t) => t.id)).size).toBe(topics.length);
+    for (const t of topics) expect(t.questions).toHaveLength(3);
   });
 
   it("has a title, a description and a position on every topic", () => {

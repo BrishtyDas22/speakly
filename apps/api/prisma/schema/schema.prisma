@@ -395,6 +395,12 @@ model Report {
   assessment  Json?
   tips        String[]
 
+  // Speech Analyzer results, in the shapes of apps/web/src/lib/types.ts
+  category      String? // the tab: fluency, pronunciation, grammar, ...
+  fluency       Json? // FluencyMeasures
+  coaching      Json? // FluencyCoaching
+  pronunciation Json?
+
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   speechTopic   SpeechTopic?     @relation(fields: [speechTopicId], references: [id], onDelete: SetNull)
   course        Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)

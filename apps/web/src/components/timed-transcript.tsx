@@ -49,20 +49,55 @@ function stamp(sec: number): string {
  * <TimedTranscript /> — the real transcript of a recording, one line per
  * sentence or pause, each with the time it was spoken.
  */
-export function TimedTranscript({ words, className }: { words: TimedWord[]; className?: string }) {
+export function TimedTranscript({
+  words,
+  className,
+  currentTime = 0,
+  onPlayFrom,
+}: {
+  words: TimedWord[];
+  className?: string;
+  /** Where the recording is now; that line is highlighted. */
+  currentTime?: number;
+  /** When given, clicking a line plays the recording from there. */
+  onPlayFrom?: (seconds: number) => void;
+}) {
   const lines = groupIntoLines(words);
   if (lines.length === 0) return null;
+  const active = currentTime > 0 ? lines.findLastIndex((line) => line.start <= currentTime + 0.3) : -1;
 
   return (
     <ol className={cn("space-y-2", className)}>
-      {lines.map((line, i) => (
-        <li key={i} className="flex gap-3">
-          <span className="w-10 shrink-0 pt-0.5 text-right text-xs font-semibold text-brand-700 tabular-nums">
-            {stamp(line.start)}
-          </span>
-          <span className="text-sm leading-relaxed text-ink">{line.text}</span>
-        </li>
-      ))}
+      {lines.map((line, i) => {
+        const content = (
+          <>
+            <span className="w-10 shrink-0 pt-0.5 text-right text-xs font-semibold text-brand-700 tabular-nums">
+              {stamp(line.start)}
+            </span>
+            <span className="text-sm leading-relaxed text-ink">{line.text}</span>
+          </>
+        );
+        return (
+          <li key={i}>
+            {onPlayFrom ? (
+              <button
+                type="button"
+                // A little early, so the first word is not cut.
+                onClick={() => onPlayFrom(Math.max(0, line.start - 0.2))}
+                title="Play from here"
+                className={cn(
+                  "flex w-full gap-3 rounded-lg py-1 text-left transition-colors hover:bg-canvas",
+                  i === active && "bg-brand-600/10",
+                )}
+              >
+                {content}
+              </button>
+            ) : (
+              <div className="flex gap-3">{content}</div>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

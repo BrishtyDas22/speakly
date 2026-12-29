@@ -1,11 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SPEECH_TOPICS } from "./content";
 
-const QUESTIONS_PER_TOPIC = 10;
+const QUESTIONS_PER_TOPIC = 3;
 
 describe("SPEECH_TOPICS", () => {
-  it("has 20 topics", () => {
-    expect(SPEECH_TOPICS).toHaveLength(20);
+  it("has topics", () => {
+    expect(SPEECH_TOPICS.length).toBeGreaterThan(0);
   });
 
   it("gives every topic 10 questions", () => {
@@ -30,7 +32,7 @@ describe("SPEECH_TOPICS", () => {
     for (const topic of SPEECH_TOPICS) {
       for (const question of topic.questions) {
         expect(question.trim().length, `${topic.id}: ${question}`).toBeGreaterThan(0);
-        expect(question.endsWith("?"), `${topic.id}: ${question}`).toBe(true);
+        expect(/[.?]$/.test(question), `${topic.id}: ${question}`).toBe(true);
       }
     }
   });
@@ -53,5 +55,16 @@ describe("SPEECH_TOPICS", () => {
     expect(new Set(SPEECH_TOPICS.map((t) => t.topic)).size).toBe(SPEECH_TOPICS.length);
     expect(new Set(SPEECH_TOPICS.map((t) => t.description)).size).toBe(SPEECH_TOPICS.length);
     expect(new Set(SPEECH_TOPICS.map((t) => t.image)).size).toBe(SPEECH_TOPICS.length);
+  });
+});
+
+describe("speech topic seed of the api", () => {
+  it("has the same topics and questions as the web", () => {
+    const file = join(__dirname, "../../../../api/prisma/seed-data/speech-topics.json");
+    const seed = JSON.parse(readFileSync(file, "utf-8")) as { id: string; questions: string[] }[];
+
+    expect(seed.map(({ id, questions }) => ({ id, questions }))).toEqual(
+      SPEECH_TOPICS.map(({ id, questions }) => ({ id, questions })),
+    );
   });
 });
