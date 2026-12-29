@@ -1,382 +1,554 @@
 [
   {
-    "id": "hometown",
-    "title": "Your hometown",
-    "description": "Where you grew up, what it's known for and how it has changed.",
-    "imageKeywords": "city,street",
+    "id": "grammar-tenses",
+    "title": "Tenses",
+    "description": "Use present, past, future and perfect tenses correctly.",
+    "imageKeywords": "clock,sun",
     "questions": [
-      "What is your hometown called?",
-      "How far is it from the nearest big city?",
-      "What is your favourite place to visit there?",
-      "Who in your family lives closest to you?",
-      "What do people in your hometown usually do for fun?",
-      "What food is your hometown famous for?",
-      "How do you usually get around your hometown?",
-      "What would you show a visitor in one day?",
-      "How is your hometown different from a big city?",
-      "How do you think your hometown will change in the future?"
+      "Describe your life: what you usually do now, what you are doing these days, and what you have done in the last few years.",
+      "Tell a story about an unexpected day. Say what happened, what was happening at that moment and what had happened before it.",
+      "Talk about your future: your plans, your predictions, and what you will have achieved in five years."
     ],
     "position": 0
   },
   {
-    "id": "technology",
-    "title": "Technology in daily life",
-    "description": "Phones, apps and gadgets — how tech shapes your day.",
-    "imageKeywords": "smartphone,technology",
+    "id": "grammar-conditionals",
+    "title": "Conditionals",
+    "description": "Talk about real, imagined and past situations with if.",
+    "imageKeywords": "target,split",
     "questions": [
-      "How long have you had your phone?",
-      "Which app do you open first in the morning?",
-      "What do you use your phone for when you are bored?",
-      "How do you usually find a new place to eat?",
-      "What has technology made easier in your daily routine?",
-      "How do you keep track of the tasks you need to do?",
-      "Which website or app would be hardest to live without?",
-      "How has technology changed the way you keep in touch with friends?",
-      "Do you prefer typing messages or talking on the phone?",
-      "How much do people depend on technology in your country?"
+      "Explain what happens when you do not sleep enough, and what you will do if you get a free day this week.",
+      "Describe what you would do if you could run your country for one year.",
+      "Talk about a past decision. Say how things would have been different if you had chosen another way."
     ],
     "position": 1
   },
   {
-    "id": "journey",
-    "title": "A memorable journey",
-    "description": "Tell the story of a trip you will never forget.",
-    "imageKeywords": "travel,beach",
+    "id": "grammar-modals",
+    "title": "Modal verbs",
+    "description": "Give advice, make guesses and talk about ability.",
+    "imageKeywords": "key,lock",
     "questions": [
-      "When was the last time you went on a trip?",
-      "Where did you go?",
-      "Who did you go with?",
-      "How long were you there?",
-      "What was the best part of the trip?",
-      "How did you travel there?",
-      "What did you eat that you had never tried before?",
-      "What was the hardest part of the trip?",
-      "What is one thing you would pack differently next time?",
-      "Do you prefer travelling alone or with other people?"
+      "Give advice to a new student about what they should, must and must not do.",
+      "A friend has not answered your calls all day. Say what might, could or must have happened.",
+      "Describe what you could do as a child, what you can do now and what you would like to be able to do."
     ],
     "position": 2
   },
   {
-    "id": "work-from-home",
-    "title": "Working from home",
-    "description": "The good, the bad and the distracting side of remote work.",
-    "imageKeywords": "laptop,homeoffice",
+    "id": "grammar-passive-voice",
+    "title": "Passive voice",
+    "description": "Focus on the action instead of the person doing it.",
+    "imageKeywords": "factory,gear",
     "questions": [
-      "What do you usually do when you work from home?",
-      "How many days a week do you work from home now?",
-      "What do you do first when you start your day at home?",
-      "What do you like most about working from home?",
-      "What is the hardest part of a day at home?",
-      "How do you stay focused when you are at home?",
-      "What do you wear when you work from home?",
-      "How do your colleagues react when you work from home?",
-      "Which tasks are easier to do from home than in an office?",
-      "Do you think most people would be good at working from home?"
+      "Explain how your favourite food is made, focusing on the steps rather than the person.",
+      "Describe the history of a famous building or place in your country.",
+      "Report what has been changed, what is being built and what will be improved in your area."
     ],
     "position": 3
   },
   {
-    "id": "healthy-habits",
-    "title": "Healthy habits",
-    "description": "Food, sleep and exercise — how you stay healthy.",
-    "imageKeywords": "salad,healthy",
+    "id": "grammar-reported-speech",
+    "title": "Reported speech",
+    "description": "Tell others what someone said, asked or advised.",
+    "imageKeywords": "message,circle",
     "questions": [
-      "What did you eat this morning?",
-      "How much water do you drink in a day?",
-      "When do you usually exercise?",
-      "What kind of food do you eat most often?",
-      "How do you feel after a good night's sleep?",
-      "What is a healthy habit you have picked up recently?",
-      "What is your favourite way to relax?",
-      "Do you prefer cooking at home or eating out?",
-      "How would you describe your diet to a doctor?",
-      "Do you think people worry too much about healthy food?"
+      "Report a conversation you had with a teacher or manager, including what they asked you.",
+      "Tell what a friend said about their plans and what you replied.",
+      "Describe the advice, requests and warnings your parents gave you as a child."
     ],
     "position": 4
   },
   {
-    "id": "social-media",
-    "title": "Social media",
-    "description": "Likes, posts and scrolling — is social media good for us?",
-    "imageKeywords": "socialmedia,phone",
+    "id": "grammar-articles-quantifiers",
+    "title": "Articles and quantifiers",
+    "description": "Use a, an, the, some, any, much and many.",
+    "imageKeywords": "globe,location",
     "questions": [
-      "Which social media app do you use most?",
-      "How often do you open it in a day?",
-      "Who do you follow online that you actually know?",
-      "What do you usually share online?",
-      "How do you keep in touch with friends who live far away?",
-      "What do you do when you have nothing else to do?",
-      "What useful things have you found through social media?",
-      "Why do you think people share so much online?",
-      "Do you think people show their real lives online?",
-      "Do you think social media does more good or more harm?"
+      "Describe a room in your home and the things in it.",
+      "Explain what you need to buy to cook for five guests, and how much of each thing.",
+      "Describe a street you know well: its shops, buildings and people."
     ],
     "position": 5
   },
   {
-    "id": "shopping",
-    "title": "Shopping",
-    "description": "Whether it's groceries or luxury, let's have a conversation about shopping.",
-    "imageKeywords": "shopping,grocery",
+    "id": "grammar-prepositions",
+    "title": "Prepositions",
+    "description": "Use in, on, at and prepositions after adjectives.",
+    "imageKeywords": "map,pin",
     "questions": [
-      "What is the last thing you bought?",
-      "How often do you go shopping?",
-      "Do you buy more when you are happy or when you are stressed?",
-      "Who do you usually shop with?",
-      "What do you buy most often - food, clothes or something else?",
-      "How do you decide that you really need something?",
-      "How do you keep track of what things cost?",
-      "What is the best thing about shopping in a real shop?",
-      "What do you think makes people buy things they don't need?",
-      "Is shopping better online or in person?"
+      "Give directions from your home to your favourite place.",
+      "Describe your week, with the days and times of your main activities.",
+      "Talk about things you are good at, interested in, worried about and responsible for."
     ],
     "position": 6
   },
   {
-    "id": "mock-interview",
-    "title": "Mock interview",
-    "description": "Interview questions about introducing yourself to an employer.",
-    "imageKeywords": "interview,office",
+    "id": "grammar-comparison",
+    "title": "Degrees of comparison",
+    "description": "Compare things with comparatives and superlatives.",
+    "imageKeywords": "scale,chart",
     "questions": [
-      "Tell me a little about yourself?",
-      "What are you studying right now?",
-      "What is your biggest strength at work?",
-      "What kind of tasks do you enjoy most?",
-      "What is a weakness you are working on?",
-      "Why do you want to work in this field?",
-      "Tell me about a time you worked in a team?",
-      "How do you handle a difficult colleague?",
-      "What would you like to be doing in three years?",
-      "Why should we hire you?"
+      "Compare life in a village with life in a city.",
+      "Compare three phones, apps or gadgets and say which is the best.",
+      "Describe how you are different now from five years ago."
     ],
     "position": 7
   },
   {
-    "id": "food",
-    "title": "Food and cooking",
-    "description": "Favourite dishes, family recipes and what you can cook.",
-    "imageKeywords": "cooking,food",
+    "id": "grammar-relative-clauses",
+    "title": "Relative clauses",
+    "description": "Join ideas with who, which, where and whose.",
+    "imageKeywords": "message,link",
     "questions": [
-      "Which dish do you ask for most often?",
-      "Who taught you to cook?",
-      "What do you usually cook on a normal evening?",
-      "How long does your favourite dish take to make?",
-      "What ingredient do you always keep in the kitchen?",
-      "Do you prefer cooking for yourself or for other people?",
-      "What is the best meal you have ever eaten?",
-      "Which food from outside do you like most?",
-      "How has the food you eat changed since you were a child?",
-      "Do you think cooking is a useful skill for everyone to have?"
+      "Describe a person who has helped you and the things that person did.",
+      "Describe a place where you feel relaxed and what makes it special.",
+      "Talk about a book or film whose story you still remember."
     ],
     "position": 8
   },
   {
-    "id": "movies",
-    "title": "Movies and TV",
-    "description": "The shows you binge and the films you recommend.",
-    "imageKeywords": "cinema,movie",
+    "id": "grammar-gerunds-infinitives",
+    "title": "Gerunds and infinitives",
+    "description": "Know when to use the -ing form or to plus a verb.",
+    "imageKeywords": "list,bullet",
     "questions": [
-      "What kind of films do you watch most?",
-      "When did you last watch a film at the cinema?",
-      "Which actor or actress do you like most?",
-      "What is a TV series you keep coming back to?",
-      "How do you decide what to watch?",
-      "Do you like films in your own language or in English?",
-      "Which film would you recommend to a friend?",
-      "Why do you think people like watching films?",
-      "Do you prefer a long film or a short one?",
-      "Do you think streaming has changed what people watch?"
+      "Talk about activities you enjoy, avoid and cannot stand.",
+      "Describe what you want, hope and have decided to do this year.",
+      "Explain a habit you stopped and one you are trying to build."
     ],
     "position": 9
   },
   {
-    "id": "music",
-    "title": "Music",
-    "description": "What you listen to, when you listen and why it matters.",
-    "imageKeywords": "music,concert",
+    "id": "grammar-agreement",
+    "title": "Subject-verb agreement",
+    "description": "Match the verb correctly with its subject.",
+    "imageKeywords": "team,check",
     "questions": [
-      "What kind of music do you listen to most?",
-      "Who is your favourite singer?",
-      "What time of day do you listen to music most?",
-      "Do you listen to music while you work or study?",
-      "What is your favourite live performance?",
-      "Do you prefer listening at home or with headphones on the move?",
-      "How did you first get into this kind of music?",
-      "What is a song you never get tired of?",
-      "Does music help you when you feel stressed?",
-      "Do you think live music is better than recorded music?"
+      "Describe your family and what each member does every day.",
+      "Explain how your university or office works: what everyone, each team and the manager does.",
+      "Describe the good and bad sides of your city using phrases like 'one of', 'a number of' and 'neither'."
     ],
     "position": 10
   },
   {
-    "id": "sports",
-    "title": "Sports and fitness",
-    "description": "Games you play, teams you follow and staying active.",
-    "imageKeywords": "sports,running",
+    "id": "grammar-questions",
+    "title": "Question forms",
+    "description": "Ask direct, polite and tag questions correctly.",
+    "imageKeywords": "question,chat",
     "questions": [
-      "Which sport did you play as a child?",
-      "How often do you exercise now?",
-      "Which sport is the most popular where you live?",
-      "What is your favourite sports team?",
-      "Where do you usually exercise?",
-      "Do you prefer playing a team sport or doing it alone?",
-      "What motivates you to keep active?",
-      "What is the most memorable match you have watched?",
-      "Do you think schools should spend more time on sport?",
-      "Is it better to exercise in a gym or outdoors?"
+      "You are interviewing a famous person. Ask at least six different questions and explain why you chose them.",
+      "You are renting a new flat. Ask the owner everything you need to know, using direct and polite indirect questions.",
+      "A friend has just returned from a trip. Ask about it, using question tags and follow-up questions."
     ],
     "position": 11
   },
   {
-    "id": "family-friends",
-    "title": "Friends and family",
-    "description": "The people closest to you and the time you spend together.",
-    "imageKeywords": "family,friends",
+    "id": "vocab-food-cooking",
+    "title": "Food and cooking",
+    "description": "Describe meals, ingredients, cooking methods and flavours in detail.",
+    "imageKeywords": "cooking,food",
     "questions": [
-      "How often do you see your family?",
-      "Who in your family do you talk to most?",
-      "What do you usually do with your friends?",
-      "How did you meet your closest friend?",
-      "What is your family tradition?",
-      "How often do you meet up with your friends in person?",
-      "What quality do you value most in a friend?",
-      "How has your closest friend changed you?",
-      "Do you prefer a big group of friends or a few close ones?",
-      "Do you think family or friends are more important?"
+      "Describe your favourite meal in detail: ingredients, how it is cooked, its taste and smell, and why it matters to you?",
+      "Explain how to cook a traditional dish from your culture — what techniques, textures, and flavours are involved?",
+      "Compare eating at home versus eating out — what are the pros and cons of each?"
     ],
     "position": 12
   },
   {
-    "id": "weekend",
-    "title": "Weekend plans",
-    "description": "How you relax, recharge and spend your days off.",
-    "imageKeywords": "weekend,park",
+    "id": "vocab-travel-transport",
+    "title": "Travel and transport",
+    "description": "Talk about journeys, transport types, travel planning and experiences.",
+    "imageKeywords": "map,compass",
     "questions": [
-      "What do you usually do on a Saturday morning?",
-      "How do you get to work on a Monday?",
-      "What do you do when you want to relax?",
-      "How do you usually spend a Sunday evening?",
-      "How do you decide what to do at the weekend?",
-      "What is something you always look forward to at the weekend?",
-      "Who do you spend most of your free time with?",
-      "Do you prefer staying in or going out at the weekend?",
-      "What would your perfect weekend look like?",
-      "How do you feel about the length of the weekend?"
+      "Describe your ideal holiday destination — what are the landscape, climate, activities, and culture like?",
+      "How do you plan a trip from start to finish?",
+      "Compare different modes of long-distance travel: plane, train, bus, car — which do you prefer?"
     ],
     "position": 13
   },
   {
-    "id": "weather",
-    "title": "Weather and seasons",
-    "description": "Rainy days, hot summers and your favourite season.",
-    "imageKeywords": "rain,weather",
+    "id": "vocab-work-careers",
+    "title": "Work and careers",
+    "description": "Discuss jobs, career paths, workplace skills and professional development.",
+    "imageKeywords": "briefcase,office",
     "questions": [
-      "What is the weather usually like where you live?",
-      "Which season are you looking forward to right now?",
-      "What do you do on a rainy day?",
-      "Which season is the best time of the year for you?",
-      "Does the weather change your plans often?",
-      "How do you dress differently in summer and winter?",
-      "What is the weather like in your home country right now?",
-      "How do you feel on a sunny day compared to a rainy one?",
-      "Would you rather live in a hot place or a cold place?",
-      "Do you think people talk too much about the weather?"
+      "What is your dream job in detail, and why does it match your values and strengths?",
+      "How would you prepare for a career change?",
+      "Compare working for a large corporation versus a startup — which suits you better?"
     ],
     "position": 14
   },
   {
-    "id": "books",
-    "title": "Books and reading",
-    "description": "Stories you love and how reading fits into your life.",
-    "imageKeywords": "books,library",
+    "id": "vocab-health-fitness",
+    "title": "Health and fitness",
+    "description": "Talk about exercise, nutrition, wellbeing, habits and medical topics.",
+    "imageKeywords": "heart,activity",
     "questions": [
-      "When did you last read a book?",
-      "What kind of books do you read most?",
-      "How often do you read?",
-      "Do you read to learn things or to relax?",
-      "Do you prefer paper books or a screen?",
-      "Where do you usually read?",
-      "What is a book you have read more than once?",
-      "Who do you like to talk to about books?",
-      "Has a book ever changed how you think about something?",
-      "Do you think reading is better than watching?"
+      "What is your typical week of exercise and meals like?",
+      "How do you manage stress and maintain mental wellbeing?",
+      "Compare high-intensity training versus moderate daily activity — which is better?"
     ],
     "position": 15
   },
   {
-    "id": "learning-english",
-    "title": "Learning English",
-    "description": "Your English journey — what helps and what's hard.",
-    "imageKeywords": "study,classroom",
+    "id": "vocab-technology",
+    "title": "Technology",
+    "description": "Discuss devices, apps, AI, digital trends and tech impact on daily life.",
+    "imageKeywords": "smartphone,code",
     "questions": [
-      "When did you start learning English?",
-      "Who helped you start learning English?",
-      "What is the easiest part of English for you?",
-      "Which part of English takes you the most time?",
-      "How do you practise speaking at home?",
-      "How often do you study English?",
-      "Which apps do you use to learn English?",
-      "Which word in English do you find difficult to say?",
-      "What has improved most in your English since you started?",
-      "Do you think it is too late to learn a language as an adult?"
+      "What piece of technology could you not live without, and why?",
+      "How is AI affecting your field or studies?",
+      "Compare smartphones from 10 years ago versus today — how have usage patterns shifted?"
     ],
     "position": 16
   },
   {
-    "id": "dream-job",
-    "title": "Dream job",
-    "description": "The career you want and the steps to get there.",
-    "imageKeywords": "career,office",
+    "id": "vocab-education",
+    "title": "Education",
+    "description": "Talk about learning methods, academic life, skills acquisition and teaching.",
+    "imageKeywords": "book,graduation",
     "questions": [
-      "What job would you most like to have?",
-      "When did you first think about this job?",
-      "What do you currently do every day?",
-      "What do you enjoy about the work you do now?",
-      "What skills do you already have for this job?",
-      "What would you need to learn to get it?",
-      "Who inspired you to choose this path?",
-      "What would it mean for you to move abroad for this job?",
-      "How would you know you had reached your goal?",
-      "Do you think passion or money matters more when choosing a career?"
+      "What is the most effective learning method you have used?",
+      "What are the differences between self-study and formal education?",
+      "Who is a teacher or mentor who influenced you?"
     ],
     "position": 17
   },
   {
-    "id": "environment",
-    "title": "Environment",
-    "description": "Pollution, climate and small actions that make a difference.",
-    "imageKeywords": "nature,forest",
+    "id": "vocab-home-family",
+    "title": "Home and family",
+    "description": "Describe living spaces, family dynamics, traditions and domestic life.",
+    "imageKeywords": "home,family",
     "questions": [
-      "What do you usually do to protect the environment?",
-      "What did the most polluted place you have seen look like?",
-      "What is the biggest environmental problem in your area?",
-      "How do you usually get to work or school?",
-      "Do you try to waste less plastic or food?",
-      "How much do you know about climate change?",
-      "What can a person do on their own to help the planet?",
-      "Which natural place near you would you like to protect?",
-      "Should companies or individuals do more to reduce pollution?",
-      "Do you think protecting the environment should cost more money?"
+      "What is your ideal home in detail?",
+      "What family tradition is important to you, and why?",
+      "Compare living alone versus living with family or flatmates — what do you prefer now?"
     ],
     "position": 18
   },
   {
-    "id": "festivals",
-    "title": "Festivals and celebrations",
-    "description": "Eid, Pohela Boishakh and the celebrations you love.",
-    "imageKeywords": "festival,celebration",
+    "id": "vocab-environment",
+    "title": "Environment",
+    "description": "Discuss climate, sustainability, pollution, conservation and green living.",
+    "imageKeywords": "leaf,earth",
     "questions": [
-      "Which festival in your country means the most to you?",
-      "When in the year is it held?",
-      "Who do you usually celebrate it with?",
-      "What food do people eat on that day?",
-      "What new clothes do you wear for festivals?",
-      "What do you do on the morning of the festival?",
-      "How does your family prepare for it?",
-      "Which celebration do you remember most clearly?",
-      "Why do you think festivals are important?",
-      "Do you prefer festivals or quiet family days?"
+      "What is an environmental issue affecting your local area?",
+      "How have you made your lifestyle more sustainable?",
+      "Compare individual action versus systemic change for environmental impact — which drives more change?"
     ],
     "position": 19
+  },
+  {
+    "id": "pron-ed-endings",
+    "title": "Past-tense -ed endings",
+    "description": "Master the three pronunciations of -ed: /t/, /d/, /ɪd/ in verbs.",
+    "imageKeywords": "volume,sound",
+    "questions": [
+      "Tell me what you did yesterday, from morning to night, using as many past-tense verbs as you can?",
+      "Describe a recent project or task you completed — which -ed sound did the regular past verbs have?",
+      "Recount a story from your childhood using past tense — what verbs did you use?"
+    ],
+    "position": 20
+  },
+  {
+    "id": "pron-plural-s",
+    "title": "Plural -s endings",
+    "description": "Practise /s/, /z/, /ɪz/ endings on nouns and third-person verbs.",
+    "imageKeywords": "users,group",
+    "questions": [
+      "Describe your family members and their jobs — use at least 10 plural nouns and third-person verbs?",
+      "List and describe items in your home by category (furniture, electronics, books) — how do you pronounce the plurals?",
+      "Explain the rules of a sport or game you know — what third-person verbs do you use for players, teams, or referees?"
+    ],
+    "position": 21
+  },
+  {
+    "id": "pron-word-stress",
+    "title": "Word stress in everyday words",
+    "description": "Identify and produce correct syllable stress in common vocabulary.",
+    "imageKeywords": "music,note",
+    "questions": [
+      "Describe your daily routine using at least 15 multi-syllable words?",
+      "Explain your job or studies using technical or academic vocabulary — what tricky stress patterns do they have?",
+      "List 20 words related to your hobbies, including noun-verb pairs?"
+    ],
+    "position": 22
+  },
+  {
+    "id": "pron-sentence-stress",
+    "title": "Sentence stress and rhythm",
+    "description": "Use English rhythm: stress content words, reduce function words, natural flow.",
+    "imageKeywords": "waveform,music",
+    "questions": [
+      "Tell a short story about a surprising event — how do you use natural English rhythm?",
+      "Explain how to make your favourite drink — what imperative verbs and sentence stress do you use?",
+      "Give your opinion on a topic you care about — how do you use contrastive stress to emphasise points?"
+    ],
+    "position": 23
+  },
+  {
+    "id": "pron-difficult-sounds",
+    "title": "Difficult sounds (th, r, v/w)",
+    "description": "Practise /θ/, /ð/, /r/, /v/, /w/ — common challenges for many learners.",
+    "imageKeywords": "mouth,speech",
+    "questions": [
+      "Describe the weather through the four seasons using words with th, r, and v/w?",
+      "Talk about your family relationships using words with th, r, and v/w?",
+      "Explain a problem you solved recently — can you include th/r/v/w words?"
+    ],
+    "position": 24
+  },
+  {
+    "id": "pron-numbers-dates",
+    "title": "Numbers, dates and times",
+    "description": "Pronounce numbers, fractions, decimals, dates, times and measurements clearly.",
+    "imageKeywords": "calendar,clock",
+    "questions": [
+      "Describe your typical week with specific times and dates?",
+      "Explain a budget or financial plan using prices, percentages, fractions, and large numbers?",
+      "Tell me about a historical event or personal milestone — what are the exact dates, years, and times?"
+    ],
+    "position": 25
+  },
+  {
+    "id": "pron-question-intonation",
+    "title": "Asking questions with rising intonation",
+    "description": "Use rising intonation for yes/no questions, falling for wh-questions, and question tags.",
+    "imageKeywords": "question,mark",
+    "questions": [
+      "Role-play a conversation where you ask 5 yes/no questions and 5 wh-questions — how do you use intonation?",
+      "Interview a friend about their weekend plans using various question types and tags?",
+      "Practise polite requests using rising intonation?"
+    ],
+    "position": 26
+  },
+  {
+    "id": "fluency-no-stopping",
+    "title": "Talk without stopping",
+    "description": "Build stamina for continuous speech using fillers, self-correction and simple language.",
+    "imageKeywords": "play,circle",
+    "questions": [
+      "Talk about a day in your life that you enjoyed?",
+      "Describe your morning routine from waking up to leaving the house — how do you keep going?",
+      "Explain how to get from your home to your workplace or school — what connectors do you use?"
+    ],
+    "position": 27
+  },
+  {
+    "id": "fluency-daily-routine",
+    "title": "Describe your daily routine",
+    "description": "Practise sequencing, time markers and habitual language for smooth description.",
+    "imageKeywords": "calendar,sun",
+    "questions": [
+      "Describe your typical weekday from morning to night?",
+      "Compare your weekday routine with your weekend routine?",
+      "Tell me about a day when your routine was completely different?"
+    ],
+    "position": 28
+  },
+  {
+    "id": "fluency-life-story",
+    "title": "Tell a story from your life",
+    "description": "Narrate a personal experience with beginning, middle, end and emotional colour.",
+    "imageKeywords": "book,feather",
+    "questions": [
+      "Tell a story from your life that taught you something important?",
+      "Describe a time you overcame a challenge?",
+      "Recount a funny or embarrassing moment?"
+    ],
+    "position": 29
+  },
+  {
+    "id": "fluency-explain-process",
+    "title": "Explain how to do something",
+    "description": "Give clear step-by-step instructions with sequencing language and natural flow.",
+    "imageKeywords": "list,steps",
+    "questions": [
+      "Explain how to cook your favourite dish from start to finish?",
+      "Teach me how to use an app or tool you know well?",
+      "Describe how to plan a trip abroad?"
+    ],
+    "position": 30
+  },
+  {
+    "id": "fluency-describe-person",
+    "title": "Describe a person you admire",
+    "description": "Speak fluently about someone's qualities, achievements and impact on you.",
+    "imageKeywords": "user,star",
+    "questions": [
+      "Describe a person you admire — a family member, teacher, or public figure?",
+      "Tell me about someone who changed your life?",
+      "Compare two people you admire for different reasons?"
+    ],
+    "position": 31
+  },
+  {
+    "id": "fluency-hometown",
+    "title": "Talk about your hometown",
+    "description": "Describe places, memories, changes and feelings about your hometown fluently.",
+    "imageKeywords": "city,map",
+    "questions": [
+      "Talk about your hometown as if giving a tour to a visitor?",
+      "Describe how your hometown has changed since you were a child?",
+      "Tell me about your favourite place in your hometown?"
+    ],
+    "position": 32
+  },
+  {
+    "id": "fluency-future-plans",
+    "title": "Your plans for the future",
+    "description": "Speak fluently about goals, aspirations and the steps to achieve them.",
+    "imageKeywords": "target,arrow",
+    "questions": [
+      "Talk about where you see yourself in five years?",
+      "Describe a big dream you have — travel, study, business, creative project?",
+      "Compare your current path with an alternative path you considered?"
+    ],
+    "position": 33
+  },
+  {
+    "id": "coherence-linking-ideas",
+    "title": "Linking ideas (however, because, for example)",
+    "description": "Use discourse markers to connect sentences and build coherent arguments.",
+    "imageKeywords": "link,chain",
+    "questions": [
+      "Give your opinion on a controversial topic — how do you structure your argument?",
+      "Explain the advantages and disadvantages of social media — what transitions do you use?",
+      "Describe a problem in your community and propose a solution — how do you structure your response?"
+    ],
+    "position": 34
+  },
+  {
+    "id": "coherence-opinion-reasons",
+    "title": "Giving an opinion with reasons",
+    "description": "Structure opinions: claim, reason, example, acknowledgement of counter-view.",
+    "imageKeywords": "lightbulb,idea",
+    "questions": [
+      "What is your opinion on whether university education should be free?",
+      "What is your view on the ideal work week length?",
+      "What is your opinion on whether children should have smartphones?"
+    ],
+    "position": 35
+  },
+  {
+    "id": "coherence-comparing",
+    "title": "Comparing two things",
+    "description": "Structure comparisons: criteria, similarities, differences, balanced conclusion.",
+    "imageKeywords": "compare,balance",
+    "questions": [
+      "Compare living in a city versus the countryside?",
+      "Compare two jobs you have had or know well?",
+      "Compare learning a language as a child versus as an adult?"
+    ],
+    "position": 36
+  },
+  {
+    "id": "coherence-problem-solution",
+    "title": "Problem and solution",
+    "description": "Structure: problem, causes, effects, solutions, evaluation, recommendation.",
+    "imageKeywords": "puzzle,solution",
+    "questions": [
+      "Identify a problem at your workplace or school — what are your proposed solutions?",
+      "Describe an environmental problem in your area — what solutions do you suggest?",
+      "Talk about a personal challenge you faced — what solutions did you try?"
+    ],
+    "position": 37
+  },
+  {
+    "id": "coherence-storytelling",
+    "title": "Storytelling with a beginning, middle and end",
+    "description": "Narrate events with clear structure: setting, conflict, climax, resolution, reflection.",
+    "imageKeywords": "book,open",
+    "questions": [
+      "Tell a complete story from your life using a clear structure?",
+      "Retell a traditional story or folk tale from your culture?",
+      "Describe a project or event you organised from start to finish?"
+    ],
+    "position": 38
+  },
+  {
+    "id": "coherence-giving-advice",
+    "title": "Giving advice step by step",
+    "description": "Structure advice: situation, options, recommended steps, warnings, encouragement.",
+    "imageKeywords": "compass,guide",
+    "questions": [
+      "How do you give advice to a friend who wants to change careers but is afraid?",
+      "How do you advise someone moving abroad for the first time?",
+      "How do you give advice to a new manager?"
+    ],
+    "position": 39
+  },
+  {
+    "id": "idioms-everyday-phrasal",
+    "title": "Everyday phrasal verbs",
+    "description": "Use common phrasal verbs naturally: get up, turn on, look for, find out, give up.",
+    "imageKeywords": "verb,action",
+    "questions": [
+      "Describe your typical morning using at least 8 phrasal verbs?",
+      "Tell a story about a problem you had to deal with using phrasal verbs?",
+      "Explain how you organise your day using phrasal verbs?"
+    ],
+    "position": 40
+  },
+  {
+    "id": "idioms-time",
+    "title": "Idioms about time",
+    "description": "Use time idioms: in the nick of time, once in a blue moon, around the clock, kill time, time flies.",
+    "imageKeywords": "clock,time",
+    "questions": [
+      "Tell a story where timing was crucial using time idioms?",
+      "How do you feel about time passing — what idioms do you use?",
+      "How do you manage a busy schedule using time idioms?"
+    ],
+    "position": 41
+  },
+  {
+    "id": "idioms-money",
+    "title": "Idioms about money",
+    "description": "Use money idioms: cost an arm and a leg, break the bank, save for a rainy day, tighten your belt, worth every penny.",
+    "imageKeywords": "coin,wallet",
+    "questions": [
+      "Describe a big purchase you made or want to make using money idioms?",
+      "How do you approach saving and spending using money idioms?",
+      "Tell me about a financial lesson you learned using money idioms?"
+    ],
+    "position": 42
+  },
+  {
+    "id": "idioms-feelings",
+    "title": "Idioms about feelings",
+    "description": "Express emotions with idioms: over the moon, down in the dumps, on cloud nine, butterflies in my stomach, a weight off my shoulders.",
+    "imageKeywords": "heart,mood",
+    "questions": [
+      "Describe a moment of great happiness or success using feeling idioms?",
+      "Talk about a time you felt anxious or nervous using feeling idioms?",
+      "Tell me about a relief moment after stress using feeling idioms?"
+    ],
+    "position": 43
+  },
+  {
+    "id": "idioms-work-phrasal",
+    "title": "Phrasal verbs for work",
+    "description": "Professional phrasal verbs: follow up, take on, hand over, burn out, step up, bring up, sort out, move forward.",
+    "imageKeywords": "briefcase,arrow",
+    "questions": [
+      "Describe a challenging project at work using professional phrasal verbs?",
+      "How do you handle workload and stress using professional phrasal verbs?",
+      "What advice do you give a new colleague using professional phrasal verbs?"
+    ],
+    "position": 44
+  },
+  {
+    "id": "idioms-describing-people",
+    "title": "Idioms for describing people",
+    "description": "Character idioms: down to earth, high maintenance, a people person, a go-getter, a team player, a dark horse.",
+    "imageKeywords": "users,profiles",
+    "questions": [
+      "Describe three colleagues or friends using character idioms?",
+      "Tell me about someone who surprised you using character idioms?",
+      "How do you describe your ideal team composition using character idioms?"
+    ],
+    "position": 45
   }
 ]

@@ -1,4 +1,6 @@
+import type { PrismaService } from "../../prisma/prisma.service";
 import { newReport, toWebReport } from "./speech-report.shapes";
+import { SpeechReportsService } from "./speech-reports.service";
 
 const body = {
   id: "r_abc1234",
@@ -36,5 +38,27 @@ describe("speech reports", () => {
 
     expect(web.audio).toEqual({ url: "/api/speech/reports/r_abc1234/audio", durationSec: 42 });
     expect(web.date).toBe(body.date);
+  });
+});
+
+describe("SpeechReportsService.list", () => {
+  it("leaves out reports made by the session API", async () => {
+    const row = (id: string, category: string | null) => ({
+      ...newReport(JSON.stringify({ ...body, id })),
+      category,
+      userId: "u1",
+      xp: 0,
+      audioUrl: null,
+      audioDurationSec: null,
+    });
+    const rows = [row("r_topic01", "fluency"), row("r_session1", null)];
+    const findMany = jest.fn(({ where }: { where: { category?: { not: null } } }) =>
+      Promise.resolve(rows.filter((r) => !where.category || r.category !== null)),
+    );
+    const service = new SpeechReportsService({ report: { findMany } } as unknown as PrismaService);
+
+    const list = await service.list("u1");
+
+    expect(list.map((r) => r.id)).toEqual(["r_topic01"]);
   });
 });

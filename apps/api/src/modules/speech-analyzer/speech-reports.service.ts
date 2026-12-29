@@ -55,10 +55,13 @@ export class SpeechReportsService {
     }
   }
 
-  /** The learner's own reports, newest first. */
+  /**
+   * The learner's own reports saved by this service, newest first. Session API reports have no category and are left
+   * out: this shape drops their scores, and the web lets the server copy replace its own.
+   */
   async list(userId: string) {
     const rows = await this.prisma.report.findMany({
-      where: { userId, type: "speech" },
+      where: { userId, type: "speech", category: { not: null } },
       orderBy: { createdAt: "desc" },
       take: 100,
       include: { questions: true },
