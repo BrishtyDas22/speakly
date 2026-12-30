@@ -1,6 +1,5 @@
 import { Module } from "@nestjs/common";
 import { AdminCourseAiController } from "./ai/admin-course-ai.controller";
-import { CourseAiController } from "./ai/course-ai.controller";
 import { CourseAiService } from "./ai/course-ai.service";
 import { JSON_MODEL } from "./ai/gemini-client";
 import { buildJsonModel } from "./ai/provider-router";
@@ -11,7 +10,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { VideoProgressService } from "./video-progress.service";
 
 @Module({
-  controllers: [CoursesController, LearnerCoursesController, CourseAiController, AdminCourseAiController],
+  controllers: [CoursesController, LearnerCoursesController, AdminCourseAiController],
   providers: [
     CoursesService,
     VideoProgressService,
