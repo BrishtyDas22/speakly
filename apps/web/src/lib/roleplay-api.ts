@@ -90,7 +90,7 @@ export interface AssessmentResult {
   sessionStatus?: string;
   report?: {
     overall: number | null;
-    grammar: { average: number | null };
+    grammar: { average: number | null; offTopic?: number[]; short?: number[] };
     relevance: { average: number | null };
     politeness: { average: number | null; listeners?: string[]; casual?: boolean };
     fluency: { paceWpm: number | null; hints: number; hintList: string[] };
