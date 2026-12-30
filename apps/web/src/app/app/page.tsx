@@ -37,6 +37,13 @@ export default function DashboardPage() {
 
   const { latest } = data;
   const progress = latest?.ielts != null ? nextLevelProgress(latest.ielts) : null;
+  // Role Play chats and other sessions in one list, newest first.
+  const activity = [
+    ...data.recentChats.map((chat) => ({ date: chat.createdAt, chat, report: null })),
+    ...data.recent.map((report) => ({ date: report.date, chat: null, report })),
+  ]
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .slice(0, 5);
   const open = data.incompleteChat ? data.incompleteChat.questions.length - data.incompleteChat.answeredCount : 0;
 
   return (
@@ -150,13 +157,7 @@ export default function DashboardPage() {
 
       {/* Quick start */}
       <section className="grid gap-4 sm:grid-cols-3">
-        <QuickStart
-          href="/app/speech"
-          icon={LuMic}
-          title="Speech Analyzer"
-          text="Answer a random topic out loud"
-          primary
-        />
+        <QuickStart href="/app/speech" icon={LuMic} title="Speech Analyzer" text="Answer a topic out loud" primary />
         <QuickStart
           href="/app/roleplay"
           icon={LuMessagesSquare}
@@ -179,12 +180,13 @@ export default function DashboardPage() {
           </div>
           {data.recent.length + data.recentChats.length ? (
             <div className="-mx-3">
-              {data.recentChats.map((c, i) => (
-                <ChatActivityRow key={c.id} index={i} chat={c} />
-              ))}
-              {data.recent.slice(0, Math.max(0, 5 - data.recentChats.length)).map((r, i) => (
-                <SessionRow key={r.id} index={i + data.recentChats.length} report={r} href={`/app/report/${r.id}`} />
-              ))}
+              {activity.map(({ chat, report }, i) =>
+                chat ? (
+                  <ChatActivityRow key={chat.id} index={i} chat={chat} />
+                ) : (
+                  <SessionRow key={report.id} index={i} report={report} href={`/app/report/${report.id}`} />
+                ),
+              )}
             </div>
           ) : (
             <EmptyState

@@ -5,6 +5,7 @@ import { LuCircleAlert, LuRefreshCw, LuSparkles } from "react-icons/lu";
 import { missingAnswers, savedCoaching, watchCoaching, type CoachState } from "@/lib/coach";
 import type { Report } from "@/lib/types";
 import { diffWords } from "@/lib/word-diff";
+import { AnswerPractice } from "./answer-practice";
 import { FluencyCard } from "./fluency-card";
 import { MarkedWords } from "./marked-words";
 import { Button, Spinner } from "./ui/primitives";
@@ -79,7 +80,7 @@ export function FluencyReport({ report, readOnly }: { report: Report; readOnly?:
         <p className="text-xs text-ink-faint">We could not check if you answered the questions.</p>
       )}
       <FluencyCard fluency={report.fluency!} coachTips={coaching?.tips ?? null} coachStatus={status} />
-      {coaching?.answers && <BetterAnswers answers={coaching.answers} />}
+      {coaching?.answers && <BetterAnswers answers={coaching.answers} readOnly={readOnly} />}
     </>
   );
 }
@@ -114,7 +115,7 @@ function MissingAnswers({
   );
 }
 
-function BetterAnswers({ answers }: { answers: NonNullable<CoachState["answers"]> }) {
+function BetterAnswers({ answers, readOnly }: { answers: NonNullable<CoachState["answers"]>; readOnly?: boolean }) {
   // Unanswered questions are listed in the notice above; nothing is made up for them.
   const answered = answers.map((a, i) => ({ ...a, number: i + 1 })).filter((a) => a.answered);
   if (answered.length === 0) return null;
@@ -147,6 +148,7 @@ function BetterAnswers({ answers }: { answers: NonNullable<CoachState["answers"]
                   <p className="mt-2 text-sm leading-7 text-ink">
                     <MarkedWords words={diff.better} kind="added" />
                   </p>
+                  {!readOnly && <AnswerPractice better={a.better} />}
                 </div>
               </div>
               {a.add.length > 0 && (

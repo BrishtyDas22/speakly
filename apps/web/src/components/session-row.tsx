@@ -26,7 +26,7 @@ export function SessionRow({ report, href, index = 0 }: { report: Report; href: 
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-medium">{report.topic}</div>
         <div className="flex items-center gap-1.5 text-xs text-ink-faint">
-          {SESSION_LABELS[report.type]} · {formatDate(report.date)}
+          {SESSION_LABELS[report.type]} · {formatDate(report.date, true)}
           {incomplete && <span className="font-semibold text-amber-600">· Incomplete</span>}
         </div>
       </div>

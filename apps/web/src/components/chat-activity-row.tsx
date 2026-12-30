@@ -20,7 +20,7 @@ export function ChatActivityRow({ chat, index = 0 }: { chat: RoleplayChat; index
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-medium">{chat.scenario}</div>
         <div className="flex items-center gap-1.5 text-xs text-ink-faint">
-          Role Play · {formatDate(chat.createdAt)}
+          Role Play · {formatDate(chat.createdAt, true)}
           {!chat.ended && <span className="font-semibold text-amber-600">· Incomplete</span>}
         </div>
       </div>
