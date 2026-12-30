@@ -76,13 +76,16 @@ function PanelHead({ label, value, hint, icon, count }: Omit<Skill, "detail">) {
   );
 }
 
+// an HTML id cannot hold a space, and some labels are two words
+const panelId = (label: string): string => `skill-${label.replace(/\s+/g, "-")}`;
+
 /** One card per skill; tapping a card opens its details below, tapping it again closes them. */
 export function SkillCards({ skills }: { skills: Skill[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const mounted = useMounted();
   // the details sit under all the cards, so bring them into view
   useEffect(() => {
-    if (open) document.getElementById(`skill-${open}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (open) document.getElementById(panelId(open))?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [open]);
   return (
     <>
@@ -97,7 +100,7 @@ export function SkillCards({ skills }: { skills: Skill[] }) {
               key={label}
               type="button"
               aria-expanded={active}
-              aria-controls={`skill-${label}`}
+              aria-controls={panelId(label)}
               onClick={() => setOpen(active ? null : label)}
               className={cn(
                 "flex min-w-0 cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-soft focus-visible:outline-2 focus-visible:outline-brand-600",
@@ -153,7 +156,7 @@ export function SkillCards({ skills }: { skills: Skill[] }) {
       {skills.map(({ label, value, hint, detail, icon, count }) => (
         <div
           key={label}
-          id={`skill-${label}`}
+          id={panelId(label)}
           role="region"
           aria-label={`${label} details`}
           hidden={open !== label}
