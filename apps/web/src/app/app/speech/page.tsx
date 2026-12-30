@@ -90,6 +90,8 @@ export default function SpeechAnalyzerPage() {
   const [failedSessionId, setFailedSessionId] = useState<string | null>(null);
 
   const fromCourse = !!(courseId && topicId);
+  // Sending a silent recording again cannot work, so the learner may record once more.
+  const nothingHeard = phase === "failed" && /could(n't| not) hear any speech/i.test(error ?? "");
 
   // The last choice is remembered. Without one, a learner with a role starts in "My role".
   const [chosenWorld, setChosenWorld] = useState<World | null>(null);
@@ -264,8 +266,13 @@ export default function SpeechAnalyzerPage() {
         <SessionRecorder
           value={recording}
           // Fluency and pronunciation practice is one take.
-          canRerecord={fromCourse || !ROLE_TABS.includes(shownTab)}
-          onChange={changeRecording}
+          canRerecord={fromCourse || !ROLE_TABS.includes(shownTab) || nothingHeard}
+          onChange={(r) => {
+            changeRecording(r);
+            // A new recording: the old failure no longer applies.
+            setError(null);
+            setPhase("topic");
+          }}
           disabled={phase === "analyzing"}
           hint={active.readAloud ? "Read every sentence above in one go" : "Answer every question above in one go"}
         />
