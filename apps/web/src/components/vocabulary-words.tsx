@@ -33,9 +33,11 @@ export function VocabularyWords({ chatId, words, audio }: { chatId: string; word
   return (
     <WordArea chatId={audio ? chatId : undefined} className="space-y-2">
       {words.map((w) => (
-        <div key={w.word} className="space-y-2 rounded-lg border border-line bg-white p-2.5">
+        <div key={w.word} className="space-y-2.5 rounded-xl border border-line bg-white p-3 shadow-soft">
           <p>
-            <span className="font-semibold">“{w.word}”</span>
+            <span className="mr-1 inline-block rounded-lg bg-sun-100 px-2.5 py-0.5 text-sm font-semibold text-sun-700">
+              “{w.word}”
+            </span>
             <span className="text-ink-faint">
               {" "}
               · {w.count} time{w.count === 1 ? "" : "s"} in {w.answers} answer{w.answers === 1 ? "" : "s"}
@@ -70,18 +72,18 @@ export function VocabularyWords({ chatId, words, audio }: { chatId: string; word
             ))}
           </ul>
           {w.alternatives.length > 0 && (
-            <div className="rounded-lg bg-emerald-50 p-2">
+            <div className="rounded-xl bg-emerald-50 p-3">
               <p className="text-xs font-semibold text-emerald-900">
                 Try instead{audio && " (tap a word for how to say it)"}
               </p>
-              <ul className="mt-1 space-y-1">
+              <ul className="mt-2 space-y-1.5">
                 {w.alternatives.map((a) => (
                   <li key={a.word}>
                     {audio ? (
                       <button
                         type="button"
                         data-word={a.word}
-                        className="font-semibold text-emerald-800 underline decoration-dotted underline-offset-2"
+                        className="cursor-pointer rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
                       >
                         {a.word}
                       </button>

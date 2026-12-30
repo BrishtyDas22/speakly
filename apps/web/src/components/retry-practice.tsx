@@ -125,7 +125,7 @@ export function RetryPractice(props: {
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-line bg-white p-2.5 text-[13px]">
+    <div className="space-y-2.5 rounded-xl border border-dashed border-brand-300 bg-white p-3 text-[13px]">
       <p>
         <span className="font-semibold">Try question {props.position} again without filler words.</span>
         <span className="block text-ink-soft">{props.question}</span>
@@ -135,9 +135,9 @@ export function RetryPractice(props: {
           type="button"
           onClick={state === "recording" ? () => recorder.current?.stop() : start}
           disabled={state === "starting" || state === "checking"}
-          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-brand-600 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
-          {state === "recording" ? <LuSquare className="size-3 text-rose-600" /> : <LuMic className="size-3" />}
+          {state === "recording" ? <LuSquare className="size-3" /> : <LuMic className="size-3" />}
           {state === "recording" ? "Stop" : props.past.length ? "Try again" : "Record"}
         </button>
         <span className="text-xs text-ink-faint">

@@ -1,8 +1,9 @@
-import { LuLink } from "react-icons/lu";
+import { LuLightbulb, LuLink, LuSprout, LuThumbsUp } from "react-icons/lu";
 import { Words } from "./words";
 import { linkerReport, splitLinkers, type LinkerCount } from "@/lib/linking-words";
 import type { Sentence } from "@/lib/sentence-clips";
-import { Breakdown } from "./assessment-details";
+import type { Skill } from "./skill-cards";
+import { Tip } from "./tip";
 import { SentenceClip } from "./sentence-clip";
 import { Chip } from "./ui/primitives";
 
@@ -20,25 +21,26 @@ const Marked = ({ text }: { text: string }) =>
   );
 
 /** Which words joined the learner's ideas, basic or advanced. Not part of any score. */
-export function LinkingWordsCard({
+export function linkingSkill({
   turns,
   chatId,
 }: {
   turns: { position: number; answer: string; sentences?: Sentence[] }[];
   /** The learner's chat, to play the clips; missing in the admin view. */
   chatId?: string;
-}) {
+}): Skill {
   const answered = turns.filter((t) => t.answer.trim());
   const report = linkerReport(answered.map((t) => t.answer));
+  const sum = (words: LinkerCount[]) => words.reduce((n, w) => n + w.count, 0);
   const group = (title: string, words: LinkerCount[], style: string) => (
-    <div className="mt-3">
-      <h3 className="text-xs font-semibold text-ink-soft">
-        {title}: {words.reduce((n, w) => n + w.count, 0)}
-      </h3>
+    <div className="rounded-xl border border-line bg-white p-3 shadow-soft">
+      <p className="text-[11px] font-semibold tracking-wide text-ink-faint uppercase">
+        {title}: {sum(words)}
+      </p>
       {words.length > 0 && (
-        <ul className="mt-1.5 flex flex-wrap gap-2">
+        <ul className="mt-2 flex flex-wrap gap-2">
           {words.map((w) => (
-            <li key={w.word} className={`rounded-full px-2.5 py-1 text-[13px] font-medium ${style}`}>
+            <li key={w.word} className={`rounded-lg px-3 py-1 text-[13px] font-semibold ${style}`}>
               {w.word} × {w.count}
             </li>
           ))}
@@ -46,33 +48,47 @@ export function LinkingWordsCard({
       )}
     </div>
   );
-  return (
-    <section className="card animate-rise p-5">
-      <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">
-        <LuLink className="size-4 text-ink-faint" /> Linking words
-      </h2>
-      {group("Basic", report.basic, STYLE.basic)}
-      {group("Advanced", report.strong, STYLE.strong)}
-      <Breakdown>
+  return {
+    label: "Linking words",
+    icon: LuLink,
+    value: null,
+    hint: "Words that join your ideas",
+    count: {
+      number: sum(report.basic) + sum(report.strong),
+      unit: "used",
+      badge: sum(report.strong)
+        ? { name: "Good variety", Icon: LuThumbsUp, pill: "bg-brand-100 text-brand-800" }
+        : { name: "Add variety", Icon: LuSprout, pill: "bg-sun-100 text-sun-700" },
+    },
+    detail: (
+      <>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {group("Basic", report.basic, STYLE.basic)}
+          {group("Advanced", report.strong, STYLE.strong)}
+        </div>
         {report.tips.length > 0 && (
-          <>
-            <p className="font-semibold">How to add variety</p>
-            <ul className="list-disc space-y-1 pl-4">
+          <Tip tone="brand" Icon={LuLightbulb} title="How to add variety">
+            <ul className="space-y-1">
               {report.tips.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}
             </ul>
-          </>
+          </Tip>
         )}
-        <p className="pt-1 font-semibold">Where you used them</p>
+        <p className="text-[11px] font-semibold tracking-wide text-ink-faint uppercase">Where you used them</p>
         {answered.flatMap((t) =>
           // older reports have no sentences: the whole answer is shown, without a clip
           (t.sentences ?? [{ sentence: t.answer } as Sentence])
             .filter((u) => splitLinkers(u.sentence).some((part) => part.kind))
             .map((u, i) => (
-              <div key={`${t.position}-${i}`} className="flex gap-2">
-                <Chip>Q{t.position}</Chip>
-                <div className="min-w-0 flex-1 space-y-1">
+              <div
+                key={`${t.position}-${i}`}
+                className="flex gap-2.5 rounded-xl border border-line bg-white p-3 shadow-soft"
+              >
+                <Chip tone="brand" className="h-fit">
+                  Q{t.position}
+                </Chip>
+                <div className="min-w-0 flex-1 space-y-1.5 text-[13px]">
                   <p>
                     <Marked text={u.sentence} />
                   </p>
@@ -81,10 +97,11 @@ export function LinkingWordsCard({
               </div>
             )),
         )}
-      </Breakdown>
-      <p className="mt-3 border-t border-line pt-3 text-[11px] text-ink-faint">
-        Found by matching words in your answers, so it cannot tell whether a link was used well. Not part of your score.
-      </p>
-    </section>
-  );
+        <p className="text-[11px] text-ink-faint">
+          Found by matching words in your answers, so it cannot tell whether a link was used well. Not part of your
+          score.
+        </p>
+      </>
+    ),
+  };
 }

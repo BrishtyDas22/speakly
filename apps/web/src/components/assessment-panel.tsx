@@ -3,19 +3,30 @@
 import { Words } from "./words";
 import { WordArea } from "./word-popup";
 import { useEffect, useState } from "react";
-import { LuGauge, LuLightbulb, LuVolume2 } from "react-icons/lu";
+import {
+  LuArrowRight,
+  LuChevronDown,
+  LuCircleAlert,
+  LuGauge,
+  LuLightbulb,
+  LuMessageCircle,
+  LuVolume2,
+} from "react-icons/lu";
+import { cn } from "@/lib/cn";
+import { Tip } from "./tip";
 import { deductions } from "@/lib/deductions";
 import { fetchAssessment, type AssessmentResult } from "@/lib/roleplay-api";
-import { Breakdown, ClipButton, GrammarFix } from "./assessment-details";
+import { ClipButton, GrammarFix } from "./assessment-details";
 import { PolitenessDetail } from "./politeness-detail";
-import { DeliveryCard } from "./delivery-card";
+import { deliverySkill } from "./delivery-card";
 import { GrammarRule } from "./grammar-rule";
 import { sentenceOf, span, stamp, widen } from "@/lib/sentence-clips";
 import { SentenceClip } from "./sentence-clip";
-import { LinkingWordsCard } from "./linking-words-card";
-import { FillerCard } from "./filler-card";
+import { linkingSkill } from "./linking-words-card";
+import { fillerSkill } from "./filler-card";
 import { speak } from "./report-sections";
-import { ScoreBar } from "./score-bar";
+import { ScoreRing } from "./score-bar";
+import { levelOf, SkillCards, type Skill } from "./skill-cards";
 import { Chip } from "./ui/primitives";
 import { VocabularyWords } from "./vocabulary-words";
 
@@ -96,7 +107,7 @@ export function AssessmentPanel({
   const skills: [string, number | null, string][] = [
     ["Grammar", r.grammar.average, "How correct your sentences are"],
     ["Relevance", r.relevance.average, "How well your answers fit the questions"],
-    ["Politeness", r.politeness.average, "An estimate of how polite your tone is"],
+    ["Politeness", r.politeness.average, "How polite your tone is"],
   ];
   const pron = r.pronunciation && r.pronunciation !== "NOT_AVAILABLE" ? r.pronunciation : null;
   const vocab = r.vocabulary && r.vocabulary !== "NOT_AVAILABLE" ? r.vocabulary : null;
@@ -107,6 +118,32 @@ export function AssessmentPanel({
   if (vocab?.varietyPer50 != null)
     skills.push(["Vocabulary", Math.min(100, Math.round(vocab.varietyPer50 * 2)), "How varied your words are"]);
   else if (vocab?.words?.length || vocab?.phrases?.length) skills.push(["Vocabulary", null, ""]);
+  // what to be proud of and what to try next
+  const scored = skills.filter((s): s is [string, number, string] => s[1] !== null).sort((a, b) => b[1] - a[1]);
+  const best = scored[0];
+  const next = scored.length > 1 ? scored[scored.length - 1] : undefined;
+  const overall = r.overall === null || r.overall === undefined ? null : levelOf(r.overall);
+  const said = (r.turns ?? []).filter((t) => t.answer?.trim());
+  const spoken: Skill[] = [];
+  if (delivery) {
+    spoken.push(deliverySkill(delivery, tone?.label, r.fluency.hintList));
+    if (r.turns?.length)
+      spoken.push(
+        fillerSkill({
+          chatId: load ? undefined : chatId,
+          turns: r.turns.map((t) => ({ ...t, answer: t.answer ?? "" })),
+          heard: delivery.fillersHeard,
+          fromModel: delivery.fillersFromModel === true,
+        }),
+      );
+  }
+  if (said.length > 0)
+    spoken.push(
+      linkingSkill({
+        chatId: load ? undefined : chatId,
+        turns: said.map((t) => ({ position: t.position, answer: t.answer ?? "", sentences: t.sentences })),
+      }),
+    );
   const commands = r.directCommands ?? [];
   const informal = r.informalWords ?? [];
   const notScored = [...r.failedTurns, ...r.notAssessedTurns];
@@ -124,8 +161,10 @@ export function AssessmentPanel({
   const highlighted = r.corrections.filter((c) => c.edits?.length !== 0);
   const ignorable = highlighted.filter((c) => c.lesson?.note);
   const correction = (c: (typeof highlighted)[number], i: number) => (
-    <div key={i} className="flex gap-2">
-      <Chip>Q{c.position}</Chip>
+    <div key={i} className="flex gap-2.5 rounded-xl border border-line bg-white p-3 shadow-soft">
+      <Chip tone="brand" className="h-fit">
+        Q{c.position}
+      </Chip>
       <div className="min-w-0 flex-1 space-y-2">
         {c.edits ? (
           <GrammarFix said={c.said} edits={c.edits} />
@@ -162,53 +201,62 @@ export function AssessmentPanel({
     Relevance: turns.length > 0 && (
       <>
         {turns.map((t) => (
-          <details key={t.position} name="question" className="rounded-lg border border-line bg-white">
-            <summary className="flex cursor-pointer list-none items-start gap-2 p-2.5">
-              <Chip>Q{t.position}</Chip>
+          <details
+            key={t.position}
+            name="question"
+            className="group/q overflow-hidden rounded-xl border border-line bg-white shadow-soft open:border-brand-300"
+          >
+            <summary className="flex cursor-pointer list-none items-center gap-2.5 p-3 hover:bg-brand-50">
+              <Chip tone="brand">Q{t.position}</Chip>
               <span className="min-w-0 flex-1 font-medium">{t.question}</span>
-              <span className="shrink-0 text-xs text-ink-faint tabular-nums">
-                {t.relevance} / 100{t.relevanceLabel ? ` · ${t.relevanceLabel}` : ""}
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+                  levelOf(t.relevance ?? 0).pill,
+                )}
+                title={t.relevanceLabel ?? undefined}
+              >
+                {t.relevance} / 100
               </span>
+              <LuChevronDown className="size-4 shrink-0 text-ink-faint transition group-open/q:rotate-180" />
             </summary>
-            <div className="space-y-1.5 border-t border-line p-2.5">
+            <div className="space-y-2.5 border-t border-line p-3">
               {t.answer && (
-                <p>
-                  <span className="font-semibold">You answered: </span>“<Words text={t.answer} />”
-                </p>
+                <blockquote className="rounded-r-lg border-l-4 border-brand-300 bg-canvas px-3 py-2">
+                  <p className="text-[11px] font-semibold tracking-wide text-ink-faint uppercase">You answered</p>
+                  <p>
+                    “<Words text={t.answer} />”
+                  </p>
+                </blockquote>
               )}
               <SentenceClip chatId={load ? undefined : chatId} use={span(widen(t.sentences ?? []))} />
               {t.feedback ? (
                 <>
-                  <p>
-                    <span className="font-semibold">Where it fell short: </span>
+                  <Tip tone="amber" Icon={LuCircleAlert} title="Where it fell short">
                     {t.feedback.shortfall}
-                  </p>
-                  <p>
-                    <span className="font-semibold">Next time: </span>
+                  </Tip>
+                  <Tip tone="brand" Icon={LuArrowRight} title="Next time">
                     {t.feedback.improve}
-                  </p>
+                  </Tip>
                   {t.feedback.example && (
-                    <p className="rounded-lg bg-surface p-2">
-                      <span className="font-semibold">For example, you could say: </span>“
-                      <Words text={t.feedback.example} />”
-                    </p>
+                    <Tip tone="green" Icon={LuMessageCircle} title="For example, you could say">
+                      “<Words text={t.feedback.example} />”
+                    </Tip>
                   )}
                 </>
               ) : (
                 <>
                   {t.gaps && (
-                    <p>
-                      <span className="font-semibold">Where it fell short: </span>
+                    <Tip tone="amber" Icon={LuCircleAlert} title="Where it fell short">
                       {t.gaps.length > 0
                         ? t.gaps.map((g) => g.point).join(" ")
                         : (t.relevance ?? 0) >= 60
                           ? "Nothing obvious, you answered the question."
                           : "No missing part found. This automatic score can be wrong."}
-                    </p>
+                    </Tip>
                   )}
                   {(t.hint || (t.gaps?.length ?? 0) > 0) && (
-                    <p>
-                      <span className="font-semibold">Next time: </span>
+                    <Tip tone="brand" Icon={LuArrowRight} title="Next time">
                       {[
                         ...(t.gaps ?? []).map((g) => g.tip),
                         (t.relevance ?? 0) < 60 && "Answer the question in your first sentence.",
@@ -216,7 +264,7 @@ export function AssessmentPanel({
                         .filter(Boolean)
                         .join(" ")}{" "}
                       {t.hint}
-                    </p>
+                    </Tip>
                   )}
                 </>
               )}
@@ -228,7 +276,9 @@ export function AssessmentPanel({
     Politeness: (commands.length > 0 || informal.length > 0 || turns.some((t) => t.register)) && (
       <>
         {[...commands, ...informal].map((c) => (
-          <p key={c}>{c}</p>
+          <Tip key={c} tone="amber" Icon={LuMessageCircle} title="Make it softer">
+            {c}
+          </Tip>
         ))}
         {turns.some((t) => t.register) && <PolitenessDetail turns={turns} chatId={load ? undefined : chatId} />}
       </>
@@ -240,10 +290,13 @@ export function AssessmentPanel({
             ? "Tap “Correct” to hear how a word should sound."
             : "“You” plays how you said the word, “Correct” how it should sound."}
         </p>
-        <ul className="grid gap-x-6 gap-y-1.5 lg:grid-cols-2">
+        <ul className="grid gap-2.5 lg:grid-cols-2">
           {pron.flaggedWords.map((w) => (
-            <li key={w.word} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-28 rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-900">
+            <li
+              key={w.word}
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-3 shadow-soft"
+            >
+              <span className="mr-auto rounded-lg bg-sun-100 px-3 py-1 text-sm font-semibold text-sun-700">
                 {w.word}
               </span>
               {!load && w.attemptId && w.start !== undefined && w.end !== undefined && (
@@ -256,7 +309,7 @@ export function AssessmentPanel({
                 type="button"
                 onClick={() => speak(w.word)}
                 aria-label={`Hear how to say ${w.word}`}
-                className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs hover:bg-slate-50"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700"
               >
                 <LuVolume2 className="size-3" /> Correct
               </button>
@@ -285,25 +338,33 @@ export function AssessmentPanel({
   return (
     <WordArea chatId={load ? undefined : chatId}>
       <article className="space-y-5">
-        <section className="card animate-rise grid grid-cols-2 divide-line lg:grid-cols-2 lg:divide-x">
-          <div className="p-4">
-            <div className="flex items-center gap-1.5 text-xs text-ink-faint">
+        <section className="card animate-rise flex flex-col items-center gap-5 bg-gradient-to-br from-brand-50 to-white p-5 text-center sm:flex-row sm:text-left">
+          {overall && <ScoreRing value={r.overall as number} max={100} size={104} stroke={10} className="text-3xl" />}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-ink-faint sm:justify-start">
               <LuGauge className="size-3.5" /> Overall score
             </div>
-            <div className="mt-1.5 text-base font-semibold tabular-nums">
-              {r.overall ?? "–"}
-              <span className="text-xs font-medium text-ink-faint"> / 100</span>
-            </div>
+            <h2 className="mt-1 text-xl font-semibold text-ink">
+              {!overall
+                ? "Your results"
+                : (r.overall as number) >= 70
+                  ? "Nice work, that went well!"
+                  : (r.overall as number) >= 50
+                    ? "Good effort, you are getting there!"
+                    : "Good start. Every try makes you better!"}
+            </h2>
             {why.Overall && <p className="mt-1 text-xs text-ink-soft">{why.Overall}</p>}
             {res.status === "PARTIAL" && (
-              <div className="mt-1 text-[11px] text-ink-faint">Some answers are not scored.</div>
+              <p className="mt-1 text-[11px] text-ink-faint">Some answers are not scored.</p>
             )}
-          </div>
-          <div className="p-4">
-            <div className="text-xs text-ink-faint">Speaking pace</div>
-            <div className="mt-1.5 text-base font-semibold tabular-nums">
-              {r.fluency.paceWpm ?? "–"}
-              <span className="text-xs font-medium text-ink-faint"> words per minute</span>
+            <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs font-medium sm:justify-start">
+              {best && (
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800">Strongest: {best[0]}</span>
+              )}
+              {next && <span className="rounded-full bg-sun-100 px-3 py-1 text-sun-700">Practise next: {next[0]}</span>}
+              <span className="rounded-full border border-line bg-white px-3 py-1 text-ink-soft tabular-nums">
+                {r.fluency.paceWpm ?? "–"} words per minute
+              </span>
             </div>
           </div>
         </section>
@@ -314,13 +375,15 @@ export function AssessmentPanel({
           {r.mock && (
             <p className="mt-2 text-xs text-amber-800">Sample scores – the assessment service is not connected.</p>
           )}
-          <div className="mt-3 divide-y divide-line">
-            {skills.map(([label, v, hint]) => (
-              <div key={label} className="min-w-0 py-3 first:pt-0 last:pb-0">
-                {v === null ? (
-                  <div className="text-[13px]">
-                    <span className="font-medium text-ink">{label}</span>
-                    <p className="mt-1 text-xs text-ink-faint">
+          <SkillCards
+            skills={skills.map(([label, value, hint]) => ({
+              label,
+              value,
+              hint,
+              detail: (
+                <>
+                  {value === null && (
+                    <p className="mt-2 text-[13px] text-ink-soft">
                       {label === "Politeness"
                         ? r.politeness.casual
                           ? "Not scored: relaxed wording with a friend is fine and loses no points."
@@ -329,58 +392,28 @@ export function AssessmentPanel({
                           ? r.pronunciationNote
                           : "Not scored"}
                     </p>
-                  </div>
-                ) : (
-                  <ScoreBar label={label} value={v} max={100} hint={hint} />
-                )}
-                {label === "Politeness" && situation(r.politeness.listeners) && (
-                  <p className="mt-1.5 text-xs text-ink-soft">{situation(r.politeness.listeners)}</p>
-                )}
-                {why[label] && <p className="mt-1.5 text-xs text-ink-soft">{why[label]}</p>}
-                {details[label] && <Breakdown>{details[label]}</Breakdown>}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {delivery && (
-          <DeliveryCard delivery={delivery}>
-            {(r.fluency.hintList.length > 0 || tone) && (
-              <Breakdown>
-                {tone && (
-                  <p>
-                    Your voice sounded <span className="font-semibold">{tone.label}</span> overall.
-                  </p>
-                )}
-                {r.fluency.hintList.map((h) => (
-                  <p key={h} className="flex gap-2.5">
-                    <LuLightbulb className="mt-0.5 size-3.5 shrink-0 text-brand-600" />
-                    {h}
-                  </p>
-                ))}
-              </Breakdown>
-            )}
-          </DeliveryCard>
-        )}
-
-        {delivery && (r.turns?.length ?? 0) > 0 && (
-          <FillerCard
-            chatId={load ? undefined : chatId}
-            turns={(r.turns ?? []).map((t) => ({ ...t, answer: t.answer ?? "" }))}
-            heard={delivery.fillersHeard}
-            fromModel={delivery.fillersFromModel === true}
-          />
-        )}
-
-        {(r.turns ?? []).some((t) => t.answer?.trim()) && (
-          <LinkingWordsCard
-            chatId={load ? undefined : chatId}
-            turns={(r.turns ?? []).map((t) => ({
-              position: t.position,
-              answer: t.answer ?? "",
-              sentences: t.sentences,
+                  )}
+                  {label === "Politeness" && situation(r.politeness.listeners) && (
+                    <p className="text-xs text-ink-faint">{situation(r.politeness.listeners)}</p>
+                  )}
+                  {why[label] && (
+                    <Tip tone="brand" Icon={LuLightbulb} title="How to score higher">
+                      {why[label]}
+                    </Tip>
+                  )}
+                  {details[label] && <div className="space-y-2.5 text-[13px] text-ink">{details[label]}</div>}
+                </>
+              ),
             }))}
           />
+        </section>
+
+        {(delivery || said.length > 0) && (
+          <section className="card animate-rise p-5">
+            <h2 className="text-[15px] font-semibold">How you spoke</h2>
+            <p className="mt-0.5 text-xs text-ink-faint">Delivery, filler words and linking words</p>
+            <SkillCards skills={spoken} />
+          </section>
         )}
 
         {notScored.length > 0 && (
