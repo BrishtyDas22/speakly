@@ -12,7 +12,7 @@ export type RecorderStatus = "idle" | "requesting" | "recording" | "denied" | "u
 
 const MIN_SECONDS = 2;
 
-type SpeechRec = {
+export type SpeechRec = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
@@ -26,7 +26,7 @@ type SpeechRec = {
 };
 
 /** Browser speech-to-text (Chrome/Edge). Returns null when unsupported. */
-function createSpeechRecognition(): SpeechRec | null {
+export function createSpeechRecognition(): SpeechRec | null {
   const w = window as unknown as {
     SpeechRecognition?: new () => SpeechRec;
     webkitSpeechRecognition?: new () => SpeechRec;
