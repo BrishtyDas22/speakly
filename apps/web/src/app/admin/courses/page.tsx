@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { LuBookOpen, LuEye, LuLayers, LuPencil, LuSend, LuSparkles, LuTrash2 } from "react-icons/lu";
+import { LuBookOpen, LuEye, LuLayers, LuMic, LuPencil, LuSend, LuSparkles, LuTrash2 } from "react-icons/lu";
 import { AssignModal } from "@/components/assign-modal";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
 import { Button, ButtonLink, Chip, PageHeader } from "@/components/ui/primitives";
@@ -12,6 +12,7 @@ import { useQuery } from "@/lib/hooks";
 import { formatDate } from "@/lib/level";
 import { courseAdminApi } from "@/lib/courses-api";
 import type { Course } from "@/lib/types";
+import { VoiceAssign } from "./_components/voice-assign";
 
 export default function CourseLibraryPage() {
   const toast = useToast();
@@ -20,6 +21,7 @@ export default function CourseLibraryPage() {
   const [view, setView] = useState<Course | null>(null);
   const [del, setDel] = useState<Course | null>(null);
   const [busy, setBusy] = useState(false);
+  const [voice, setVoice] = useState(false);
 
   const remove = async () => {
     if (!del) return;
@@ -44,6 +46,9 @@ export default function CourseLibraryPage() {
         subtitle="Build courses with AI or compose them from existing lessons, then assign them."
         actions={
           <>
+            <Button variant="secondary" onClick={() => setVoice(true)}>
+              <LuMic className="size-4" /> Voice assign
+            </Button>
             <ButtonLink href="/admin/courses/compose" variant="secondary">
               <LuLayers className="size-4" /> Compose from existing
             </ButtonLink>
@@ -144,6 +149,8 @@ export default function CourseLibraryPage() {
           </div>
         </div>
       )}
+
+      {voice && <VoiceAssign onClose={() => setVoice(false)} onAssigned={reload} />}
 
       <AssignModal
         courseId={assign?.id ?? null}
