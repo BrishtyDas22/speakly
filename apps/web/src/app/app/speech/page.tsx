@@ -14,7 +14,6 @@ import {
   LuRotateCcw,
   LuSearch,
   LuSend,
-  LuShuffle,
   LuSquare,
 } from "react-icons/lu";
 import { AnalyzingLoader } from "@/components/analyzing-loader";
@@ -91,6 +90,8 @@ export default function SpeechAnalyzerPage() {
   const [failedSessionId, setFailedSessionId] = useState<string | null>(null);
 
   const fromCourse = !!(courseId && topicId);
+  // Sending a silent recording again cannot work, so the learner may record once more.
+  const nothingHeard = phase === "failed" && /could(n't| not) hear any speech/i.test(error ?? "");
 
   // The last choice is remembered. Without one, a learner with a role starts in "My role".
   const [chosenWorld, setChosenWorld] = useState<World | null>(null);
@@ -110,8 +111,8 @@ export default function SpeechAnalyzerPage() {
     setFailedSessionId(null);
   };
 
-  /** course topic → that topic; picked id → that topic; otherwise a random one */
-  const loadTopic = async (pickedId?: string) => {
+  /** course topic → that topic; otherwise the picked one */
+  const loadTopic = async (pickedId = "") => {
     setPhase("loading");
     setError(null);
     changeRecording(null);
@@ -120,9 +121,7 @@ export default function SpeechAnalyzerPage() {
         courseId && topicId
           ? { ...(await courseTopic(user.id, courseId, topicId)), courseId, topicId }
           : {
-              ...(pickedId
-                ? await speechApi.topic(pickedId)
-                : await speechApi.randomTopic(active?.topic, shownTab, roleId)),
+              ...(await speechApi.topic(pickedId)),
               roleId,
               readAloud: !!roleId && shownTab === "pronunciation",
             };
@@ -178,7 +177,6 @@ export default function SpeechAnalyzerPage() {
     return (
       <TopicPicker
         onPick={(id) => loadTopic(id)}
-        onRandom={() => loadTopic()}
         activeTab={shownTab}
         onTabChange={selectTab}
         world={world}
@@ -267,7 +265,14 @@ export default function SpeechAnalyzerPage() {
       <section className="card animate-rise mt-4 p-5">
         <SessionRecorder
           value={recording}
-          onChange={changeRecording}
+          // Fluency and pronunciation practice is one take.
+          canRerecord={fromCourse || !ROLE_TABS.includes(shownTab) || nothingHeard}
+          onChange={(r) => {
+            changeRecording(r);
+            // A new recording: the old failure no longer applies.
+            setError(null);
+            setPhase("topic");
+          }}
           disabled={phase === "analyzing"}
           hint={active.readAloud ? "Read every sentence above in one go" : "Answer every question above in one go"}
         />
@@ -289,11 +294,13 @@ function SessionRecorder({
   onChange,
   disabled,
   hint,
+  canRerecord,
 }: {
   value: Recording | null;
   onChange: (r: Recording) => void;
   disabled?: boolean;
   hint: string;
+  canRerecord: boolean;
 }) {
   const r = useRecorder(onChange);
 
@@ -325,9 +332,11 @@ function SessionRecorder({
           <div className="mb-2 text-[13px] font-semibold">Your recording</div>
           <AudioPlayer url={value.url} durationSec={value.durationSec} />
         </div>
-        <Button variant="secondary" onClick={r.start} disabled={disabled} loading={r.status === "requesting"}>
-          {r.status !== "requesting" && <LuRotateCcw className="size-3.5" />} Re-record
-        </Button>
+        {canRerecord && (
+          <Button variant="secondary" onClick={r.start} disabled={disabled} loading={r.status === "requesting"}>
+            {r.status !== "requesting" && <LuRotateCcw className="size-3.5" />} Re-record
+          </Button>
+        )}
       </div>
     );
   }
@@ -361,14 +370,12 @@ function SessionRecorder({
 /** Tabbed practice hub: each tab holds practice topics with 3 descriptive questions. */
 function TopicPicker({
   onPick,
-  onRandom,
   activeTab,
   onTabChange,
   world,
   onWorldChange,
 }: {
   onPick: (id: string) => void;
-  onRandom: () => void;
   activeTab: SpeechCategory;
   onTabChange: (id: SpeechCategory) => void;
   world: World;
@@ -396,11 +403,6 @@ function TopicPicker({
         eyebrow="Speech Analyzer"
         title="Choose a topic"
         subtitle="Pick a practice area and a topic, then answer in one recording."
-        actions={
-          <Button variant="secondary" size="sm" onClick={onRandom} disabled={needsRole}>
-            <LuShuffle className="size-3.5" /> Random topic
-          </Button>
-        }
       />
 
       {/* My role or Global */}

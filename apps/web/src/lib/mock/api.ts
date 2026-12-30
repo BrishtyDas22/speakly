@@ -270,14 +270,6 @@ export const speechApi = {
       if (!t) throw new Error("This topic could not be found.");
       return { topic: t.topic, questions: t.questions };
     }, 600),
-  randomTopic: (exclude?: string, category?: SpeechCategory, roleId?: string) =>
-    call(() => {
-      const all = roleId ? topicsForRole(roleId) : SPEECH_TOPICS;
-      const pool = all.filter((t) => (category ? t.category === category : true) && t.topic !== exclude);
-      const targetPool = pool.length > 0 ? pool : all.filter((t) => t.topic !== exclude);
-      const t = targetPool[Math.floor(Math.random() * targetPool.length)];
-      return { topic: t.topic, questions: t.questions };
-    }, 900),
   courseTopic: (courseId: string, topicId: string) =>
     call(() => {
       const c = getDb().courses.find((x) => x.id === courseId);

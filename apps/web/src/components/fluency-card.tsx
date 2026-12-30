@@ -310,9 +310,6 @@ function CoachTips({ tips }: { tips: NonNullable<FluencyCoaching["tips"]> }) {
                 </p>
               )}
               <p className="leading-relaxed text-ink">{t.explain}</p>
-              <p className="rounded-lg bg-brand-50 px-3 py-2 text-brand-800">
-                <b className="font-semibold">Practice:</b> {t.practice}
-              </p>
             </div>
           </li>
         );

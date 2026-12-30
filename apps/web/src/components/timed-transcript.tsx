@@ -1,5 +1,6 @@
 "use client";
 
+import { LuPlay } from "react-icons/lu";
 import { cn } from "@/lib/cn";
 import type { TimedWord } from "@/lib/types";
 
@@ -90,6 +91,9 @@ export function TimedTranscript({
                   i === active && "bg-brand-600/10",
                 )}
               >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+                  <LuPlay className="size-3 fill-current" />
+                </span>
                 {content}
               </button>
             ) : (
