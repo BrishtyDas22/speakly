@@ -59,7 +59,7 @@ export class SpeechAnalyzerService {
   }
 
   /** Sends the recording to the pronunciation AI service and returns its JSON. */
-  async pronunciation(audio: UploadedAudio, text?: string): Promise<unknown> {
+  async pronunciation(audio: UploadedAudio, text?: string, readAloud = false): Promise<unknown> {
     const baseUrl = (process.env.FASTAPI_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
     const timeoutMs = Number(process.env.FASTAPI_TIMEOUT_MS ?? 120_000);
 
@@ -70,6 +70,7 @@ export class SpeechAnalyzerService {
       audio.originalname || "recording.webm",
     );
     if (text) form.append("text", text);
+    if (readAloud) form.append("read_aloud", "true");
 
     let res: Response;
     try {

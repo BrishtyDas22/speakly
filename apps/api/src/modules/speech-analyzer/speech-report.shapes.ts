@@ -23,11 +23,20 @@ export interface NewReport {
   coaching: object | null;
   pronunciation: object | null;
   timedWords: object | null;
+  roleTarget: object | null;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.trim() !== "" && v.length <= max;
 const objectOrNull = (v: unknown) => (isObject(v) ? v : null);
+
+/** Only the four known fields, each of the right type. */
+function roleTargetOrNull(v: unknown) {
+  if (!isObject(v) || !text(v.role, 60)) return null;
+  const { role, level, fluencyBand, pronunciation } = v;
+  if (!text(level, 20) || typeof fluencyBand !== "number" || typeof pronunciation !== "number") return null;
+  return { role, level, fluencyBand, pronunciation };
+}
 
 /** Checks the JSON the web sends and keeps only the fields the database has. */
 export function newReport(json: unknown): NewReport {
@@ -63,6 +72,7 @@ export function newReport(json: unknown): NewReport {
     coaching: objectOrNull(body.coaching),
     pronunciation: objectOrNull(body.pronunciation),
     timedWords: Array.isArray(timedWords) ? timedWords : null,
+    roleTarget: roleTargetOrNull(body.roleTarget),
   };
 }
 
@@ -82,6 +92,7 @@ export interface ReportRow {
   coaching: unknown;
   pronunciation: unknown;
   timedWords: unknown;
+  roleTarget?: unknown;
   questions: { position: number; question: string; answered: boolean }[];
 }
 
@@ -109,6 +120,7 @@ export function toWebReport(row: ReportRow) {
     coaching: row.coaching ?? undefined,
     pronunciation: row.pronunciation ?? null,
     timedWords: row.timedWords ?? null,
+    roleTarget: row.roleTarget ?? undefined,
     audio: row.audioDurationSec
       ? {
           // The file name stays on the server; the browser gets the address of the download route.

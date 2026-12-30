@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { LuArrowRight } from "react-icons/lu";
 import { AuthLayout } from "@/components/auth-layout";
+import { JobRoleSelect } from "@/components/job-role-select";
 import { Button, inputClass } from "@/components/ui/primitives";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -24,6 +25,7 @@ function SignupForm() {
   const invite = useSearchParams().get("invite") ?? "";
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [role, setRole] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -47,7 +49,7 @@ function SignupForm() {
     setError(null);
     setLoading(true);
     try {
-      await signup(form.name, form.email, form.password, invite || undefined);
+      await signup(form.name, form.email, form.password, invite || undefined, role);
       router.replace("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed.");
@@ -98,6 +100,10 @@ function SignupForm() {
             value={form.password}
             onChange={set("password")}
           />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">Your role</span>
+          <JobRoleSelect value={role} onChange={setRole} required />
         </label>
         {error && (
           <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700 ring-1 ring-rose-100">

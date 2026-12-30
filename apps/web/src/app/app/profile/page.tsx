@@ -13,11 +13,12 @@ import {
 } from "react-icons/lu";
 import { ProgressLineChart } from "@/components/charts";
 import { ChatActivityRow } from "@/components/chat-activity-row";
+import { JobRoleSelect } from "@/components/job-role-select";
 import { LevelBadge } from "@/components/level-badge";
 import { SessionRow } from "@/components/session-row";
 import { Avatar } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/states";
-import { useCurrentUser } from "@/lib/auth";
+import { useAuth, useCurrentUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { useQuery } from "@/lib/hooks";
 import { formatDate, formatShortDate } from "@/lib/level";
@@ -35,6 +36,8 @@ export default function ProfilePage() {
   const me = useCurrentUser();
   const { data, loading, error, reload } = useQuery(() => userApi.profile(me.id), [me.id]);
   const [filter, setFilter] = useState<SessionType | "all">("all");
+  const { setJobRole } = useAuth();
+  const [roleError, setRoleError] = useState<string | null>(null);
 
   if (loading) return <PageSkeleton />;
   if (error || !data) return <ErrorState message={error ?? ""} onRetry={reload} />;
@@ -63,6 +66,16 @@ export default function ProfilePage() {
             <span className="inline-flex items-center gap-1.5">
               <LuCalendar className="size-4" /> Joined {formatDate(user.joinedAt)}
             </span>
+          </div>
+          <div className="mt-3 max-w-xs">
+            <JobRoleSelect
+              value={me.jobRole ?? ""}
+              onChange={(id) => {
+                setRoleError(null);
+                setJobRole(id).catch((e: Error) => setRoleError(e.message));
+              }}
+            />
+            {roleError && <p className="mt-1 text-xs text-rose-700">{roleError}</p>}
           </div>
         </div>
         <div className="flex items-center gap-2 rounded-2xl bg-ink/[0.05] px-4 py-3 text-ink">

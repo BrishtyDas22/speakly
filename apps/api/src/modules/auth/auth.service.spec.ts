@@ -100,6 +100,17 @@ suite("auth", () => {
     expect(await service.getSessionUser(withCookie(r.headers))).toMatchObject({ id: r.user.id, role: "user" });
   });
 
+  it("job role: kept at signup, changeable later, unknown values refused", async () => {
+    const r = await service.signup(
+      { name: "Role User", email: mail("role"), password: PASSWORD, jobRole: "sqa" },
+      from(),
+    );
+    expect(r.user.jobRole).toBe("sqa");
+    const cookie = withCookie(r.headers);
+    expect(await service.setJobRole("development", cookie)).toMatchObject({ jobRole: "development" });
+    await rejectsWith(service.setJobRole("pilot", cookie), "invalid_input");
+  });
+
   it("existing email, any case: refused (active)", async () => {
     await newLearner("taken");
     await rejectsWith(

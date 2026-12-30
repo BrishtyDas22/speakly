@@ -1,0 +1,22 @@
+/** The job roles a learner can choose. Keep in step with apps/web/src/lib/job-roles.ts (a web test checks it). */
+export const JOB_ROLE_IDS = [
+  "accounts-finance",
+  "admin",
+  "business-analyst",
+  "business-development",
+  "consultant",
+  "cxo",
+  "cybersecurity",
+  "designer",
+  "development",
+  "growth",
+  "hr",
+  "it",
+  "learning-development",
+  "office-staff",
+  "project-management",
+  "quality-compliance",
+  "sqa",
+  "ux-ui",
+  "other",
+];

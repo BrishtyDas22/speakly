@@ -234,10 +234,18 @@ def advice(quote: str, better: str, problems: list[tuple[str, list[str]]]) -> di
     return {"quote": quote, "better": better if changed else "", "explain": " ".join(explain), "practice": practice}
 
 
+def _role_note(details: dict) -> str:
+    """One more line for the prompt when the learner practises for a job role. Only a plain role name is used."""
+    role = details.get("role")
+    if not isinstance(role, str) or not re.fullmatch(r"[A-Za-z&/() -]{2,60}", role):
+        return ""
+    return f"\nThe learner works as: {role}. Prefer wording that suits that job, but add no new ideas."
+
+
 def make_tips(transcript: str, details: dict) -> list[dict]:
     targets = pick_targets(transcript, details)
     user = "\n".join(f"{n}. {quote}" for n, (quote, _) in enumerate(targets, start=1))
-    items = _json_object(call_llm(TIPS_PROMPT, user, max_tokens=500, temperature=0)).get("tips")
+    items = _json_object(call_llm(TIPS_PROMPT + _role_note(details), user, max_tokens=500, temperature=0)).get("tips")
     rewrites = {
         item.get("number"): _text(item, "better")
         for item in (items if isinstance(items, list) else [])
