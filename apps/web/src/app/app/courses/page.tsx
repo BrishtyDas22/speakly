@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { LuArrowRight, LuBookOpen, LuLayers, LuMessagesSquare, LuMic, LuSparkles } from "react-icons/lu";
-import { ButtonLink, PageHeader, ProgressBar } from "@/components/ui/primitives";
+import { LuArrowRight, LuBookOpen, LuLayers } from "react-icons/lu";
+import { PageHeader, ProgressBar } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useCurrentUser } from "@/lib/auth";
 import { useQuery } from "@/lib/hooks";
@@ -14,16 +14,7 @@ export default function MyCoursesPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Learning path"
-        title="My Courses"
-        subtitle="Courses assigned to you by your admin, and the ones you create."
-        actions={
-          <ButtonLink href="/app/courses/create">
-            <LuSparkles className="size-4" /> Create my course
-          </ButtonLink>
-        }
-      />
+      <PageHeader eyebrow="Learning path" title="My Courses" subtitle="Courses assigned to you by your admin." />
       {loading && (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -37,17 +28,7 @@ export default function MyCoursesPage() {
           <EmptyState
             icon={LuBookOpen}
             title="No course has been assigned yet"
-            description="Meanwhile, try the Speech Analyzer or Role Play."
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <ButtonLink href="/app/speech">
-                  <LuMic className="size-4" /> Speech Analyzer
-                </ButtonLink>
-                <ButtonLink href="/app/roleplay" variant="secondary">
-                  <LuMessagesSquare className="size-4" /> Role Play
-                </ButtonLink>
-              </div>
-            }
+            description="Your admin adds courses for you. Ask your admin if you need one."
           />
         </div>
       )}
