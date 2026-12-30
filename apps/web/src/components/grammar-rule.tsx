@@ -7,11 +7,16 @@ import { useEffect, useRef, useState } from "react";
 import { createSpeechRecognition, type SpeechRec } from "./mic-recorder";
 import type { GrammarLesson } from "@/lib/roleplay-api";
 import { pauseAll } from "@/lib/playback";
-import { plain, saidIt } from "@/lib/spoken-blank";
+import { useMounted } from "@/lib/hooks";
+import { micError, plain, saidIt } from "@/lib/spoken-blank";
 import { stopSpeaking } from "@/lib/voice";
 
-/** The rule behind one correction, two examples of it and a short spoken fill-in-the-blank drill. */
+/** True once it is known that this browser cannot listen, so the drill is typed instead. */
+const useTyping = (): boolean => useMounted() && !createSpeechRecognition();
+
+/** The rule behind one correction, two examples of it and a short fill-in-the-blank drill, spoken where possible. */
 export function GrammarRule({ lesson }: { lesson: GrammarLesson }) {
+  const typing = useTyping();
   if (lesson.note)
     return (
       <p className="rounded-lg border border-line bg-white p-2.5 text-ink-soft">
@@ -43,7 +48,8 @@ export function GrammarRule({ lesson }: { lesson: GrammarLesson }) {
       {lesson.drills.length > 0 && (
         <div className="space-y-2 rounded-xl border border-dashed border-brand-300 bg-white p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-700">
-            <LuMic className="size-3.5" aria-hidden /> Try it: say the sentence with the missing word
+            <LuMic className="size-3.5" aria-hidden />{" "}
+            {typing ? "Try it: type the missing word" : "Try it: say the sentence with the missing word"}
           </p>
           {lesson.drills.map((d) => (
             <Blank key={d.sentence} {...d} />
@@ -68,6 +74,8 @@ function Blank({ sentence, answer, hint }: GrammarLesson["drills"][number]) {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recognizer = useRef<SpeechRec | null>(null);
+  const typing = useTyping();
+  const [typed, setTyped] = useState("");
   const [before, after] = sentence.split("___");
 
   // leaving the page must let go of the microphone
@@ -81,7 +89,7 @@ function Blank({ sentence, answer, hint }: GrammarLesson["drills"][number]) {
 
   const listen = () => {
     const sr = createSpeechRecognition();
-    if (!sr) return setError("Speaking practice needs Chrome or Edge.");
+    if (!sr) return;
     pauseAll(); // or the microphone would hear the playback
     stopSpeaking();
     setError(null);
@@ -98,9 +106,11 @@ function Blank({ sentence, answer, hint }: GrammarLesson["drills"][number]) {
       setResult(saidIt(said, sentence, answer) ? "right" : "wrong");
     };
     let failed = false;
-    sr.onerror = () => {
+    sr.onerror = (e) => {
+      const message = micError(e.error);
+      if (!message) return; // silence: onend says that nothing was heard
       failed = true;
-      setError("The microphone could not be used. Allow it in your browser and try again.");
+      setError(message);
     };
     sr.onend = () => {
       setListening(false);
@@ -110,6 +120,51 @@ function Blank({ sentence, answer, hint }: GrammarLesson["drills"][number]) {
     sr.start();
     setListening(true);
   };
+
+  if (typing)
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (typed.trim()) setResult(plain(typed) === plain(answer) ? "right" : "wrong");
+        }}
+        className="space-y-1"
+      >
+        <p>
+          {before}
+          <input
+            value={result === "shown" ? answer : typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setResult(null);
+            }}
+            aria-label={`Missing word in: ${sentence}`}
+            autoComplete="off"
+            className="mx-1 w-28 rounded border border-line bg-white px-1.5 py-0.5"
+          />
+          {after}
+          {hint && <span className="text-ink-faint"> ({bracket(hint, answer, plain(hint) === plain(answer))})</span>}
+        </p>
+        <p className="flex flex-wrap items-center gap-2 text-xs">
+          <button type="submit" className="cursor-pointer font-semibold text-brand-700 underline">
+            Check
+          </button>
+          <span role="status" className={result === "right" ? "font-semibold text-emerald-700" : "text-rose-700"}>
+            {result === "right" && "Correct!"}
+            {result === "wrong" && "Not yet, try again."}
+          </span>
+          {result === "wrong" && (
+            <button
+              type="button"
+              onClick={() => setResult("shown")}
+              className="cursor-pointer text-ink-faint underline"
+            >
+              Show answer
+            </button>
+          )}
+        </p>
+      </form>
+    );
 
   return (
     <div className="space-y-1">

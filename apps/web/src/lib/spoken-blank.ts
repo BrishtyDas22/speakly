@@ -20,3 +20,9 @@ export function saidIt(heard: string, sentence: string, answer: string): boolean
   const inPlace = [plain(before).split(" ").at(-1), word, plain(after).split(" ")[0]].filter(Boolean).join(" ");
   return ` ${said} `.includes(` ${inPlace} `);
 }
+
+/** What to tell the learner for a recogniser error code. Null for silence, which is not a microphone fault. */
+export const micError = (code?: string): string | null =>
+  code === "no-speech" || code === "aborted"
+    ? null
+    : "The microphone could not be used. Allow it in your browser and try again.";

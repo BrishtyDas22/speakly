@@ -22,7 +22,7 @@ export type SpeechRec = {
     | ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void)
     | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
 };
 
 /** Browser speech-to-text (Chrome/Edge). Returns null when unsupported. */
