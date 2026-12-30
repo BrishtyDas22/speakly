@@ -76,6 +76,8 @@ model User {
   emailVerified   Boolean    @default(false)
   image           String?
   role            Role       @default(user)
+  /// Job role for Speech Analyzer content, an id of modules/auth/job-roles.ts. Not the login role above.
+  jobRole         String?
   status          UserStatus @default(active)
   source          UserSource @default(self_signup)
   invitedAt       DateTime?
@@ -400,6 +402,8 @@ model Report {
   fluency       Json? // FluencyMeasures
   coaching      Json? // FluencyCoaching
   pronunciation Json?
+  /// The job role and its target when the report was made (RoleTarget in the web). Null for Global practice.
+  roleTarget    Json?
 
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   speechTopic   SpeechTopic?     @relation(fields: [speechTopicId], references: [id], onDelete: SetNull)

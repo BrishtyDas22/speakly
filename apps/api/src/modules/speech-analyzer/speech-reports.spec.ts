@@ -26,6 +26,14 @@ describe("speech reports", () => {
     expect(report).not.toHaveProperty("xp");
   });
 
+  it("keeps a role target only when it is complete", () => {
+    const target = { role: "SQA", level: "Basic", fluencyBand: 5, pronunciation: 70 };
+    const kept = newReport(JSON.stringify({ ...body, roleTarget: { ...target, extra: "x" } }));
+
+    expect(kept.roleTarget).toEqual(target);
+    expect(newReport(JSON.stringify({ ...body, roleTarget: { role: "SQA" } })).roleTarget).toBeNull();
+  });
+
   it("refuses a bad id or missing questions", () => {
     expect(() => newReport(JSON.stringify({ ...body, id: "../../etc" }))).toThrow();
     expect(() => newReport(JSON.stringify({ ...body, questions: [] }))).toThrow();

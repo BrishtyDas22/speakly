@@ -1,5 +1,7 @@
 // Shared data shapes. These double as the future backend API contract.
 
+import type { RoleTarget } from "./job-roles";
+
 export type Role = "user" | "admin";
 export type Cefr = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 export type SessionType = "speech" | "roleplay" | "course";
@@ -14,6 +16,8 @@ export interface User {
   teamId: string | null;
   joinedAt: string; // ISO date
   avatarColor: string; // hex
+  /** Job role id (lib/job-roles.ts). Picks the "My role" speech topics. */
+  jobRole?: string | null;
 }
 
 export interface Team {
@@ -169,6 +173,8 @@ export interface Report {
   courseId?: string;
   topicId?: string;
   category?: SpeechCategory;
+  /** Set for "My role" practice: what the role needs. */
+  roleTarget?: RoleTarget | null;
   /** Could not be saved to the database yet; the next page load tries again. */
   unsaved?: boolean;
 }

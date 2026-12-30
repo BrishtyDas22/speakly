@@ -54,14 +54,20 @@ export class SpeechAnalyzerController {
   @Post("pronunciation")
   @HttpCode(200)
   @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: MAX_AUDIO_BYTES, files: 1 } }))
-  pronunciation(@UploadedFile() audio?: UploadedAudio, @Body("text") text?: unknown) {
+  pronunciation(
+    @UploadedFile() audio?: UploadedAudio,
+    @Body("text") text?: unknown,
+    @Body("readAloud") readAloud?: unknown,
+  ) {
     if (!audio) throw bad("NO_AUDIO", "No audio was sent.");
     if (!AUDIO_TYPE.test(audio.mimetype)) throw bad("BAD_AUDIO", "The file is not an audio recording.");
-    // `text` is set when the learner practises one word; without it the whole recording is checked.
-    if (text !== undefined && (typeof text !== "string" || text.length > 100)) {
-      throw bad("BAD_REQUEST", "The word is not valid.");
+    // `text` is set when the learner practises one word or reads sentences aloud; without it the whole recording
+    // is checked against what was heard.
+    const aloud = readAloud === "true";
+    if (text !== undefined && (typeof text !== "string" || text.length > (aloud ? 1500 : 100))) {
+      throw bad("BAD_REQUEST", "The text is not valid.");
     }
-    return this.service.pronunciation(audio, text);
+    return this.service.pronunciation(audio, text, aloud);
   }
 
   /** Starts the fluency coaching job. The result is read with GET coach/:jobId. */

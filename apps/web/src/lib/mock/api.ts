@@ -28,6 +28,8 @@ import {
   SURPRISE_SCENARIOS,
   type Scenario,
 } from "./content";
+import { ROLE_TOPICS, topicsForRole } from "./role-content";
+import { roleTargetOf } from "../job-roles";
 import { saveReport, syncReports } from "../report-sync";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
@@ -197,7 +199,7 @@ function keepRealReport(report: Report): Report {
  * Reads the reply as text first: if the reply is not JSON (for example a Next.js error page),
  * the user sees a clear message instead of "Unexpected token".
  */
-async function postAudio<T>(url: string, recording: Recording): Promise<T> {
+async function postAudio<T>(url: string, recording: Recording, fields?: Record<string, string>): Promise<T> {
   if (!recording.url) throw new Error("There's no audio to analyse. Please record your answer first.");
 
   let blob: Blob;
@@ -211,6 +213,7 @@ async function postAudio<T>(url: string, recording: Recording): Promise<T> {
   try {
     const form = new FormData();
     form.append("audio", blob, "recording.webm");
+    for (const [name, value] of Object.entries(fields ?? {})) form.append(name, value);
     response = await fetch(url, { method: "POST", body: form, credentials: "same-origin" });
   } catch {
     throw new Error("We couldn't reach the server. Please try again.");
@@ -248,9 +251,10 @@ export const speechApi = {
   /** Analyse a failed session again with the recording the API already has (no new upload). */
   retry: async (input: { sessionId: string; recording: Recording }) => keepRealReport(await retryToApi(input)),
   /** All Speech Analyzer topics for the topic picker, optionally filtered by category. */
-  topics: (category?: SpeechCategory) =>
+  topics: (category?: SpeechCategory, roleId?: string) =>
     call(() => {
-      const list = category ? SPEECH_TOPICS.filter((t) => t.category === category) : SPEECH_TOPICS;
+      const all = roleId ? topicsForRole(roleId) : SPEECH_TOPICS;
+      const list = category ? all.filter((t) => t.category === category) : all;
       return list.map(({ id, topic, description, image, questions, category }) => ({
         id,
         topic,
@@ -262,14 +266,15 @@ export const speechApi = {
     }, 350),
   topic: (id: string) =>
     call(() => {
-      const t = SPEECH_TOPICS.find((x) => x.id === id);
+      const t = SPEECH_TOPICS.find((x) => x.id === id) ?? ROLE_TOPICS.find((x) => x.id === id);
       if (!t) throw new Error("This topic could not be found.");
       return { topic: t.topic, questions: t.questions };
     }, 600),
-  randomTopic: (exclude?: string, category?: SpeechCategory) =>
+  randomTopic: (exclude?: string, category?: SpeechCategory, roleId?: string) =>
     call(() => {
-      const pool = SPEECH_TOPICS.filter((t) => (category ? t.category === category : true) && t.topic !== exclude);
-      const targetPool = pool.length > 0 ? pool : SPEECH_TOPICS.filter((t) => t.topic !== exclude);
+      const all = roleId ? topicsForRole(roleId) : SPEECH_TOPICS;
+      const pool = all.filter((t) => (category ? t.category === category : true) && t.topic !== exclude);
+      const targetPool = pool.length > 0 ? pool : all.filter((t) => t.topic !== exclude);
       const t = targetPool[Math.floor(Math.random() * targetPool.length)];
       return { topic: t.topic, questions: t.questions };
     }, 900),
@@ -295,6 +300,10 @@ export const speechApi = {
     courseId?: string;
     topicId?: string;
     category?: SpeechCategory;
+    /** "My role" practice: the report keeps this role's target. */
+    roleId?: string;
+    /** The questions are sentences the learner reads aloud (pronunciation). */
+    readAloud?: boolean;
   }) => {
     // With NEXT_PUBLIC_SPEECH_API=real the session API analyses the topic and saves the report itself.
     const speechTopicId = input.courseId ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
@@ -326,10 +335,15 @@ export const speechApi = {
       courseId: input.courseId,
       topicId: input.topicId,
       category: input.category,
+      roleTarget: roleTargetOf(input.roleId),
     };
 
     if (usePronunciation) {
-      const data = await postAudio<PronunciationReply>("/api/speech/pronunciation", input.recording);
+      const data = await postAudio<PronunciationReply>(
+        "/api/speech/pronunciation",
+        input.recording,
+        input.readAloud ? { text: input.questions.join(" "), readAloud: "true" } : undefined,
+      );
       const result = (data.pronunciation ?? data) as NonNullable<Report["pronunciation"]>;
       const words = data.transcript?.words ?? [];
       if (words.length === 0) throw new Error("We couldn't hear any speech in your recording. Please try again.");

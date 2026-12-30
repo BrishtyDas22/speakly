@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.core import pronunciation as model
+from app.core.transcribe import Transcript, Word
 from app.main import app
 from app.routers import pronunciation
 
@@ -37,3 +38,21 @@ def test_model_loads_at_startup_only_when_switched_on(monkeypatch):
     monkeypatch.setenv("PRONUNCIATION_ENABLED", "true")
     model.load()
     assert loaded == [True]
+
+
+def test_read_aloud_scores_the_given_text_with_times_from_the_recording(monkeypatch):
+    words = [Word("The", 0.0, 0.2, 0.9), Word("cache.", 0.2, 0.7, 0.9)]
+    heard = Transcript(text="The cache.", words=words, duration=0.7)
+    result = {"score": 80, "words": [{"word": "the", "index": 0}, {"word": "cache", "index": 1}]}
+
+    monkeypatch.setenv("PRONUNCIATION_ENABLED", "true")
+    monkeypatch.setattr(pronunciation, "to_wav_16k_mono", lambda source, target: target)
+    monkeypatch.setattr(pronunciation, "transcribe", lambda wav: heard)
+    monkeypatch.setattr(pronunciation, "analyze_pronunciation", lambda wav, text: result)
+
+    data = {"text": "The cache.", "read_aloud": "true"}
+    response = client.post("/v1/speech/pronunciation", files=FILES, data=data)
+
+    assert response.status_code == 200
+    assert response.json()["referenceText"] == "The cache."
+    assert response.json()["words"][1]["start"] == 0.2

@@ -50,6 +50,9 @@ def change_advice(expected: str, said: str | None, tip: str) -> str:
     """One simple sentence about one wrong sound, followed by the mouth tip if there is one."""
     if said is None:
         text = f"We did not hear the {_sound(expected)} sound."
+    elif _sound(expected) == _sound(said):
+        # Two close sounds with one spelling, such as ɔɹ and oɹ: naming both would read 'Say "or", not "or"'.
+        text = f"Your {_sound(expected)} sound was a little different. Listen to the correct word and copy it."
     else:
         text = f"Say {_sound(expected)}, not {_sound(said)}."
     return f"{text} {tip}".strip()

@@ -4,11 +4,13 @@ POST /speech/pronunciation
   multipart/form-data:
     - file: audio recording (any format ffmpeg can read)
     - text: reference text (optional; if omitted it comes from Whisper, fillers removed)
+    - read_aloud: with `text`, also run Whisper so each word of the text can be played back
 """
 
 import re
 import tempfile
 from dataclasses import asdict
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException
@@ -31,8 +33,21 @@ def _word_times(words: list) -> list[tuple[float, float]]:
     return [(w.start, w.end) for w in words if not _is_filler(w.word) for _ in re.findall(r"[A-Za-z0-9']+", w.word)]
 
 
+def _plain(text: str) -> list[str]:
+    return [w.lower() for w in re.findall(r"[A-Za-z0-9']+", text)]
+
+
+def _read_times(reference: str, words: list) -> dict[int, tuple[float, float]]:
+    """Read aloud: (start, end) of the reference words Whisper also heard, by their position in the text."""
+    heard = [(part, (w.start, w.end)) for w in words for part in _plain(w.word)]
+    matcher = SequenceMatcher(a=_plain(reference), b=[part for part, _ in heard], autojunk=False)
+    return {block.a + i: heard[block.b + i][1] for block in matcher.get_matching_blocks() for i in range(block.size)}
+
+
 @router.post("/pronunciation")
-def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")) -> dict:
+def pronunciation_endpoint(
+    file: bytes = File(...), text: str = Form(default=""), read_aloud: bool = Form(default=False)
+) -> dict:
     """Pronunciation result only. No fluency data in this response."""
     if not enabled():
         raise HTTPException(status_code=503, detail="Pronunciation check is not switched on.")
@@ -47,11 +62,12 @@ def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")
         # With a given text (word practice) there is nothing to transcribe.
         reference_text = text.strip()
         transcript = None
-        if not reference_text:
+        if not reference_text or read_aloud:
             try:
                 transcript = transcribe(wav_path)
             except Exception as exc:
                 raise HTTPException(status_code=400, detail=f"Transcription failed: {exc}") from exc
+        if not reference_text:
             reference_text = " ".join(w.word for w in transcript.words if not _is_filler(w.word))
 
         if not re.search(r"[A-Za-z0-9]", reference_text):
@@ -69,9 +85,12 @@ def pronunciation_endpoint(file: bytes = File(...), text: str = Form(default="")
 
     # Where each word is in the recording, so the learner can listen to it.
     if transcript:
-        times = _word_times(transcript.words)
+        if text.strip():
+            times = _read_times(reference_text, transcript.words)
+        else:
+            times = dict(enumerate(_word_times(transcript.words)))
         for word in [*result.get("words", []), *result.get("problemWords", [])]:
-            if word.get("index", len(times)) < len(times):
+            if word.get("index") in times:
                 word["start"], word["end"] = times[word["index"]]
 
     return {

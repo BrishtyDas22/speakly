@@ -7,6 +7,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { ApiError } from "./auth.errors";
 import { createAuth, hashIdentifier, type Auth } from "./better-auth";
 import { SEND_EMAIL, welcomeEmail, type SendEmail } from "./email";
+import { JOB_ROLE_IDS } from "./job-roles";
 import { allowAttempt, clientIp, forgiveAttempt, type Check } from "./rate-limit";
 import { emailError, nameError, newPasswordError } from "./validate";
 
@@ -20,6 +21,7 @@ export interface SessionUser {
   teamId: string | null;
   joinedAt: string;
   avatarColor: string;
+  jobRole: string | null;
 }
 
 /** `headers` carries the session cookie in, and the Set-Cookie header out. */
@@ -43,6 +45,7 @@ const toSessionUser = (u: UserRow): SessionUser => ({
   teamId: u.teamId,
   joinedAt: (u.joinedAt ?? u.createdAt).toISOString(),
   avatarColor: u.avatarColor,
+  jobRole: u.jobRole ?? null,
 });
 
 const invalid = (message: string, field: string) => new ApiError("invalid_input", { message, field });
@@ -81,7 +84,7 @@ export class AuthService {
 
   /** `invite` is the token from an invitation link, or empty for a plain signup. */
   async signup(
-    input: { name: string; email: string; password: string; invite?: string },
+    input: { name: string; email: string; password: string; invite?: string; jobRole?: string },
     headers: Headers,
   ): Promise<AuthResult> {
     const name = input.name.trim();
@@ -92,6 +95,8 @@ export class AuthService {
     if (emailErr) throw invalid(emailErr, "email");
     const passwordErr = newPasswordError(input.password);
     if (passwordErr) throw invalid(passwordErr, "password");
+    const jobRole = input.jobRole || null;
+    if (jobRole && !JOB_ROLE_IDS.includes(jobRole)) throw invalid("Choose your role from the list.", "jobRole");
 
     const lower = email.toLowerCase();
     // Same shape as login: 5 per email + IP, so a stranger cannot block an invited person's signup.
@@ -125,7 +130,7 @@ export class AuthService {
         password: await hashPassword(input.password),
       },
     };
-    const joined = { name, status: "active" as const, joinedAt: new Date(), authAccounts };
+    const joined = { name, jobRole, status: "active" as const, joinedAt: new Date(), authAccounts };
     let row: UserRow;
     try {
       row = invited
@@ -198,6 +203,14 @@ export class AuthService {
     if (row && (row.role === "admin" || row.status === "active")) return toSessionUser(row);
     await this.prisma.authSession.deleteMany({ where: { userId: session.user.id } });
     return null;
+  }
+
+  /** The signed-in person changes their own job role. */
+  async setJobRole(jobRole: string, headers: Headers): Promise<SessionUser> {
+    if (!JOB_ROLE_IDS.includes(jobRole)) throw invalid("Choose your role from the list.", "jobRole");
+    const user = await this.getSessionUser(headers);
+    if (!user) throw new ApiError("not_logged_in");
+    return toSessionUser(await this.prisma.user.update({ where: { id: user.id }, data: { jobRole } }));
   }
 
   /** Returns the headers that clear the cookie. */

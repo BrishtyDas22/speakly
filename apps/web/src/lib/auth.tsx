@@ -10,7 +10,8 @@ interface AuthContextValue {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string, admin?: boolean) => Promise<User>;
-  signup: (name: string, email: string, password: string, invite?: string) => Promise<User>;
+  signup: (name: string, email: string, password: string, invite?: string, jobRole?: string) => Promise<User>;
+  setJobRole: (jobRole: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -60,16 +61,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [enter],
   );
   const signup = useCallback(
-    (name: string, email: string, password: string, invite?: string) =>
-      enter("/auth/signup", { name, email, password, invite }),
+    (name: string, email: string, password: string, invite?: string, jobRole?: string) =>
+      enter("/auth/signup", { name, email, password, invite, jobRole }),
     [enter],
+  );
+  const setJobRole = useCallback(
+    async (jobRole: string) => {
+      const { user: u } = await api<{ user: User }>("/auth/me/job-role", { method: "PATCH", body: { jobRole } });
+      accept(u);
+    },
+    [accept],
   );
   const logout = useCallback(async () => {
     await api("/auth/logout", { method: "POST" });
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, ready, login, signup, logout }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, ready, login, signup, setJobRole, logout }}>{children}</AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

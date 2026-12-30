@@ -34,6 +34,7 @@ import { TimedTranscript } from "./timed-transcript";
 import { Button, Chip } from "./ui/primitives";
 import { XpCounter } from "./xp-counter";
 import { PronunciationCard, type PronunciationResult } from "./pronunciation-card";
+import { RoleTargetCard } from "./role-target-card";
 
 /**
  * <FeedbackReport /> — same layout in Speech Analyzer, Role Play, Course and
@@ -51,6 +52,8 @@ export function FeedbackReport({
   onBack?: () => void;
 }) {
   const unanswered = report.questions.filter((q) => !q.answered).length;
+  // "My role" pronunciation is read aloud: its "questions" are sentences.
+  const readAloud = report.category === "pronunciation" && !!report.roleTarget;
   const hasScores = report.ielts !== null && report.criteria && report.skills;
   const isRolePlay = report.type === "roleplay";
   /** Real transcript: the report shows only what we actually know. */
@@ -67,7 +70,8 @@ export function FeedbackReport({
           </div>
           <h1 className="text-xl font-semibold tracking-tight">{report.topic}</h1>
           <p className="mt-0.5 text-[13px] text-ink-soft">
-            {hasTranscript ? "Transcript" : "Feedback report"} · {report.questions.length} questions
+            {hasTranscript ? "Transcript" : "Feedback report"} · {report.questions.length}{" "}
+            {readAloud ? "sentences" : "questions"}
           </p>
         </div>
         {report.level && (
@@ -159,7 +163,12 @@ export function FeedbackReport({
 
       {/* 5. Question-wise detail */}
       {hasTranscript ? (
-        <TranscriptReport questions={report.questions} words={report.timedWords!} audio={report.audio} />
+        <TranscriptReport
+          questions={report.questions}
+          heading={readAloud ? "Sentences you read" : "Questions"}
+          words={report.timedWords!}
+          audio={report.audio}
+        />
       ) : (
         <section>
           <SectionTitle
@@ -202,6 +211,8 @@ export function FeedbackReport({
           )}
         </section>
       )}
+
+      <RoleTargetCard report={report} />
 
       {/* 6. Fluency card (shown when transcript exists) */}
       {/* 6. One card per tab: a tab only ever shows its own feedback */}
@@ -337,10 +348,12 @@ function FullAnswer({ questions, fixes }: { questions: QuestionResult[]; fixes: 
 /** Real transcript: the questions, the recording and the timed transcript. */
 function TranscriptReport({
   questions,
+  heading,
   words,
   audio,
 }: {
   questions: QuestionResult[];
+  heading: string;
   words: TimedWord[];
   audio: { url: string | null; durationSec: number } | null | undefined;
 }) {
@@ -352,7 +365,7 @@ function TranscriptReport({
       <SectionTitle title="Your transcript" subtitle="Every line shows when you said it" />
       <div className="card mt-3 overflow-visible">
         <div className="border-b border-line px-4 py-3">
-          <div className="mb-1.5 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Questions</div>
+          <div className="mb-1.5 text-[11px] font-medium tracking-wide text-ink-faint uppercase">{heading}</div>
           <ol className="space-y-1">
             {questions.map((q, i) => (
               <li key={i} className="flex gap-2 text-[13px] text-ink-soft">

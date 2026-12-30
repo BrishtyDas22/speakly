@@ -12,6 +12,9 @@ def test_easy_spelling_splits_on_vowel_sounds():
 def test_advice_names_both_sounds_in_simple_words():
     assert change_advice("θ", "s", "Tip.") == 'Say "th" (as in "think"), not "s" (as in "see"). Tip.'
     assert change_advice("t", None, "") == 'We did not hear the "t" (as in "tea") sound.'
+    assert change_advice("ɔɹ", "oɹ", "") == (
+        'Your "or" sound was a little different. Listen to the correct word and copy it.'
+    )
 
 
 def test_word_times_skip_fillers():

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { ApiError } from "./auth.errors";
 import { AuthService, type SessionUser } from "./auth.service";
@@ -23,7 +23,13 @@ export class AuthController {
   async signup(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const b = fields(body);
     const r = await this.auth.signup(
-      { name: str(b.name), email: str(b.email), password: str(b.password), invite: str(b.invite) },
+      {
+        name: str(b.name),
+        email: str(b.email),
+        password: str(b.password),
+        invite: str(b.invite),
+        jobRole: str(b.jobRole),
+      },
       requestHeaders(req),
     );
     return this.send(res, r.headers, r.user);
@@ -56,6 +62,11 @@ export class AuthController {
     const user = await this.auth.getSessionUser(requestHeaders(req), (c) => res.append("set-cookie", c));
     if (!user) throw new ApiError("not_logged_in");
     return { user };
+  }
+
+  @Patch("me/job-role")
+  async setJobRole(@Body() body: unknown, @Req() req: Request) {
+    return { user: await this.auth.setJobRole(str(fields(body).jobRole), requestHeaders(req)) };
   }
 
   @Post("invite/check")

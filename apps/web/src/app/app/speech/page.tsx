@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   LuArrowLeft,
   LuArrowRight,
@@ -19,14 +19,16 @@ import {
 } from "react-icons/lu";
 import { AnalyzingLoader } from "@/components/analyzing-loader";
 import { AudioPlayer } from "@/components/audio-player";
+import { JobRoleSelect } from "@/components/job-role-select";
 import { MicHelp, RecDot, useRecorder, Waveform } from "@/components/mic-recorder";
 import { TopicImage } from "@/components/topic-image";
 import { Button, inputClass, PageHeader, Spinner } from "@/components/ui/primitives";
 import { ErrorState, Skeleton } from "@/components/ui/states";
-import { useCurrentUser } from "@/lib/auth";
+import { useAuth, useCurrentUser } from "@/lib/auth";
 import { useQuery, useSearchParam } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/level";
+import { jobRole } from "@/lib/job-roles";
 import { courseApi, COURSES_API_REAL } from "@/lib/courses-api";
 import { speechApi } from "@/lib/mock/api";
 import { SPEECH_CATEGORIES } from "@/lib/mock/content";
@@ -39,7 +41,22 @@ interface ActiveTopic {
   courseName?: string;
   courseId?: string;
   topicId?: string;
+  /** Set when the topic was picked in "My role". */
+  roleId?: string;
+  /** The questions are sentences to read aloud. */
+  readAloud?: boolean;
 }
+
+/** "role": topics and targets of the learner's job role. "global": everything else, as before. */
+type World = "role" | "global";
+const WORLD_KEY = "speakly.speech.world";
+const noSubscribe = () => () => {};
+function readWorld(): World | null {
+  const saved = window.localStorage.getItem(WORLD_KEY);
+  return saved === "role" || saved === "global" ? saved : null;
+}
+/** Only these tabs have feedback that can be judged against a role. */
+const ROLE_TABS: SpeechCategory[] = ["fluency", "pronunciation"];
 
 type Phase = "pick" | "loading" | "topic" | "analyzing" | "failed" | "loadError";
 
@@ -75,6 +92,18 @@ export default function SpeechAnalyzerPage() {
 
   const fromCourse = !!(courseId && topicId);
 
+  // The last choice is remembered. Without one, a learner with a role starts in "My role".
+  const [chosenWorld, setChosenWorld] = useState<World | null>(null);
+  const savedWorld = useSyncExternalStore(noSubscribe, readWorld, () => null);
+  const world: World = chosenWorld ?? savedWorld ?? (user.jobRole ? "role" : "global");
+  const shownTab: SpeechCategory = world === "role" && !ROLE_TABS.includes(tab) ? "fluency" : tab;
+  const roleId = world === "role" ? (user.jobRole ?? undefined) : undefined;
+
+  const selectWorld = (next: World) => {
+    setChosenWorld(next);
+    window.localStorage.setItem(WORLD_KEY, next);
+  };
+
   /** A new (or cleared) recording is a new upload, so an earlier failed session is forgotten. */
   const changeRecording = (r: Recording | null) => {
     setRecording(r);
@@ -90,9 +119,13 @@ export default function SpeechAnalyzerPage() {
       const t =
         courseId && topicId
           ? { ...(await courseTopic(user.id, courseId, topicId)), courseId, topicId }
-          : pickedId
-            ? await speechApi.topic(pickedId)
-            : await speechApi.randomTopic(active?.topic, tab);
+          : {
+              ...(pickedId
+                ? await speechApi.topic(pickedId)
+                : await speechApi.randomTopic(active?.topic, shownTab, roleId)),
+              roleId,
+              readAloud: !!roleId && shownTab === "pronunciation",
+            };
       setActive(t);
       setPhase("topic");
     } catch (e) {
@@ -128,7 +161,9 @@ export default function SpeechAnalyzerPage() {
             courseId: active.courseId,
             topicId: active.topicId,
             // The tab decides which feedback the user gets. Course topics keep the default (fluency).
-            category: fromCourse ? undefined : tab,
+            category: fromCourse ? undefined : shownTab,
+            roleId: active.roleId,
+            readAloud: active.readAloud,
           });
       router.push(`/app/report/${report.id}?new=1`);
     } catch (e) {
@@ -144,8 +179,10 @@ export default function SpeechAnalyzerPage() {
       <TopicPicker
         onPick={(id) => loadTopic(id)}
         onRandom={() => loadTopic()}
-        activeTab={tab}
+        activeTab={shownTab}
         onTabChange={selectTab}
+        world={world}
+        onWorldChange={selectWorld}
       />
     );
   if (phase === "loading" || (phase === "pick" && fromCourse)) return <TopicSkeleton />;
@@ -203,8 +240,10 @@ export default function SpeechAnalyzerPage() {
       {/* All questions together */}
       <section className="card animate-rise p-5">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[13px] font-semibold">Questions</h2>
-          <span className="text-xs text-ink-faint">{active.questions.length} questions</span>
+          <h2 className="text-[13px] font-semibold">{active.readAloud ? "Read these sentences aloud" : "Questions"}</h2>
+          <span className="text-xs text-ink-faint">
+            {active.questions.length} {active.readAloud ? "sentences" : "questions"}
+          </span>
         </div>
         <ol className="space-y-2.5">
           {active.questions.map((q, i) => (
@@ -218,13 +257,20 @@ export default function SpeechAnalyzerPage() {
         </ol>
         <div className="mt-4 flex items-start gap-2 rounded-lg bg-canvas px-3 py-2.5 text-xs text-ink-soft">
           <LuInfo className="mt-px size-3.5 shrink-0" />
-          Answer all the questions in one recording, in order. About 10–20 seconds per question is enough.
+          {active.readAloud
+            ? "Read all the sentences in one recording, at your normal speed."
+            : "Answer all the questions in one recording, in order. About 10–20 seconds per question is enough."}
         </div>
       </section>
 
       {/* One recorder for the whole topic */}
       <section className="card animate-rise mt-4 p-5">
-        <SessionRecorder value={recording} onChange={changeRecording} disabled={phase === "analyzing"} />
+        <SessionRecorder
+          value={recording}
+          onChange={changeRecording}
+          disabled={phase === "analyzing"}
+          hint={active.readAloud ? "Read every sentence above in one go" : "Answer every question above in one go"}
+        />
       </section>
 
       <div className="mt-4 flex items-center justify-end gap-3">
@@ -242,10 +288,12 @@ function SessionRecorder({
   value,
   onChange,
   disabled,
+  hint,
 }: {
   value: Recording | null;
   onChange: (r: Recording) => void;
   disabled?: boolean;
+  hint: string;
 }) {
   const r = useRecorder(onChange);
 
@@ -300,7 +348,7 @@ function SessionRecorder({
       <p className="mt-3 text-[13px] font-medium">
         {r.status === "requesting" ? "Waiting for microphone permission…" : "Tap to start recording"}
       </p>
-      <p className="text-xs text-ink-faint">Answer every question above in one go</p>
+      <p className="text-xs text-ink-faint">{hint}</p>
       {r.tooShort && (
         <p className="mt-2 text-xs font-medium text-amber-700">
           Too short — please answer the questions (at least a few seconds).
@@ -316,37 +364,80 @@ function TopicPicker({
   onRandom,
   activeTab,
   onTabChange,
+  world,
+  onWorldChange,
 }: {
   onPick: (id: string) => void;
   onRandom: () => void;
   activeTab: SpeechCategory;
   onTabChange: (id: SpeechCategory) => void;
+  world: World;
+  onWorldChange: (world: World) => void;
 }) {
-  const { data, loading, error, reload } = useQuery(() => speechApi.topics(activeTab), [activeTab]);
+  const user = useCurrentUser();
+  const { setJobRole } = useAuth();
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const role = jobRole(user.jobRole);
+  const roleId = world === "role" ? role?.id : undefined;
+  const needsRole = world === "role" && !role;
+  const tabs = world === "role" ? SPEECH_CATEGORIES.filter((c) => ROLE_TABS.includes(c.id)) : SPEECH_CATEGORIES;
+  const { data, loading, error, reload } = useQuery(() => speechApi.topics(activeTab, roleId), [activeTab, roleId]);
   const [q, setQ] = useState("");
   const activeCategory = SPEECH_CATEGORIES.find((c) => c.id === activeTab);
   const list = (data ?? []).filter((t) =>
     (t.topic + " " + t.description).toLowerCase().includes(q.trim().toLowerCase()),
   );
 
-  const activeIndex = SPEECH_CATEGORIES.findIndex((c) => c.id === activeTab);
+  const activeIndex = tabs.findIndex((c) => c.id === activeTab);
 
   return (
     <div>
       <PageHeader
         eyebrow="Speech Analyzer"
         title="Choose a topic"
-        subtitle="Pick a practice area and a topic, answer all 3 questions in one recording."
+        subtitle="Pick a practice area and a topic, then answer in one recording."
         actions={
-          <Button variant="secondary" size="sm" onClick={onRandom}>
+          <Button variant="secondary" size="sm" onClick={onRandom} disabled={needsRole}>
             <LuShuffle className="size-3.5" /> Random topic
           </Button>
         }
       />
 
+      {/* My role or Global */}
+      <div className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-ink/5 p-1">
+        {(["role", "global"] as const).map((w) => (
+          <button
+            key={w}
+            type="button"
+            aria-pressed={world === w}
+            onClick={() => onWorldChange(w)}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-[13px] font-semibold transition",
+              world === w ? "bg-white shadow-soft" : "text-ink-soft hover:text-ink",
+            )}
+          >
+            {w === "global" ? "Global" : role ? `My role: ${role.label}` : "My role"}
+          </button>
+        ))}
+      </div>
+
+      {!role && (
+        <div className="card mb-5 max-w-md p-4">
+          <p className="mb-2 text-[13px] font-semibold">Choose your role to get topics for your job</p>
+          <JobRoleSelect
+            value=""
+            onChange={(id) => {
+              setRoleError(null);
+              setJobRole(id).catch((e: Error) => setRoleError(e.message));
+            }}
+          />
+          {roleError && <p className="mt-1 text-xs text-rose-700">{roleError}</p>}
+        </div>
+      )}
+
       {/* Tab bar: keyboard accessible, horizontally scrollable on mobile */}
       <nav aria-label="Practice area" className="mb-5 flex items-center gap-1 overflow-x-auto scrollbar-hide pb-1">
-        {SPEECH_CATEGORIES.map((cat, i) => {
+        {tabs.map((cat, i) => {
           const isActive = activeTab === cat.id;
           return (
             <button
@@ -356,7 +447,7 @@ function TopicPicker({
               tabIndex={isActive ? 0 : -1}
               onClick={() => onTabChange(cat.id)}
               onKeyDown={(e) => {
-                const last = SPEECH_CATEGORIES.length - 1;
+                const last = tabs.length - 1;
                 let next = activeIndex;
                 if (e.key === "ArrowRight") {
                   e.preventDefault();
@@ -375,7 +466,7 @@ function TopicPicker({
                 }
                 const el = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[next];
                 el?.focus();
-                onTabChange(SPEECH_CATEGORIES[next].id);
+                onTabChange(tabs[next].id);
               }}
               className={cn(
                 "shrink-0 whitespace-nowrap px-4 py-2 rounded-lg font-medium text-[13px] transition",
@@ -402,7 +493,7 @@ function TopicPicker({
         />
       </div>
 
-      {loading && (
+      {loading && !needsRole && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-40 rounded-2xl" />
@@ -410,14 +501,14 @@ function TopicPicker({
         </div>
       )}
       {error && <ErrorState message={error} onRetry={reload} />}
-      {data && list.length === 0 && (
+      {data && !needsRole && list.length === 0 && (
         <p className="py-12 text-center text-[13px] text-ink-soft">
           No topics match “{q}” in {activeCategory?.label.toLowerCase()}.
         </p>
       )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {list.map((t, i) => (
+        {(needsRole ? [] : list).map((t, i) => (
           <button
             key={t.id}
             onClick={() => onPick(t.id)}
@@ -429,7 +520,9 @@ function TopicPicker({
               <h3 className="text-[15px] font-semibold text-ink">{t.topic}</h3>
               <p className="mt-1 line-clamp-3 text-[13px] leading-snug text-ink-soft">{t.description}</p>
               <div className="mt-auto flex items-center justify-between pt-2">
-                <span className="text-[11px] text-ink-faint">{t.count} questions</span>
+                <span className="text-[11px] text-ink-faint">
+                  {t.count} {roleId && t.category === "pronunciation" ? "sentences to read" : "questions"}
+                </span>
                 <span className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-600">
                   Get started <LuArrowRight className="size-3.5 transition group-hover:translate-x-1" />
                 </span>

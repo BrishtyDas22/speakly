@@ -27,7 +27,10 @@ export function coachRequest(report: Report) {
       .join("\n"),
     questions: report.questions.map((q) => q.question),
     level: report.fluency?.feedback?.cefr ?? null,
-    details: report.fluency?.details ?? {},
+    details: {
+      ...(report.fluency?.details ?? {}),
+      ...(report.roleTarget ? { role: report.roleTarget.role } : {}),
+    },
   };
 }
 
