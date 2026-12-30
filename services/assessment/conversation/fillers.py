@@ -20,7 +20,7 @@ import sys
 import threading
 from pathlib import Path
 
-from conversation.filler_worker import FILLER
+from conversation.filler_worker import FILLER, no_article_before
 from scorer.checksums import verify_folder
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,6 +81,7 @@ def merge(transcript, heard):
             own[-1] = own[-1].rstrip(",;:") + token[-1]  # keep the end of the sentence the filler carried
     if not own:
         return transcript
+    own = _without_misheard_a(own, words, [before for before, _ in fillers])
     place = {}  # position among the filler model's words -> position among the transcript's words
     matcher = difflib.SequenceMatcher(a=words, b=[_word(t) for t in own], autojunk=False)
     for _, i1, i2, j1, j2 in matcher.get_opcodes():
@@ -97,6 +98,22 @@ def merge(transcript, heard):
         if token is not None:
             merged.append(token)
     return " ".join(merged)
+
+
+def _without_misheard_a(own, words, filler_places):
+    """Drop an "a" that only the usual model wrote, exactly where the filler model heard a filler instead."""
+    matcher = difflib.SequenceMatcher(a=words, b=[_word(t) for t in own], autojunk=False)
+    extra = set()
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal" or not any(i1 <= place <= i2 for place in filler_places):
+            continue
+        theirs = words[i1:i2]
+        extra.update(
+            j
+            for j in range(j1, j2)
+            if _word(own[j]) == "a" and "a" not in theirs and j + 1 < len(own) and no_article_before(own[j + 1])
+        )
+    return [t for j, t in enumerate(own) if j not in extra]
 
 
 def count(wav_bytes):
