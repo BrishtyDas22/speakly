@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answer, match, parseAssign, type Target } from "./voice-command";
+import { answer, label, match, parseAssign, tellApart, type Target } from "./voice-command";
 
 const courses = [
   { id: "c1", name: "Grammar: Tenses" },
@@ -56,5 +56,22 @@ describe("match and answer", () => {
 
   it("understands yes and no only", () => {
     expect([answer("Yes."), answer("cancel"), answer("yes but not Rahim")]).toEqual(["yes", "no", null]);
+  });
+});
+
+describe("names that could be the wrong person", () => {
+  it("does not trust a partial name, even when only one person is close", () => {
+    expect(match("Rahim Khan", targets)).toMatchObject({ choices: [{ id: "u1" }], sure: false });
+    expect(match("Rahim", targets)).toMatchObject({ choices: [{ id: "u1" }], sure: true });
+  });
+
+  it("shows the email only when two share a name", () => {
+    const shown = tellApart([
+      { id: "a", kind: "user", name: "Rahim Uddin", detail: "a@x.test" },
+      { id: "b", kind: "user", name: "rahim uddin", detail: "b@x.test" },
+      { id: "c", kind: "user", name: "Karim Hasan", detail: "c@x.test" },
+    ]);
+    expect(shown.map(label)).toEqual(["Rahim Uddin (a@x.test)", "rahim uddin (b@x.test)", "Karim Hasan"]);
+    expect(match("Rahim", shown).sure).toBe(false);
   });
 });

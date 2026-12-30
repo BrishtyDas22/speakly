@@ -5,7 +5,7 @@ import { LuArrowUp, LuMic, LuSquare } from "react-icons/lu";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/primitives";
 import { courseAdminApi } from "@/lib/courses-api";
-import { answer, parseAssign, type AssignCommand, type Named, type Target } from "./voice-command";
+import { answer, label, parseAssign, tellApart, type AssignCommand, type Named, type Target } from "./voice-command";
 
 interface Recognition {
   lang: string;
@@ -64,15 +64,15 @@ export function VoiceAssign({ onClose, onAssigned }: { onClose: () => void; onAs
     say(message);
   };
 
-  const course = command?.course.choices.length === 1 ? command.course.choices[0]! : null;
-  const people = command?.targets.flatMap((t) => (t.choices.length === 1 ? [t.choices[0]!] : [])) ?? [];
+  const course = command?.course.sure ? command.course.choices[0]! : null;
+  const people = command?.targets.flatMap((t) => (t.sure ? [t.choices[0]!] : [])) ?? [];
   const ready = !!command && !!course && people.length === command.targets.length;
 
-  const question = (c: Named, to: Target[]) => `Assign “${c.name}” to ${list(to.map((t) => t.name))}?`;
+  const question = (c: Named, to: Target[]) => `Assign “${c.name}” to ${list(to.map(label))}?`;
 
   /** Says what is still unclear, or asks for the final yes. */
   const review = (next: AssignCommand) => {
-    const unknown = [next.course, ...next.targets].find((h) => h.choices.length !== 1);
+    const unknown = [next.course, ...next.targets].find((h) => !h.sure);
     if (!unknown)
       return reply(
         question(
@@ -82,7 +82,7 @@ export function VoiceAssign({ onClose, onAssigned }: { onClose: () => void; onAs
       );
     reply(
       unknown.choices.length
-        ? `Which one do you mean by “${unknown.said}”? Please pick below.`
+        ? `I am not sure what you mean by “${unknown.said}”. Please pick below, or say it again.`
         : `I could not find “${unknown.said}”. Please say it again.`,
     );
   };
@@ -117,7 +117,7 @@ export function VoiceAssign({ onClose, onAssigned }: { onClose: () => void; onAs
       setCommand(null);
       return reply("Cancelled. Nothing was assigned.");
     }
-    if (yesNo === "yes" && ready) return confirm();
+    if (yesNo === "yes" && command) return ready ? confirm() : review(command); // a "yes" never skips a pick
 
     setBusy(true);
     try {
@@ -129,10 +129,10 @@ export function VoiceAssign({ onClose, onAssigned }: { onClose: () => void; onAs
       const next = parseAssign(
         sentence,
         courses.map(({ course: c }) => ({ id: c.id, name: c.name })),
-        [
-          ...users.map((u): Target => ({ id: u.id, kind: "user", name: u.name || u.email })),
-          ...teams.map(({ team }): Target => ({ id: team.id, kind: "team", name: team.name })),
-        ],
+        tellApart([
+          ...users.map((u): Target => ({ id: u.id, kind: "user", name: u.name || u.email, detail: u.email })),
+          ...teams.map(({ team }): Target => ({ id: team.id, kind: "team", name: team.name, detail: "team" })),
+        ]),
       );
       setCommand(next);
       if (next) review(next);
@@ -165,17 +165,21 @@ export function VoiceAssign({ onClose, onAssigned }: { onClose: () => void; onAs
     if (!command) return;
     const next: AssignCommand =
       part === -1
-        ? { ...command, course: { ...command.course, choices: [choice] } }
+        ? { ...command, course: { ...command.course, choices: [choice], sure: true } }
         : {
             ...command,
-            targets: command.targets.map((t, i) => (i === part ? { ...t, choices: [choice as Target] } : t)),
+            targets: command.targets.map((t, i) =>
+              i === part ? { ...t, choices: [choice as Target], sure: true } : t,
+            ),
           };
     setCommand(next);
     review(next);
   };
 
   const unclear = command
-    ? [command.course, ...command.targets].map((h, i) => ({ ...h, part: i - 1 })).filter((h) => h.choices.length > 1)
+    ? [command.course, ...command.targets]
+        .map((h, i) => ({ ...h, part: i - 1 }))
+        .filter((h) => !h.sure && h.choices.length > 0)
     : [];
 
   return (
@@ -200,7 +204,7 @@ export function VoiceAssign({ onClose, onAssigned }: { onClose: () => void; onAs
           <div key={h.part} className="flex flex-wrap gap-2">
             {h.choices.map((c) => (
               <Button key={c.id} size="sm" variant="secondary" onClick={() => pick(h.part, c)}>
-                {c.name}
+                {label(c)}
               </Button>
             ))}
           </div>

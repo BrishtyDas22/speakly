@@ -7,12 +7,15 @@ export interface Named {
 
 export interface Target extends Named {
   kind: "user" | "team";
+  /** Tells apart two targets with the same name (see `tellApart`). Never used for matching. */
+  detail?: string;
 }
 
-/** `choices` holds one item when the name is clear, several when the admin must pick, none when nothing fits. */
+/** `sure` only when exactly one name has every spoken word; otherwise the admin must pick from `choices`. */
 export interface Heard<T> {
   said: string;
   choices: T[];
+  sure: boolean;
 }
 
 export interface AssignCommand {
@@ -54,14 +57,26 @@ export function match<T extends Named>(said: string, items: T[]): Heard<T> {
   const scored = items.map((item) => ({ item, s: score(spoken, item.name) })).filter(({ s }) => s[0] >= 0.5);
   scored.sort((a, b) => b.s[0] - a.s[0] || b.s[1] - a.s[1]);
   const [first] = scored;
-  if (!first) return { said, choices: [] };
+  if (!first) return { said, choices: [], sure: false };
   const equal = scored.filter(({ s }) => s[0] === first.s[0] && s[1] === first.s[1]);
-  // Only a sentence whose every word was found is trusted without asking.
-  const choices = first.s[0] === 1 ? equal : scored.slice(0, 5);
-  return { said, choices: choices.map((c) => c.item) };
+  // Only a name with every spoken word in it is trusted without asking.
+  const full = first.s[0] === 1;
+  const choices = full ? equal : scored.slice(0, 5);
+  return { said, choices: choices.map((c) => c.item), sure: full && choices.length === 1 };
 }
 
-const certain = <T>(h: Heard<T>) => (h.choices.length === 1 ? 2 : h.choices.length ? 1 : 0);
+/** Keeps `detail` only on targets that share their name with another one. */
+export function tellApart(targets: Target[]): Target[] {
+  const key = (t: Target) => t.name.trim().toLowerCase();
+  const seen = new Map<string, number>();
+  for (const t of targets) seen.set(key(t), (seen.get(key(t)) ?? 0) + 1);
+  return targets.map((t) => (seen.get(key(t))! > 1 ? t : { ...t, detail: undefined }));
+}
+
+/** The name to show and to read out. */
+export const label = (t: Named & { detail?: string }) => (t.detail ? `${t.name} (${t.detail})` : t.name);
+
+const certain = <T>(h: Heard<T>) => (h.sure ? 2 : h.choices.length ? 1 : 0);
 
 /**
  * Understands "assign <course> to <people or teams>" (also "give", "add") and "give <person> the <course> course".
