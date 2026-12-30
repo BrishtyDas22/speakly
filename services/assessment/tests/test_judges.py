@@ -113,3 +113,15 @@ def test_turn_relevance_uses_deberta_and_agrees_with_the_gate(monkeypatch):
         monkeypatch.setattr(judges, "score", fake(value))
         result = judges.relevance_from_deberta(None, ANSWER, HINT, {"words": 8, "short": False})
         assert (result["score"], result["label"], result["method"], result["words"]) == (score, label, "deberta", 8)
+
+
+def test_a_long_answer_is_also_judged_by_its_opening(monkeypatch):
+    # the whole answer wanders (low), the first words reply to the question (high)
+    def fake(loaded, method, question, answer, hint):
+        return 80 if len(answer.split()) <= 45 else 9
+
+    monkeypatch.setattr(judges, "score", fake)
+    result = judges.relevance_from_deberta(None, "word " * 100, "one task for today", {"score": 0}, "What first?")
+    assert result["score"] == 80 and result["label"] == "on topic"
+    short = judges.relevance_from_deberta(None, "word " * 50, "one task for today", {"score": 0}, "What first?")
+    assert short["score"] == 9

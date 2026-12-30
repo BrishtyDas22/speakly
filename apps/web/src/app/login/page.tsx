@@ -106,6 +106,12 @@ export default function LoginPage() {
           Create an account
         </Link>
       </p>
+      <p className="mt-2 text-center text-sm text-ink-soft">
+        Administrator?{" "}
+        <Link href="/admin/login" className="font-semibold text-brand-700 hover:underline">
+          Log in here
+        </Link>
+      </p>
     </AuthLayout>
   );
 }

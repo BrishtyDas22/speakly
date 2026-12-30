@@ -35,9 +35,18 @@ export function deductions(r: Report): Partial<Record<string, string>> {
   if (below(grammar)) {
     const real = r.corrections.filter((c) => c.edits?.length !== 0 && !c.lesson?.note);
     const rules = mostCommon(real.flatMap((c) => (c.lesson?.rule ? [c.lesson.rule] : [])));
-    out.Grammar = real.length
-      ? `${lost(grammar)}, mainly for the grammar mistakes below.${rules.length ? ` Work on: ${list(rules.map((x) => x.toLowerCase()))}.` : ""}`
-      : `${lost(grammar)}, but there is no clear correction to show.`;
+    // marks also held back for answers that were short or missed the question
+    const held = (positions: number[] | undefined, why: string): string =>
+      positions?.length
+        ? ` Question${positions.length === 1 ? "" : "s"} ${list(positions.map(String))} earned fewer grammar marks: ${why}.`
+        : "";
+    const extra = held(r.grammar.offTopic, "off the question") + held(r.grammar.short, "too short, under 8 words");
+    out.Grammar =
+      (real.length
+        ? `${lost(grammar)}, mainly for the grammar mistakes below.${rules.length ? ` Work on: ${list(rules.map((x) => x.toLowerCase()))}.` : ""}`
+        : extra
+          ? `${lost(grammar)}.`
+          : `${lost(grammar)}, but there is no clear correction to show.`) + extra;
   }
 
   const relevance = r.relevance.average;

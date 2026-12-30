@@ -2,7 +2,7 @@ import subprocess
 import sys
 import time
 
-from conversation import fillers
+from conversation import filler_worker, fillers
 from conversation.filler_worker import count
 
 
@@ -74,3 +74,34 @@ def test_unlisted_model_is_not_loaded(monkeypatch, tmp_path):
     monkeypatch.setattr(fillers.subprocess, "Popen", lambda *args, **pipes: started.append(args))
     assert fillers.count(b"clip") is None
     assert not started
+
+
+def test_hummed_fillers_are_counted():
+    assert filler_worker.count("Mmm, I think, mm, uhm, the team is ready.") == 3
+
+
+def test_only_a_long_sounding_a_is_a_filler():
+    import numpy as np
+
+    sound = np.full(16000, 0.1, dtype="float32")
+    silence = np.zeros(16000, dtype="float32")
+    assert filler_worker.drawn(" a", 0.1, 0.8, sound)
+    assert not filler_worker.drawn(" a", 0.1, 0.25, sound)  # the article
+    assert not filler_worker.drawn(" a", 0.1, 0.8, silence)  # a pause inside the word's times
+    assert not filler_worker.drawn(" at", 0.1, 0.8, sound)
+
+
+def test_an_a_heard_as_a_filler_is_replaced():
+    assert fillers.merge("We open a the branch.", "We open umm the branch.") == "We open umm, the branch."
+
+
+def test_a_real_article_is_never_removed():
+    assert fillers.merge("We open a branch.", "We open umm branch.") == "We open umm, a branch."
+
+
+def test_a_drawn_out_a_keeps_the_article_when_it_may_be_needed():
+    import numpy as np
+
+    sound = np.full(32000, 0.1, dtype="float32")
+    assert filler_worker.fillers_for([(" a", 0.0, 0.7), (" lot", 0.7, 1.0)], sound) == "umm a lot"
+    assert filler_worker.fillers_for([(" a", 0.0, 0.7), (" we", 0.7, 1.0)], sound) == "umm we"

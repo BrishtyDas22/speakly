@@ -1,6 +1,6 @@
 import type { Sentence } from "./sentence-clips";
 /** The same words the API counts (delivery.ts). "like" and "you know" are left out: they are often real words. */
-const FILLER = /\b(?:um+|uh+|er+m?|hmm+|ah+)\b/gi;
+const FILLER = /\b(?:um+|uh+m*|er+m?|hmm+|mm+|ah+)\b/gi;
 
 /** "Ummm" and "um" are the same filler. */
 const nameOf = (match: string): string => {

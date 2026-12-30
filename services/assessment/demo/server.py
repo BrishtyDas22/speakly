@@ -229,6 +229,10 @@ def score_speech(models, wav_bytes, text):
 # keep many more of them; measured with `python -m conversation.evaluate_verbatim` on computer voices only.
 VERBATIM_PROMPT = "Um, I, I goes to the the office yesterday. He don't have no informations."
 
+# Without seeing them, Whisper writes local place names as English words ("Rajshahi" as "Russia", "Sylhet" as
+# "silhouette"). Checked on one learner's recordings: the names came out right and no words were added.
+NAMES_PROMPT = "I visited Dhaka, Chattogram, Rajshahi, Khulna, Sylhet, Barishal, Rangpur and Mymensingh."
+
 
 # one word or short phrase eight times in a row is Whisper looping on noise, not someone speaking
 LOOP = re.compile(r"\b((?:[\w']+\W+){1,3}?)(?:\1){7,}", re.IGNORECASE)
@@ -237,7 +241,7 @@ MAX_TOKENS = 200  # per 30 s of audio, well above fast speech; stops a loop from
 
 def clean_transcript(text):
     """Remove the prompt if Whisper repeats it, and return nothing for a runaway loop."""
-    text = " ".join(text.replace(VERBATIM_PROMPT, " ").split())
+    text = " ".join(text.replace(NAMES_PROMPT, " ").replace(VERBATIM_PROMPT, " ").split())
     return "" if LOOP.search(text + " ") else text
 
 
@@ -258,7 +262,7 @@ def transcribe(models, wav_bytes):
             if not path.exists():
                 raise ValueError(f"The speech-to-text model is not installed ({path.name}).")
             models.asr = pipeline("automatic-speech-recognition", model=str(path), device=-1, chunk_length_s=30)
-        prompt = models.asr.tokenizer.get_prompt_ids(VERBATIM_PROMPT, return_tensors="pt")
+        prompt = models.asr.tokenizer.get_prompt_ids(f"{NAMES_PROMPT} {VERBATIM_PROMPT}", return_tensors="pt")
         out = models.asr(
             {"raw": audio, "sampling_rate": 16000},
             generate_kwargs={

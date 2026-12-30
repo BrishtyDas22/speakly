@@ -130,11 +130,19 @@ def to_deberta_score(probability):
     return float(np.interp(np.log10(max(probability, 1e-9)), np.log10(xs), ys))
 
 
+LONG_ANSWER_WORDS, OPENING_WORDS = 60, 45
+
+
 def relevance_from_deberta(loaded, answer, hint, result, question=""):
     """The turn's relevance result with DeBERTa's score. "on topic" starts where the gate passes (50)."""
     if is_generic(hint):
         return result
     value = score(loaded, "deberta", question, answer, hint)
+    # A long answer that replies at once and then wanders was marked off topic as a whole, so its opening is read
+    # on its own as well. Checked on 8 right and 72 mismatched pairs: 1 more right answer passed, 2 more wrong ones.
+    words = answer.split()
+    if len(words) > LONG_ANSWER_WORDS:
+        value = max(value, score(loaded, "deberta", question, " ".join(words[:OPENING_WORDS]), hint))
     shown = round(value)
     if value >= CUTS["deberta"]:
         label, shown = "on topic", max(shown, 50)
