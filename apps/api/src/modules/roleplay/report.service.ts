@@ -4,6 +4,7 @@ import type { AssessmentTurn } from "./assessment/assessment.types";
 import { EngineClient, type GrammarLesson, type PolitenessResult } from "./engine.client";
 import { computeDelivery, type Delivery } from "./delivery";
 import { wordCount } from "./flow";
+import { grammarMark } from "./grammar-score";
 import { relevanceGaps, type RelevanceGap } from "./relevance-gaps";
 import {
   frequentWords,
@@ -58,7 +59,7 @@ export interface GrammarEdit {
 
 export interface RoleplayReport {
   overall: number | null;
-  grammar: { average: number | null };
+  grammar: { average: number | null; offTopic?: number[]; short?: number[] };
   relevance: { average: number | null; labels: Record<string, number> };
   politeness: {
     average: number | null;
@@ -155,9 +156,15 @@ export function computeReport(
   now: Date = new Date(),
 ): RoleplayReport {
   // The engine's backup opening only repeats the topic, so there is nothing to judge an answer's relevance against.
-  const inputs = assessed.map((i) =>
+  const judged = assessed.map((i) =>
     i.hint?.startsWith(BACKUP_OPENING_HINT) && i.turn ? { ...i, turn: { ...i.turn, relevance: undefined } } : i,
   );
+  // the grammar mark is counted here, from the mistakes, the length and whether the question was answered
+  const marks = new Map(judged.map((i) => [i.position, i.turn ? grammarMark(i.turn) : null]));
+  const inputs = judged.map((i) => {
+    const mark = marks.get(i.position);
+    return mark && i.turn ? { ...i, turn: { ...i.turn, grammar: { ...i.turn.grammar, score: mark.score } } } : i;
+  });
   const done = inputs.filter((i) => i.outcome === "done" && i.turn);
 
   const grammarScores = done.map((i) => i.turn?.grammar?.score).filter(isNum);
@@ -239,7 +246,11 @@ export function computeReport(
 
   return {
     overall: totalWeight > 0 ? Math.round(weighted / totalWeight) : null,
-    grammar: { average: averages.grammar },
+    grammar: {
+      average: averages.grammar,
+      offTopic: done.filter((i) => marks.get(i.position)?.offTopic).map((i) => i.position),
+      short: done.filter((i) => marks.get(i.position)?.short).map((i) => i.position),
+    },
     relevance: { average: averages.relevance, labels },
     politeness: {
       average: averages.politeness,
