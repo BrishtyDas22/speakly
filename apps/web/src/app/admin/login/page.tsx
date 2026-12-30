@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LuArrowRight } from "react-icons/lu";
@@ -98,6 +99,13 @@ export default function AdminLoginPage() {
           Log in {!loading && <LuArrowRight className="size-4" />}
         </Button>
       </form>
+
+      <p className="mt-6 text-center text-sm text-ink-soft">
+        Not an administrator?{" "}
+        <Link href="/login" className="font-semibold text-brand-700 hover:underline">
+          Go to user login
+        </Link>
+      </p>
     </AuthLayout>
   );
 }
