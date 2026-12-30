@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  LuArrowLeft,
   LuArrowRight,
   LuDices,
   LuEye,
@@ -11,11 +12,10 @@ import {
   LuFlag,
   LuMessageSquarePlus,
   LuMic,
-  LuPause,
   LuPencilLine,
   LuPlane,
+  LuRotateCcw,
   LuBriefcase,
-  LuSkipForward,
   LuSquare,
   LuUtensils,
   LuVolume2,
@@ -25,7 +25,6 @@ import { AnalyzingLoader } from "@/components/analyzing-loader";
 import { Confetti } from "@/components/confetti";
 import { AudioPlayer } from "@/components/audio-player";
 import { AiBubble, ChatLayout, TypingIndicator, UserBubble } from "@/components/chat-layout";
-import { AssessmentPanel } from "@/components/assessment-panel";
 import { FeedbackReport } from "@/components/feedback-report";
 import { MicHelp, RecDot, useRecorder, Waveform } from "@/components/mic-recorder";
 import { ConfirmDialog } from "@/components/ui/modal";
@@ -33,6 +32,7 @@ import { Button, Chip, Spinner } from "@/components/ui/primitives";
 import { ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useCurrentUser } from "@/lib/auth";
+import { nothingAnswered } from "@/lib/chat-state";
 import { cn } from "@/lib/cn";
 import { useMounted, useQuery, useSearchParam } from "@/lib/hooks";
 import { formatClock, formatShortDate } from "@/lib/level";
@@ -76,6 +76,8 @@ export default function RolePlayPage() {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [celebrate, setCelebrate] = useState(0);
   const reportRef = useRef<HTMLDivElement | null>(null);
+  /** The spoken goodbye of an auto-ended chat: it is let finish before moving to the feedback page. */
+  const goodbyeRef = useRef<Promise<void> | null>(null);
 
   // ---- voice: the AI speaks the question, 2 s pause, a beep, then the recording starts by itself ----
   const mounted = useMounted();
@@ -86,7 +88,6 @@ export default function RolePlayPage() {
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
   const [startSignal, setStartSignal] = useState(0);
   const [recorderKey, setRecorderKey] = useState(0);
-  const skipRef = useRef<(() => void) | null>(null);
 
   useEffect(
     () => () => {
@@ -96,10 +97,9 @@ export default function RolePlayPage() {
     [],
   );
 
-  /** Stops the spoken question / the wait before the beep. The learner can still tap the mic. */
+  /** Stops the spoken question / the wait before the beep, e.g. on leaving the chat. */
   const stopVoice = () => {
     newVoiceRun();
-    skipRef.current = null;
     stopSpeaking();
     setVoicePhase("idle");
   };
@@ -109,7 +109,6 @@ export default function RolePlayPage() {
     const id = newVoiceRun();
     const live = () => isCurrentVoiceRun(id);
     setVoicePhase("speaking");
-    skipRef.current = stopSpeaking;
     await speakText(text);
     if (!live()) return;
     if (!record) {
@@ -117,15 +116,8 @@ export default function RolePlayPage() {
       return;
     }
     setVoicePhase("waiting");
-    await new Promise<void>((resolve) => {
-      const t = setTimeout(resolve, VOICE_WAIT_MS);
-      skipRef.current = () => {
-        clearTimeout(t);
-        resolve();
-      };
-    });
+    await new Promise<void>((resolve) => setTimeout(resolve, VOICE_WAIT_MS));
     if (!live()) return;
-    skipRef.current = null;
     await playBeep();
     if (!live()) return;
     setVoicePhase("idle");
@@ -138,7 +130,7 @@ export default function RolePlayPage() {
     if (!last || last.from !== "ai" || !last.text || c.ended) return;
     if (c.autoEnd) {
       stopVoice();
-      void speakText(last.text);
+      goodbyeRef.current = speakText(last.text);
       return;
     }
     const record = c.phase === "checkpoint" ? c.checkpointVoice !== false : true;
@@ -206,11 +198,29 @@ export default function RolePlayPage() {
     playTurn(c);
   };
 
-  /** End a chat → analyzing loader → report below the chat. */
+  const [retrying, setRetrying] = useState(false);
+  /** A new chat on the same scenario, for one the server has already closed. */
+  const retry = async (scenario: string) => {
+    setRetrying(true);
+    try {
+      await start({ kind: "custom", text: scenario });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't start the chat.", "error");
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  /** End a chat → analyzing loader → the feedback page (the demo mock shows its report below the chat). */
   const runEnd = async (c: RoleplayChat) => {
     setAnalyzing(true);
     try {
       const r = await roleplayApi.end(c.id);
+      if (ROLEPLAY_REAL) {
+        await goodbyeRef.current;
+        router.push(`/app/report/roleplay/${c.id}`);
+        return;
+      }
       setChat(await roleplayApi.get(c.id));
       setReport(r);
       setCelebrate((n) => n + 1);
@@ -367,7 +377,13 @@ export default function RolePlayPage() {
       <ConfirmDialog
         open={confirmEnd}
         title="End this chat?"
-        message={`You still have ${unanswered} unanswered question${unanswered > 1 ? "s" : ""}. You'll get sample answers for all of them, but scores only count what you answered.`}
+        message={
+          ROLEPLAY_REAL
+            ? chat?.answeredCount === 1
+              ? "With only one answer there will be no feedback. Answer at least two questions to get a report."
+              : `You still have ${unanswered} unanswered question${unanswered > 1 ? "s" : ""}. Feedback covers only what you answered.`
+            : `You still have ${unanswered} unanswered question${unanswered > 1 ? "s" : ""}. You'll get sample answers for all of them, but scores only count what you answered.`
+        }
         confirmLabel="End chat"
         onConfirm={endChat}
         onCancel={() => setConfirmEnd(false)}
@@ -378,8 +394,17 @@ export default function RolePlayPage() {
         header={
           chat ? (
             <>
+              {/* leaves the chat without ending it; it stays in the list and can be continued */}
+              <button
+                type="button"
+                onClick={() => open(null)}
+                disabled={typing || analyzing}
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-ink-soft ring-1 ring-ink/10 transition hover:bg-white hover:ring-brand-300 disabled:opacity-50"
+              >
+                <LuArrowLeft className="size-4" /> Back
+              </button>
               <div className="min-w-0 flex-1">
-                <h1 className="truncate font-display text-base font-semibold">{chat.scenario}</h1>
+                <h1 className="line-clamp-2 font-display text-base leading-tight font-semibold">{chat.scenario}</h1>
                 <div className="mt-0.5 flex items-center gap-2">
                   {chat.ended ? (
                     <Chip tone={unanswered ? "amber" : "green"}>
@@ -424,6 +449,7 @@ export default function RolePlayPage() {
                 <button
                   onClick={toggleHideText}
                   aria-pressed={hideText}
+                  title={hideText ? "Show the text" : "Hide the text"}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition",
                     hideText
@@ -432,10 +458,11 @@ export default function RolePlayPage() {
                   )}
                 >
                   {hideText ? <LuEyeOff className="size-3.5" /> : <LuEye className="size-3.5" />}
-                  <span className="hidden sm:inline">{hideText ? "Text hidden" : "Hide text"}</span>
+                  <span className="sr-only xl:not-sr-only">{hideText ? "Text hidden" : "Hide text"}</span>
                 </button>
               )}
-              {!chat.ended && (
+              {/* before the first answer there is nothing to end: Back leaves the chat open */}
+              {!chat.ended && !(ROLEPLAY_REAL && nothingAnswered(chat)) && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -474,8 +501,6 @@ export default function RolePlayPage() {
                     onSend={sendAnswer}
                     voicePhase={voicePhase}
                     startSignal={startSignal}
-                    onSkip={() => skipRef.current?.()}
-                    onPause={stopVoice}
                     onReplay={ttsOk ? () => chat && playTurn(chat) : undefined}
                   />
                 )}
@@ -487,19 +512,22 @@ export default function RolePlayPage() {
                 onSend={sendAnswer}
                 voicePhase={voicePhase}
                 startSignal={startSignal}
-                onSkip={() => skipRef.current?.()}
-                onPause={stopVoice}
                 onReplay={ttsOk ? () => chat && playTurn(chat) : undefined}
               />
             )
           ) : chat?.ended ? (
             <div className="flex items-center justify-center gap-3 py-1 text-sm text-ink-soft">
               This chat has ended.
-              {ROLEPLAY_REAL && (
-                <Button size="sm" variant="secondary" onClick={() => router.push(`/app/report/roleplay/${chat.id}`)}>
-                  <LuFileText className="size-4" /> Feedback page
-                </Button>
-              )}
+              {ROLEPLAY_REAL &&
+                (nothingAnswered(chat) ? (
+                  <Button size="sm" variant="secondary" loading={retrying} onClick={() => retry(chat.scenario)}>
+                    <LuRotateCcw className="size-4" /> Try this again
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => router.push(`/app/report/roleplay/${chat.id}`)}>
+                    <LuFileText className="size-4" /> Feedback page
+                  </Button>
+                ))}
               <Button size="sm" onClick={() => open(null)}>
                 <LuMessageSquarePlus className="size-4" /> New chat
               </Button>
@@ -561,14 +589,6 @@ export default function RolePlayPage() {
               ),
             )}
             {typing && <TypingIndicator />}
-            {chat.ended && ROLEPLAY_REAL && (
-              <div className="scroll-mt-4 pt-6">
-                <div className="mb-6 flex items-center gap-3 text-sm font-semibold text-ink-faint">
-                  <span className="h-px flex-1 bg-line" /> Feedback report <span className="h-px flex-1 bg-line" />
-                </div>
-                <AssessmentPanel chatId={chat.id} />
-              </div>
-            )}
             {report && !ROLEPLAY_REAL && (
               <div ref={reportRef} className="scroll-mt-4 pt-6">
                 <div className="mb-6 flex items-center gap-3 text-sm font-semibold text-ink-faint">
@@ -681,8 +701,6 @@ function RecorderBar({
   onSend,
   voicePhase,
   startSignal,
-  onSkip,
-  onPause,
   onReplay,
 }: {
   disabled: boolean;
@@ -691,8 +709,6 @@ function RecorderBar({
   voicePhase: VoicePhase;
   /** Changes when the beep is over: the recording starts by itself. */
   startSignal: number;
-  onSkip: () => void;
-  onPause: () => void;
   /** Absent when the browser cannot speak. */
   onReplay?: () => void;
 }) {
@@ -737,12 +753,6 @@ function RecorderBar({
             {voicePhase === "speaking" ? "Listen to the question…" : "Get ready to answer…"}
           </span>
         </div>
-        <Button variant="ghost" onClick={onSkip}>
-          <LuSkipForward className="size-4" /> Skip
-        </Button>
-        <Button variant="secondary" onClick={onPause}>
-          <LuPause className="size-4" /> Pause
-        </Button>
       </div>
     );
   }
