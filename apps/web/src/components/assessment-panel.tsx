@@ -89,8 +89,7 @@ export function AssessmentPanel({
   if (res && !res.report && tooShort(res)) {
     return (
       <section className="card p-5 text-[13px] text-ink-soft">
-        This chat ended too early to give feedback. Answer at least one question and ask to stop, or finish the main
-        questions.
+        This chat ended too early to give feedback. Answer at least two questions before you end a chat.
       </section>
     );
   }

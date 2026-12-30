@@ -33,7 +33,16 @@ import { roleTargetOf } from "../job-roles";
 import { saveReport, syncReports } from "../report-sync";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
-import { answerRealChat, checkpointRealChat, createRealChat, finishRealChat, ROLEPLAY_REAL } from "../roleplay-api";
+import {
+  answerRealChat,
+  checkpointRealChat,
+  createRealChat,
+  finishRealChat,
+  ROLEPLAY_REAL,
+  abandonRealChat,
+  realSessionStatus,
+} from "../roleplay-api";
+import { reconcile } from "../chat-state";
 import { retryToApi, SPEECH_REAL, submitToApi } from "../speech-api";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -452,12 +461,15 @@ export const roleplayApi = {
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       350,
     ),
-  get: (chatId: string) =>
-    call(() => {
+  get: async (chatId: string) => {
+    const chat = await call(() => {
       const c = getDb().chats.find((x) => x.id === chatId);
       if (!c) throw new Error("Chat not found.");
       return c;
-    }, 250),
+    }, 250);
+    if (ROLEPLAY_REAL) await syncWithServer(chatId);
+    return getDb().chats.find((x) => x.id === chatId) ?? chat;
+  },
   // With NEXT_PUBLIC_ROLEPLAY_API=real, Role Play talks to the NestJS backend (lib/roleplay-api.ts); otherwise the demo mock runs.
   create: (userId: string, input: { kind: "custom"; text: string } | { kind: "surprise" }) =>
     ROLEPLAY_REAL
@@ -596,11 +608,29 @@ export const roleplayApi = {
           return JSON.parse(JSON.stringify(chat)) as RoleplayChat;
         }, 900),
   end: async (chatId: string) => {
-    // Real backend: a chat whose required questions are done is ended there too, so its assessment and report start.
-    if (ROLEPLAY_REAL && getDb().chats.find((x) => x.id === chatId)?.phase) await finishRealChat(chatId);
+    // Real backend: the chat is ended there too, so its assessment and report start.
+    if (ROLEPLAY_REAL) {
+      if (getDb().chats.find((x) => x.id === chatId)?.phase) await finishRealChat(chatId);
+      else await abandonRealChat(chatId);
+    }
     return endMockReport(chatId);
   },
 };
+
+/** See reconcile(). If the server cannot say, the browser's copy is shown as it is. */
+async function syncWithServer(chatId: string): Promise<void> {
+  try {
+    const status = await realSessionStatus(chatId);
+    const chat = getDb().chats.find((x) => x.id === chatId);
+    if (!chat || !status) return;
+    const next = reconcile(chat, status);
+    if (next.abandon) await abandonRealChat(chatId);
+    chat.ended = next.ended;
+    saveDb();
+  } catch {
+    // backend down, or a chat the server does not know
+  }
+}
 
 const endMockReport = (chatId: string) =>
   call(() => {

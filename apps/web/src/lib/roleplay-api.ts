@@ -339,6 +339,15 @@ export async function checkpointRealChat(
   return JSON.parse(JSON.stringify(chat)) as RoleplayChat;
 }
 
+/** Ends a chat early. The server builds a report when at least two answers can be scored. */
+export async function abandonRealChat(chatId: string): Promise<void> {
+  await api<unknown>(`sessions/${chatId}/abandon`, { method: "POST" });
+}
+
+/** The server's state of a chat: "active" while it still takes answers. */
+export const realSessionStatus = async (chatId: string): Promise<string | undefined> =>
+  (await api<AssessmentResult>(`sessions/${chatId}/result`)).sessionStatus;
+
 /** Ends a chat whose required questions are done, so the backend starts the assessment and the report. */
 export async function finishRealChat(chatId: string): Promise<void> {
   await api<unknown>(`sessions/${chatId}/finish`, { method: "POST" });

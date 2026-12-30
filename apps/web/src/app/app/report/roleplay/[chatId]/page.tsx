@@ -6,6 +6,7 @@ import { AssessmentPanel } from "@/components/assessment-panel";
 import { ReportSkeleton } from "@/components/report-utils";
 import { Button } from "@/components/ui/primitives";
 import { ErrorState } from "@/components/ui/states";
+import { nothingAnswered } from "@/lib/chat-state";
 import { useQuery } from "@/lib/hooks";
 import { formatDate } from "@/lib/level";
 import { roleplayApi } from "@/lib/mock/api";
@@ -41,7 +42,16 @@ export default function RoleplayFeedbackPage() {
         </Button>
       </header>
 
-      <AssessmentPanel chatId={chat.id} />
+      {nothingAnswered(chat) ? (
+        <section className="card flex flex-col items-start gap-3 p-5 text-[13px] text-ink-soft">
+          No question was answered in this chat, so there is no feedback to show.
+          <Button size="sm" onClick={() => router.push(`/app/roleplay?chat=${chat.id}`)}>
+            <LuRotateCcw className="size-3.5" /> Open the chat
+          </Button>
+        </section>
+      ) : (
+        <AssessmentPanel chatId={chat.id} />
+      )}
 
       <div className="flex flex-col gap-2 pb-4 sm:flex-row sm:justify-center">
         <Button onClick={() => router.push("/app/roleplay")}>
