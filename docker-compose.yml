@@ -94,6 +94,7 @@ services:
       EMAIL_API_KEY: ${EMAIL_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       TRUST_PROXY_HOPS: 1
+      AI_SERVICE_URL: http://ai:8000
       FASTAPI_URL: http://ai:8000
       ENGINE_URL: http://ai:8000
       SPEECH_AUDIO_DIR: /data/speech-audio
@@ -114,6 +115,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  # Speech assessment service (grammar and scores). Off unless asked for, because it needs the team's
+  # trained models: see services/assessment/README.md, "Docker".
+  assessment:
+    build: ./services/assessment
+    container_name: speakly-assessment
+    profiles: ["assessment"]
+    restart: unless-stopped
+    # It only answers its own machine, so it shares the API's network: the API calls 127.0.0.1:8770.
+    network_mode: "service:api"
+    volumes:
+      - ./services/assessment/outputs:/app/outputs
+    depends_on:
+      api:
+        condition: service_started
 
   web:
     build:
