@@ -1,6 +1,6 @@
 "use client";
 
-import { LuPlay } from "react-icons/lu";
+import { LuPause, LuPlay } from "react-icons/lu";
 import { cn } from "@/lib/cn";
 import type { TimedWord } from "@/lib/types";
 
@@ -54,18 +54,30 @@ export function TimedTranscript({
   words,
   className,
   currentTime = 0,
+  playing = false,
   onPlayFrom,
+  onPause,
 }: {
   words: TimedWord[];
   className?: string;
   /** Where the recording is now; that line is highlighted. */
   currentTime?: number;
+  /** The recording is playing: the highlighted line shows a pause button. */
+  playing?: boolean;
   /** When given, clicking a line plays the recording from there. */
   onPlayFrom?: (seconds: number) => void;
+  onPause?: () => void;
 }) {
   const lines = groupIntoLines(words);
   if (lines.length === 0) return null;
   const active = currentTime > 0 ? lines.findLastIndex((line) => line.start <= currentTime + 0.3) : -1;
+
+  // The line that is playing pauses; after a pause it goes on from the same place. Any other line plays from its start.
+  const click = (i: number, start: number) => {
+    if (onPause && i === active) return playing ? onPause() : onPlayFrom?.(currentTime);
+    // A little early, so the first word is not cut.
+    onPlayFrom?.(Math.max(0, start - 0.2));
+  };
 
   return (
     <ol className={cn("space-y-2", className)}>
@@ -78,21 +90,22 @@ export function TimedTranscript({
             <span className="text-sm leading-relaxed text-ink">{line.text}</span>
           </>
         );
+        const pausable = i === active && playing && !!onPause;
         return (
           <li key={i}>
             {onPlayFrom ? (
               <button
                 type="button"
-                // A little early, so the first word is not cut.
-                onClick={() => onPlayFrom(Math.max(0, line.start - 0.2))}
-                title="Play from here"
+                onClick={() => click(i, line.start)}
+                title={pausable ? "Pause" : "Play from here"}
+                aria-label={pausable ? `Pause: ${line.text}` : `Play from here: ${line.text}`}
                 className={cn(
                   "flex w-full gap-3 rounded-lg py-1 text-left transition-colors hover:bg-canvas",
                   i === active && "bg-brand-600/10",
                 )}
               >
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
-                  <LuPlay className="size-3 fill-current" />
+                  {pausable ? <LuPause className="size-3 fill-current" /> : <LuPlay className="size-3 fill-current" />}
                 </span>
                 {content}
               </button>

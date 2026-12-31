@@ -12,6 +12,7 @@ const SKIP_SECONDS = 5;
 export interface AudioPlayerHandle {
   /** Jump to this second and play. */
   playFrom: (seconds: number) => void;
+  pause: () => void;
 }
 
 /**
@@ -26,6 +27,7 @@ export function AudioPlayer({
   className,
   seekable = false,
   onTimeChange,
+  onPlayingChange,
   ref,
 }: {
   url: string | null | undefined;
@@ -34,6 +36,7 @@ export function AudioPlayer({
   className?: string;
   seekable?: boolean;
   onTimeChange?: (seconds: number) => void;
+  onPlayingChange?: (playing: boolean) => void;
   ref?: Ref<AudioPlayerHandle>;
 }) {
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -46,6 +49,7 @@ export function AudioPlayer({
     setPlaying(false);
   }, []);
   useEffect(() => () => audio.current?.pause(), []);
+  useEffect(() => onPlayingChange?.(playing), [playing, onPlayingChange]);
 
   useEffect(() => {
     const a = audio.current;
@@ -106,6 +110,7 @@ export function AudioPlayer({
       seek(seconds);
       if (playable) play();
     },
+    pause,
   }));
 
   const toggle = () => {
