@@ -1,11 +1,13 @@
 /*
  * Speech Analyzer topics for job roles ("My role"). Global topics stay in content.ts.
- * Fluency and grammar topics are open questions. Pronunciation topics are sentences to read aloud.
- * Grammar questions are in role-grammar-content.ts.
+ * Fluency, grammar and vocabulary topics are open questions. Pronunciation topics are sentences to read aloud.
+ * Grammar questions are in role-grammar-content.ts, vocabulary questions in role-vocabulary-content.ts.
  */
 import { jobRole, type RoleGroup } from "../job-roles";
 import { SPEECH_TOPICS } from "./content";
 import { GRAMMAR_POINTS, ROLE_GRAMMAR_QUESTIONS } from "./role-grammar-content";
+import { FLUENCY_THEMES, READING_THEMES } from "./role-speaking-content";
+import { ROLE_WORDS, VOCABULARY_THEMES } from "./role-vocabulary-content";
 
 export interface RoleTopic {
   id: string;
@@ -13,7 +15,7 @@ export interface RoleTopic {
   description: string;
   /** keywords for the placeholder photo */
   image: string;
-  category: "fluency" | "grammar" | "pronunciation";
+  category: "fluency" | "grammar" | "vocabulary" | "pronunciation";
   /** "all": every role sees it. */
   group: RoleGroup | "all";
   /** Fluency and grammar: the questions. Pronunciation: the sentences to read aloud. */
@@ -195,15 +197,52 @@ const GRAMMAR_TOPICS: RoleTopic[] = Object.entries(ROLE_GRAMMAR_QUESTIONS).flatM
   })),
 );
 
-export const ROLE_TOPICS: RoleTopic[] = [...SPOKEN_TOPICS, ...GRAMMAR_TOPICS];
+const VOCABULARY_TOPICS: RoleTopic[] = Object.entries(ROLE_WORDS).flatMap(([group, words]) =>
+  VOCABULARY_THEMES.map(([id, topic, description, image, questions]) => ({
+    id: `role-vocab-${group}-${id}`,
+    topic,
+    description,
+    image,
+    category: "vocabulary" as const,
+    group: group as RoleGroup,
+    questions: questions(words),
+  })),
+);
 
-/** The topics one role sees: the ones for everyone and the ones of its group. */
+const TOPICS_PER_TAB = 20;
+
+/** Fills each group's fluency and read-aloud tabs up to 20 topics next to the hand-written ones. */
+const MORE_TOPICS: RoleTopic[] = Object.entries(ROLE_WORDS).flatMap(([group, words]) =>
+  (
+    [
+      ["fluency", "more", FLUENCY_THEMES],
+      ["pronunciation", "read", READING_THEMES],
+    ] as const
+  ).flatMap(([category, prefix, themes]) => {
+    const written = SPOKEN_TOPICS.filter((t) => t.category === category && (t.group === group || t.group === "all"));
+    return themes.slice(0, TOPICS_PER_TAB - written.length).map(([id, topic, description, image, lines]) => ({
+      id: `role-${prefix}-${group}-${id}`,
+      topic,
+      description,
+      image,
+      category,
+      group: group as RoleGroup,
+      questions: lines(words),
+    }));
+  }),
+);
+
+export const ROLE_TOPICS: RoleTopic[] = [...SPOKEN_TOPICS, ...MORE_TOPICS, ...GRAMMAR_TOPICS, ...VOCABULARY_TOPICS];
+
+/** The topics one role sees: 20 on each of its tabs. */
 export function topicsForRole(roleId: string): RoleTopic[] {
   const group = jobRole(roleId)?.group;
+  // A role without a group has no work of its own to ask about, so it practises the global topics.
+  if (!group) {
+    return SPEECH_TOPICS.flatMap((t) =>
+      t.category === "coherence" || t.category === "idioms" ? [] : [{ ...t, category: t.category, group: "all" }],
+    );
+  }
   // The role's own topics first.
-  // A role without a group has no work of its own to ask about, so it practises the global grammar topics.
-  const general: RoleTopic[] = group
-    ? []
-    : SPEECH_TOPICS.filter((t) => t.category === "grammar").map((t) => ({ ...t, category: "grammar", group: "all" }));
-  return [...ROLE_TOPICS.filter((t) => t.group === group), ...ROLE_TOPICS.filter((t) => t.group === "all"), ...general];
+  return [...ROLE_TOPICS.filter((t) => t.group === group), ...ROLE_TOPICS.filter((t) => t.group === "all")];
 }

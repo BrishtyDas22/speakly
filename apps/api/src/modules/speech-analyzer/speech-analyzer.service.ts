@@ -63,6 +63,11 @@ export class SpeechAnalyzerService {
     return this.analyze(audio, "/speech/grammar");
   }
 
+  /** Sends the recording to the AI service's vocabulary check: { transcript, vocabulary }. */
+  vocabulary(audio: UploadedAudio): Promise<unknown> {
+    return this.analyze(audio, "/speech/vocabulary");
+  }
+
   /** Sends the recording to the pronunciation AI service and returns its JSON. */
   async pronunciation(audio: UploadedAudio, text?: string, readAloud = false): Promise<unknown> {
     const baseUrl = (process.env.FASTAPI_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");

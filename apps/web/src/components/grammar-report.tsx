@@ -111,13 +111,24 @@ function SentenceCard({ sentence, practise }: { sentence: GrammarSentence; pract
   );
 }
 
-/** One spoken exercise. The recording is read the same way as the answer, so a mistake stays a mistake. */
-function SayIt({ prompt, answer }: { prompt: string; answer: string }) {
+/**
+ * One spoken exercise. The recording is read the same way as the answer, so a mistake stays a mistake.
+ * `answer` is the sentence to say; `isRight` replaces the word-for-word check for open exercises.
+ */
+export function SayIt({
+  prompt,
+  answer,
+  isRight = (heard) => saidSentence(heard, answer),
+}: {
+  prompt: string;
+  answer: string;
+  isRight?: (heard: string) => boolean;
+}) {
   const [heard, setHeard] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const right = heard !== null && saidSentence(heard, answer);
+  const right = heard !== null && isRight(heard);
 
   const recorder = useRecorder(async (recording) => {
     setChecking(true);
@@ -156,7 +167,7 @@ function SayIt({ prompt, answer }: { prompt: string; answer: string }) {
             <Spinner className="size-3.5" /> Checking…
           </span>
         )}
-        {!right && !shown && (
+        {!right && !shown && answer && (
           <button type="button" onClick={() => setShown(true)} className="text-xs text-ink-faint underline">
             Show answer
           </button>

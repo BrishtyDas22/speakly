@@ -55,7 +55,7 @@ function readWorld(): World | null {
   return saved === "role" || saved === "global" ? saved : null;
 }
 /** The tabs that have topics for job roles. */
-const ROLE_TABS: SpeechCategory[] = ["fluency", "grammar", "pronunciation"];
+const ROLE_TABS: SpeechCategory[] = ["fluency", "grammar", "vocabulary", "pronunciation"];
 /** Practice on these tabs is one take. */
 const ONE_TAKE_TABS: SpeechCategory[] = ["fluency", "pronunciation"];
 
@@ -125,7 +125,7 @@ export default function SpeechAnalyzerPage() {
           : {
               ...(await speechApi.topic(pickedId)),
               roleId,
-              readAloud: !!roleId && shownTab === "pronunciation",
+              readAloud: pickedId.startsWith("role-") && shownTab === "pronunciation",
             };
       setActive(t);
       setPhase("topic");

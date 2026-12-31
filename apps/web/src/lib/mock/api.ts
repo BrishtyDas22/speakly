@@ -7,6 +7,7 @@
  *   - "Reset demo data" in the sidebar footer restores the seed
  */
 import type { GrammarCheck } from "../grammar-check";
+import type { VocabularyCheck } from "../vocabulary-check";
 import { ieltsToCefr, roundBand } from "../level";
 import type {
   Cefr,
@@ -265,6 +266,13 @@ export async function checkGrammarAudio(
   return postAudio("/api/speech/grammar", recording);
 }
 
+/** The vocabulary check of one recording: what was said and the words that could be better. */
+export async function checkVocabularyAudio(
+  recording: Recording,
+): Promise<{ transcript: TranscriptData; vocabulary: VocabularyCheck }> {
+  return postAudio("/api/speech/vocabulary", recording);
+}
+
 export const speechApi = {
   /** Analyse a failed session again with the recording the API already has (no new upload). */
   retry: async (input: { sessionId: string; recording: Recording }) => keepRealReport(await retryToApi(input)),
@@ -317,7 +325,7 @@ export const speechApi = {
   }) => {
     // With NEXT_PUBLIC_SPEECH_API=real the session API analyses the topic and saves the report itself.
     // Grammar has its own check, and role topics are not in the API.
-    const elsewhere = input.courseId || input.roleId || input.category === "grammar";
+    const elsewhere = input.courseId || input.roleId || input.category === "grammar" || input.category === "vocabulary";
     const speechTopicId = elsewhere ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
     if (SPEECH_REAL && speechTopicId) {
       return keepRealReport(await submitToApi({ speechTopicId, recording: input.recording }));
@@ -347,8 +355,8 @@ export const speechApi = {
       courseId: input.courseId,
       topicId: input.topicId,
       category: input.category,
-      // A role target is about fluency and pronunciation, not grammar.
-      roleTarget: input.category === "grammar" ? undefined : roleTargetOf(input.roleId),
+      // A role target is about fluency and pronunciation only.
+      roleTarget: ["grammar", "vocabulary"].includes(input.category ?? "") ? undefined : roleTargetOf(input.roleId),
     };
 
     if (usePronunciation) {
@@ -392,6 +400,26 @@ export const speechApi = {
         level: null,
         tips: [],
         grammar,
+        toeflDetail: null,
+        cefrDetail: null,
+        fixes: null,
+        feedback: null,
+      });
+    }
+
+    if (input.category === "vocabulary") {
+      const { transcript, vocabulary } = await checkVocabularyAudio(input.recording);
+      if (!transcript.words?.length) {
+        throw new Error("We couldn't hear any speech in your recording. Please try again.");
+      }
+      const duration = transcript.duration ?? input.recording.durationSec;
+      return keep({
+        ...base,
+        durationSec: duration,
+        audio: { url: input.recording.url, durationSec: duration },
+        level: null,
+        tips: [],
+        vocabulary,
         toeflDetail: null,
         cefrDetail: null,
         fixes: null,

@@ -25,7 +25,8 @@ from app.core.fluency_evidence import build_details
 from app.core.fluency_feedback import build_feedback
 from app.core.grammar import GrammarUnavailable
 from app.core.transcribe import Transcript, transcribe
-from app.speech_analyzer.grammar_check import check_answer
+from app.speech_analyzer import vocabulary_check
+from app.speech_analyzer.grammar_check import check_answer, without_fillers
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,22 @@ def check_grammar_of_audio(file: UploadFile) -> dict:
         logger.exception("Grammar check is not available")
         raise HTTPException(status_code=503, detail=str(error)) from error
     return {"transcript": asdict(transcript), "grammar": grammar}
+
+
+@router.post("/speech/vocabulary")
+def check_vocabulary_of_audio(file: UploadFile) -> dict:
+    """Return what was said and the words that could be better. Nothing is kept."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "upload"
+        with source.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        try:
+            wav = to_wav_16k_mono(source, Path(folder) / "audio.wav")
+        except AudioConversionError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        transcript = transcribe(wav, keep_mistakes=True)  # a wrong word must stay as it was said
+    vocabulary = vocabulary_check.check_answer(without_fillers(transcript.text))
+    return {"transcript": asdict(transcript), "vocabulary": vocabulary}
 
 
 @router.post("/speech/wav")
