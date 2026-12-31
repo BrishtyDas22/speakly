@@ -236,6 +236,8 @@ export interface RoleplayChat {
   id: string;
   userId: string;
   scenario: string;
+  /** How the chat was started: "Create my own" or "Surprise me". Missing in older chats. */
+  mode?: "custom" | "surprise";
   createdAt: string;
   questions: string[];
   sampleAnswers: string[];

@@ -59,14 +59,43 @@ const EXAMPLES = [
   { label: "Airport check-in", text: "Airport check-in", icon: LuPlane },
 ];
 
+/** The two ways to start a chat. Each has its own start screen and its own chat list. */
+type Mode = "custom" | "surprise";
+const MODES: Record<Mode, { label: string; text: string; icon: typeof LuDices; iconClass: string }> = {
+  custom: {
+    label: "Create my own",
+    text: "Describe the situation you want to practise",
+    icon: LuPencilLine,
+    iconClass: "bg-brand-50 text-brand-600",
+  },
+  surprise: {
+    label: "Surprise me",
+    text: "One click — AI picks a random scenario.",
+    icon: LuDices,
+    iconClass: "bg-sun-100 text-sun-700",
+  },
+};
+const MODE_ORDER: Mode[] = ["custom", "surprise"];
+/** Chats from before the mode was kept count as "Create my own". */
+const modeOf = (c: RoleplayChat): Mode => c.mode ?? "custom";
+const isMode = (v: string | null | undefined): v is Mode => v === "custom" || v === "surprise";
+
+function roleplayUrl(chatId: string | null, mode: Mode | null): string {
+  if (chatId) return `/app/roleplay?chat=${chatId}`;
+  return mode ? `/app/roleplay?mode=${mode}` : "/app/roleplay";
+}
+
 export default function RolePlayPage() {
   const user = useCurrentUser();
   const router = useRouter();
   const toast = useToast();
   const chats = useQuery(() => roleplayApi.list(user.id), [user.id]);
   const chatParam = useSearchParam("chat");
+  const modeParam = useSearchParam("mode");
 
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** The section picked on the first screen; null = both cards. */
+  const [section, setSection] = useState<Mode | null>(null);
   const [chat, setChat] = useState<RoleplayChat | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -159,6 +188,10 @@ export default function RolePlayPage() {
     if (chatParam) setActiveId(chatParam);
   }, [chatParam]);
 
+  useEffect(() => {
+    if (isMode(modeParam)) setSection(modeParam);
+  }, [modeParam]);
+
   const loadChat = async (id: string) => {
     setChatLoading(true);
     setChatError(null);
@@ -183,10 +216,16 @@ export default function RolePlayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
-  const open = (id: string | null) => {
+  // An open chat shows the list of its own section.
+  const listedChat = chat?.id === activeId ? chat : chats.data?.find((c) => c.id === activeId);
+  const shownMode: Mode | null = activeId ? (listedChat ? modeOf(listedChat) : section) : section;
+
+  /** Opens a chat, or with null the start screen of a section (null = both cards). */
+  const open = (id: string | null, mode: Mode | null = shownMode) => {
     stopVoice();
     setActiveId(id);
-    window.history.replaceState(null, "", id ? `/app/roleplay?chat=${id}` : "/app/roleplay");
+    setSection(mode);
+    window.history.replaceState(null, "", roleplayUrl(id, mode));
   };
 
   const start = async (input: { kind: "custom"; text: string } | { kind: "surprise" }) => {
@@ -312,49 +351,76 @@ export default function RolePlayPage() {
 
   const unanswered = chat ? chat.questions.length - chat.answeredCount : 0;
 
+  const chatRow = (c: RoleplayChat) => {
+    const incomplete = c.answeredCount < c.questions.length;
+    return (
+      <button
+        key={c.id}
+        data-close-drawer
+        onClick={() => open(c.id, modeOf(c))}
+        className={cn(
+          "flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition",
+          activeId === c.id ? "bg-white shadow-soft ring-1 ring-ink/5" : "hover:bg-white/60",
+        )}
+      >
+        <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", incomplete ? "bg-amber-400" : "bg-emerald-500")} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{c.scenario}</span>
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-faint">
+            {formatShortDate(c.createdAt)} · {c.answeredCount}/{c.questions.length}
+            {incomplete && (
+              <span className="rounded-full bg-amber-100 px-1.5 font-semibold text-amber-700">Incomplete</span>
+            )}
+          </span>
+        </span>
+      </button>
+    );
+  };
+
+  // A section lists only its own chats. The first screen (both cards) has no chat list.
+  const groups = (shownMode ? [shownMode] : []).map((mode) => ({
+    mode,
+    list: chats.data?.filter((c) => modeOf(c) === mode) ?? [],
+  }));
+
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="p-4">
+        {shownMode && (
+          <button
+            type="button"
+            data-close-drawer
+            onClick={() => open(null, null)}
+            className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-soft hover:text-ink"
+          >
+            <LuArrowLeft className="size-4" /> All role plays
+          </button>
+        )}
         <Button className="w-full" onClick={() => open(null)} data-close-drawer>
           <LuMessageSquarePlus className="size-4" /> New chat
         </Button>
       </div>
-      <div className="px-4 pb-2 text-xs font-semibold tracking-wider text-ink-faint uppercase">Your chats</div>
-      <div className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
+      <div className="flex-1 overflow-y-auto px-2 pb-4">
         {chats.loading &&
           !chats.data &&
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="mx-2 h-14" />)}
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="mx-2 mb-1 h-14" />)}
         {chats.error && <ErrorState message={chats.error} onRetry={chats.reload} className="py-6" />}
-        {chats.data?.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-ink-faint">No chats yet — start one!</p>
-        )}
-        {chats.data?.map((c) => {
-          const incomplete = c.answeredCount < c.questions.length;
-          return (
-            <button
-              key={c.id}
-              data-close-drawer
-              onClick={() => open(c.id)}
-              className={cn(
-                "flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition",
-                activeId === c.id ? "bg-white shadow-soft ring-1 ring-ink/5" : "hover:bg-white/60",
-              )}
-            >
-              <span
-                className={cn("mt-1.5 size-2 shrink-0 rounded-full", incomplete ? "bg-amber-400" : "bg-emerald-500")}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{c.scenario}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-faint">
-                  {formatShortDate(c.createdAt)} · {c.answeredCount}/{c.questions.length}
-                  {incomplete && (
-                    <span className="rounded-full bg-amber-100 px-1.5 font-semibold text-amber-700">Incomplete</span>
-                  )}
-                </span>
-              </span>
-            </button>
-          );
-        })}
+        {chats.data &&
+          groups.map(({ mode, list }) => {
+            const Icon = MODES[mode].icon;
+            return (
+              <section key={mode} className="mb-4">
+                <div className="flex items-center gap-1.5 px-2 pb-2 text-xs font-semibold tracking-wider text-ink-faint uppercase">
+                  <Icon className="size-3.5" /> {MODES[mode].label}
+                </div>
+                {list.length === 0 ? (
+                  <p className="px-3 py-3 text-sm text-ink-faint">No chats yet — start one!</p>
+                ) : (
+                  <div className="space-y-1">{list.map(chatRow)}</div>
+                )}
+              </section>
+            );
+          })}
       </div>
     </div>
   );
@@ -362,8 +428,23 @@ export default function RolePlayPage() {
   // ---------- start screen ----------
   if (!activeId) {
     return (
-      <ChatLayout sidebar={sidebar} header={<h1 className="font-display text-base font-semibold">New role play</h1>}>
-        <StartScreen onStart={start} />
+      <ChatLayout
+        sidebar={shownMode ? sidebar : undefined}
+        header={
+          <h1 className="font-display text-base font-semibold">
+            New role play{shownMode && <span className="text-ink-soft"> · {MODES[shownMode].label}</span>}
+          </h1>
+        }
+      >
+        <StartScreen
+          mode={shownMode}
+          counts={{
+            custom: chats.data?.filter((c) => modeOf(c) === "custom").length ?? 0,
+            surprise: chats.data?.filter((c) => modeOf(c) === "surprise").length ?? 0,
+          }}
+          onPick={(mode) => open(null, mode)}
+          onStart={start}
+        />
       </ChatLayout>
     );
   }
@@ -606,8 +687,15 @@ export default function RolePlayPage() {
 }
 
 function StartScreen({
+  mode,
+  counts,
+  onPick,
   onStart,
 }: {
+  /** null = the two cards; otherwise that section's start card. */
+  mode: Mode | null;
+  counts: Record<Mode, number>;
+  onPick: (mode: Mode) => void;
   onStart: (i: { kind: "custom"; text: string } | { kind: "surprise" }) => Promise<void>;
 }) {
   const [text, setText] = useState("");
@@ -636,8 +724,42 @@ function StartScreen({
       {error && (
         <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-100">{error}</p>
       )}
-      <div className="grid gap-4 md:grid-cols-5">
-        <div className="card animate-rise flex flex-col p-5 md:col-span-3">
+      {mode === null && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {MODE_ORDER.map((m) => {
+            const { label, text: about, icon: Icon, iconClass } = MODES[m];
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => onPick(m)}
+                className="card card-hover group animate-rise flex flex-col p-5 text-left"
+              >
+                <span
+                  className={cn(
+                    "flex size-11 items-center justify-center rounded-xl transition group-hover:rotate-6",
+                    iconClass,
+                  )}
+                >
+                  <Icon className="size-5" />
+                </span>
+                <h3 className="mt-4 font-display text-lg font-semibold">{label}</h3>
+                <p className="mt-1 mb-6 text-[13px] text-ink-soft">{about}</p>
+                <span className="mt-auto flex items-center justify-between border-t border-line pt-3 text-[13px]">
+                  <span className="text-ink-faint">
+                    {counts[m]} {counts[m] === 1 ? "chat" : "chats"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-brand-600">
+                    Open <LuArrowRight className="size-3.5 transition group-hover:translate-x-1" />
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {mode === "custom" && (
+        <div className="card animate-rise mx-auto flex max-w-2xl flex-col p-5">
           <div className="mb-3 flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
               <LuPencilLine className="size-5" />
@@ -679,18 +801,23 @@ function StartScreen({
             Start chat <LuArrowRight className="size-4" />
           </Button>
         </div>
+      )}
+      {mode === "surprise" && (
         <button
           onClick={() => go({ kind: "surprise" })}
           disabled={busy !== null}
-          className="card card-hover group animate-rise relative flex flex-col p-5 text-left disabled:opacity-70 md:col-span-2"
+          className="card card-hover group animate-rise mx-auto flex w-full max-w-2xl flex-col items-center p-8 text-center disabled:opacity-70"
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-sun-100 text-sun-700 transition group-hover:rotate-12">
-            {busy === "surprise" ? <Spinner className="size-5" /> : <LuDices className="size-5" />}
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-sun-100 text-sun-700 transition group-hover:rotate-12">
+            {busy === "surprise" ? <Spinner className="size-6" /> : <LuDices className="size-6" />}
           </span>
-          <h3 className="mt-auto pt-10 text-base font-semibold">Surprise me</h3>
-          <p className="text-[13px] text-ink-soft">One click — AI picks a random scenario.</p>
+          <h3 className="mt-4 text-lg font-semibold">Surprise me</h3>
+          <p className="mt-1 text-[13px] text-ink-soft">One click — AI picks a random scenario.</p>
+          <span className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition group-hover:bg-brand-700">
+            Start a surprise chat <LuArrowRight className="size-4" />
+          </span>
         </button>
-      </div>
+      )}
     </div>
   );
 }

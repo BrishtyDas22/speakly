@@ -41,6 +41,7 @@ import {
   finishRealChat,
   ROLEPLAY_REAL,
   abandonRealChat,
+  realChatModes,
   realSessionStatus,
 } from "../roleplay-api";
 import { reconcile } from "../chat-state";
@@ -483,15 +484,30 @@ function mockCheckpointChoice(said: string): "continue" | "end" | "unclear" {
   return "unclear";
 }
 
+/** Chats saved before `mode` was kept: read it from the server's chat list once. Never blocks the list. */
+async function fillChatModes(userId: string): Promise<void> {
+  const db = getDb();
+  if (!db.chats.some((c) => c.userId === userId && !c.mode)) return;
+  try {
+    const modes = await realChatModes();
+    for (const c of db.chats) if (!c.mode && modes[c.id]) c.mode = modes[c.id];
+    saveDb();
+  } catch {
+    // backend down: those chats are listed under "Create my own"
+  }
+}
+
 export const roleplayApi = {
-  list: (userId: string) =>
-    call(
+  list: async (userId: string) => {
+    if (ROLEPLAY_REAL) await fillChatModes(userId);
+    return call(
       () =>
         getDb()
           .chats.filter((c) => c.userId === userId)
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       350,
-    ),
+    );
+  },
   get: async (chatId: string) => {
     const chat = await call(() => {
       const c = getDb().chats.find((x) => x.id === chatId);
@@ -525,6 +541,7 @@ export const roleplayApi = {
             id,
             userId,
             scenario: s.scenario,
+            mode: input.kind,
             createdAt: new Date().toISOString(),
             questions: s.questions,
             sampleAnswers: s.samples,

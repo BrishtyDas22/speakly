@@ -179,6 +179,7 @@ export async function createRealChat(
     id,
     userId,
     scenario: topicTitle,
+    mode: input.kind,
     createdAt: new Date().toISOString(),
     questions: [q.text, ...Array(TOTAL_TURNS - 1).fill("")],
     sampleAnswers: Array(TOTAL_TURNS).fill(""),
@@ -190,6 +191,16 @@ export async function createRealChat(
   saveDb();
   localStorage.setItem(stateKey(id), JSON.stringify({ position: q.position, attempt: q.attempt }));
   return chat;
+}
+
+/** How each of the learner's recent chats was started, from the server's chat list. Only for the page's chat list. */
+export async function realChatModes(): Promise<Record<string, "custom" | "surprise">> {
+  const rows = await api<{ id: string; mode: string }[]>("sessions");
+  return Object.fromEntries(
+    rows
+      .filter((r) => r.mode === "custom" || r.mode === "surprise")
+      .map((r) => [r.id, r.mode as "custom" | "surprise"]),
+  );
 }
 
 export async function answerRealChat(chatId: string, rec: Recording): Promise<RoleplayChat> {
