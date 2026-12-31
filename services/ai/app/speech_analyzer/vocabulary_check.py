@@ -1,7 +1,8 @@
 """The vocabulary result of one spoken answer: words said too often, and wrong or weak words with better ones.
 
 Repeated words are counted by code. Wrong and weak words need the meaning of the sentence, so a pre-trained LLM
-finds them: the models below are tried in order. What a model says is checked against the answer before it is used.
+finds them: the cloud models in LLM_PROVIDER_ORDER are tried first,
+then the local one. What a model says is checked against the answer before it is used.
 When no model answers, the repeated words are still returned (`aiChecked` is false).
 """
 
@@ -14,6 +15,7 @@ from collections import Counter
 import httpx
 
 from app.roleplay.config import get_settings
+from app.roleplay.llm.providers import freellm_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,8 @@ logger = logging.getLogger(__name__)
 FREELLM_MODELS = "gemini-3.5-flash-lite,gpt-oss-120b"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 CLOUD_TIMEOUT = 25.0
-LOCAL_TIMEOUT = 60.0  # all tries together must stay under the API's 120 s
+# All tries (one Gemini, two FreeLLMAPI, one local) and the transcription must fit in the API's 120 s.
+LOCAL_TIMEOUT = 30.0
 MAX_TEXT = 6000
 MAX_ITEMS = 10
 MIN_TIMES = 3
@@ -57,16 +60,17 @@ def repeated_words(text: str) -> list[dict]:
 
 
 def _targets() -> list[tuple[str, str, str, float]]:
-    """(address, key, model, timeout) of each model to try, best first."""
+    """(address, key, model, timeout) of each model to try: LLM_PROVIDER_ORDER, then the local one."""
     settings = get_settings()
     targets = []
-    if settings.gemini_api_key:
-        targets.append((GEMINI_URL, settings.gemini_api_key, settings.gemini_model, CLOUD_TIMEOUT))
-    # The team's rule: FreeLLMAPI only on development machines, never in production.
-    if settings.freellm_api_key and settings.app_env in settings.freellm_envs and settings.app_env != "production":
-        for model in os.getenv("VOCABULARY_MODELS", FREELLM_MODELS).split(","):
-            if model.strip():
-                targets.append((settings.freellm_base_url, settings.freellm_api_key, model.strip(), CLOUD_TIMEOUT))
+    for name in settings.provider_order:
+        if name == "gemini" and settings.gemini_api_key:
+            targets.append((GEMINI_URL, settings.gemini_api_key, settings.gemini_model, CLOUD_TIMEOUT))
+        # The team's rule: FreeLLMAPI only on development and test machines, never in production.
+        elif name == "freellm" and settings.freellm_api_key and freellm_allowed(settings):
+            for model in os.getenv("VOCABULARY_MODELS", FREELLM_MODELS).split(","):
+                if model.strip():
+                    targets.append((settings.freellm_base_url, settings.freellm_api_key, model.strip(), CLOUD_TIMEOUT))
     if local := os.getenv("LLM_BASE_URL"):
         targets.append(
             (local, os.getenv("LLM_API_KEY") or "local", os.getenv("LLM_MODEL", "qwen2.5:7b"), LOCAL_TIMEOUT)

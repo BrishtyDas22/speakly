@@ -1,5 +1,6 @@
 import httpx
 
+from app.roleplay.config import Settings
 from app.speech_analyzer import vocabulary_check as vc
 
 TEXT = "I did a big mistake. The office is good, good and good."
@@ -43,3 +44,21 @@ def test_repeated_words_stay_when_no_model_answers(monkeypatch):
     assert result["aiChecked"] is False
     assert result["items"] == []
     assert result["repeated"][0]["word"] == "good"
+
+
+def test_cloud_models_follow_the_provider_order(monkeypatch):
+    monkeypatch.delenv("VOCABULARY_MODELS", raising=False)
+    monkeypatch.setenv("LLM_BASE_URL", "http://local/v1")
+
+    def addresses(*order):
+        settings = Settings(app_env="development", gemini_api_key="g", freellm_api_key="f", provider_order=order)
+        monkeypatch.setattr(vc, "get_settings", lambda: settings)
+        return [target[0] for target in vc._targets()]
+
+    free = "http://localhost:3001/v1"
+    assert addresses("freellm", "gemini") == [free, free, vc.GEMINI_URL, "http://local/v1"]
+    assert addresses("gemini", "groq") == [vc.GEMINI_URL, "http://local/v1"]
+    assert addresses("groq") == ["http://local/v1"]
+    # even with every model failing slowly, there is time left for the transcription
+    addresses("gemini", "freellm")
+    assert sum(target[3] for target in vc._targets()) < 120
