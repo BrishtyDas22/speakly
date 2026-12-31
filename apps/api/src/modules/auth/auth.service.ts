@@ -228,8 +228,8 @@ export class AuthService {
       !(await allowAttempt(
         this.prisma,
         [
-          [`reset:email:${lower}`, 3],
           [`reset:ip:${clientIp(headers)}`, 10],
+          [`reset:email:${lower}`, 3],
         ],
         60,
       ))
