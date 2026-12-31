@@ -1,4 +1,5 @@
 import type { GrammarCheck } from "./grammar-check";
+import type { VocabularyCheck } from "./vocabulary-check";
 // Shared data shapes. These double as the future backend API contract.
 
 import type { RoleTarget } from "./job-roles";
@@ -162,6 +163,8 @@ export interface Report {
   timedWords?: TimedWord[] | null;
   /** Grammar tab result. Kept in this browser only: the database has no field for it yet. */
   grammar?: GrammarCheck;
+  /** Vocabulary tab result. Kept in this browser only, like grammar. */
+  vocabulary?: VocabularyCheck;
   /** Pronunciation analysis result (for pronunciation-topic reports) */
   pronunciation?: {
     score: number;

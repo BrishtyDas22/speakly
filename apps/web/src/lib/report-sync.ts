@@ -29,12 +29,17 @@ export async function saveReport(report: Report): Promise<boolean> {
   }
 }
 
-/** Server copies win; what the server does not have (yet) is kept: a coaching result, the grammar result. */
+/** Server copies win; what the server does not have (yet) is kept: a coaching result, the grammar and vocabulary results. */
 export function mergeReports(local: Report[], remote: Report[]): Report[] {
   const merged = new Map(local.map((r) => [r.id, r]));
   for (const r of remote) {
     const own = merged.get(r.id);
-    merged.set(r.id, { ...r, coaching: r.coaching ?? own?.coaching, ...(own?.grammar && { grammar: own.grammar }) });
+    merged.set(r.id, {
+      ...r,
+      coaching: r.coaching ?? own?.coaching,
+      ...(own?.grammar && { grammar: own.grammar }),
+      ...(own?.vocabulary && { vocabulary: own.vocabulary }),
+    });
   }
   return [...merged.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

@@ -32,6 +32,7 @@ import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
 import { ScoreBar } from "./score-bar";
 import { GrammarReport } from "./grammar-report";
+import { VocabularyReport } from "./vocabulary-report";
 import { TimedTranscript } from "./timed-transcript";
 import { Button, Chip } from "./ui/primitives";
 import { XpCounter } from "./xp-counter";
@@ -164,7 +165,9 @@ export function FeedbackReport({
       )}
 
       {/* 5. Question-wise detail */}
-      {report.grammar ? (
+      {report.vocabulary ? (
+        <VocabularyReport vocabulary={report.vocabulary} audio={report.audio} practise={!readOnly} />
+      ) : report.grammar ? (
         <GrammarReport grammar={report.grammar} audio={report.audio} practise={!readOnly} />
       ) : hasTranscript ? (
         <TranscriptReport
@@ -235,6 +238,7 @@ export function FeedbackReport({
       {/* 6. Feedback (single recording) or tips (Role Play) */}
       {!hasTranscript &&
         !report.grammar &&
+        !report.vocabulary &&
         (report.fixes && report.feedback && report.feedback.length > 0 ? (
           <FeedbackSection points={report.feedback} />
         ) : (

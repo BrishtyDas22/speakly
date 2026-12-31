@@ -61,6 +61,16 @@ export class SpeechAnalyzerController {
     return this.service.grammar(audio);
   }
 
+  /** What was said and the words that could be better. Nothing is saved. */
+  @Post("vocabulary")
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: MAX_AUDIO_BYTES, files: 1 } }))
+  vocabulary(@UploadedFile() audio?: UploadedAudio) {
+    if (!audio) throw bad("NO_AUDIO", "No audio was sent.");
+    if (!AUDIO_TYPE.test(audio.mimetype)) throw bad("BAD_AUDIO", "The file is not an audio recording.");
+    return this.service.vocabulary(audio);
+  }
+
   @Post("pronunciation")
   @HttpCode(200)
   @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: MAX_AUDIO_BYTES, files: 1 } }))

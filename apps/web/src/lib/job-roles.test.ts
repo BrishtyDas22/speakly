@@ -11,25 +11,21 @@ describe("job roles", () => {
     expect(ids.sort()).toEqual(JOB_ROLES.map((r) => r.id).sort());
   });
 
-  it("gives every role fluency, grammar and pronunciation topics", () => {
+  it("gives every role topics on each of its tabs", () => {
     for (const role of JOB_ROLES) {
       const categories = new Set(topicsForRole(role.id).map((t) => t.category));
-      expect([...categories].sort()).toEqual(["fluency", "grammar", "pronunciation"]);
+      expect([...categories].sort()).toEqual(["fluency", "grammar", "pronunciation", "vocabulary"]);
     }
   });
 
-  it("gives every role 20 grammar topics", () => {
+  it("gives every role 20 grammar and 20 vocabulary topics, with no question twice", () => {
     for (const role of JOB_ROLES) {
-      expect(topicsForRole(role.id).filter((t) => t.category === "grammar")).toHaveLength(20);
-    }
-  });
-
-  it("asks no grammar question twice in one role group", () => {
-    for (const role of JOB_ROLES) {
-      const questions = topicsForRole(role.id)
-        .filter((t) => t.category === "grammar")
-        .flatMap((t) => t.questions);
-      expect(new Set(questions).size, role.id).toBe(questions.length);
+      for (const category of ["grammar", "vocabulary"] as const) {
+        const topics = topicsForRole(role.id).filter((t) => t.category === category);
+        const questions = topics.flatMap((t) => t.questions);
+        expect(topics, role.id).toHaveLength(20);
+        expect(new Set(questions).size, role.id).toBe(questions.length);
+      }
     }
   });
 

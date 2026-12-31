@@ -55,7 +55,7 @@ function readWorld(): World | null {
   return saved === "role" || saved === "global" ? saved : null;
 }
 /** The tabs that have topics for job roles. */
-const ROLE_TABS: SpeechCategory[] = ["fluency", "grammar", "pronunciation"];
+const ROLE_TABS: SpeechCategory[] = ["fluency", "grammar", "vocabulary", "pronunciation"];
 /** Practice on these tabs is one take. */
 const ONE_TAKE_TABS: SpeechCategory[] = ["fluency", "pronunciation"];
 
