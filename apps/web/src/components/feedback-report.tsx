@@ -27,6 +27,7 @@ import {
 import type { Fixes, QuestionResult, Report, TimedWord, Token } from "@/lib/types";
 import { FluencyReport } from "./fluency-coaching";
 import { AudioPlayer, type AudioPlayerHandle } from "./audio-player";
+import { DownloadAudio, fileSlug } from "./download-audio";
 import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
 import { ScoreBar } from "./score-bar";
@@ -171,6 +172,7 @@ export function FeedbackReport({
           heading={readAloud ? "Sentences you read" : "Questions"}
           words={report.timedWords!}
           audio={report.audio}
+          downloadName={`speakly-${fileSlug(report.topic)}-${report.date.slice(0, 10)}`}
         />
       ) : (
         <section>
@@ -355,15 +357,19 @@ function TranscriptReport({
   heading,
   words,
   audio,
+  downloadName,
 }: {
   questions: QuestionResult[];
   heading: string;
   words: TimedWord[];
   audio: { url: string | null; durationSec: number } | null | undefined;
+  /** File name of the downloaded recording, without the extension. */
+  downloadName: string;
 }) {
   const durationSec = audio?.durationSec ?? (words.length ? words[words.length - 1].end : 0);
   const player = useRef<AudioPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
   return (
     <section>
       <SectionTitle title="Your transcript" subtitle="Every line shows when you said it" />
@@ -381,19 +387,25 @@ function TranscriptReport({
         </div>
         <div className="px-4 pt-3 pb-4">
           <div className="mb-2 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Your recording</div>
-          <AudioPlayer
-            ref={player}
-            url={audio?.url ?? null}
-            durationSec={durationSec}
-            seekable
-            onTimeChange={setCurrentTime}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <AudioPlayer
+              ref={player}
+              url={audio?.url ?? null}
+              durationSec={durationSec}
+              seekable
+              onTimeChange={setCurrentTime}
+              onPlayingChange={setPlaying}
+            />
+            {audio?.url && <DownloadAudio url={audio.url} name={downloadName} />}
+          </div>
           {audio?.url && <p className="mt-1.5 text-xs text-ink-faint">Click a line below to hear it.</p>}
           <div className="mt-4 mb-1 text-[11px] font-medium tracking-wide text-ink-faint uppercase">Your answer</div>
           <TimedTranscript
             words={words}
             currentTime={currentTime}
+            playing={playing}
             onPlayFrom={audio?.url ? (seconds) => player.current?.playFrom(seconds) : undefined}
+            onPause={() => player.current?.pause()}
           />
         </div>
       </div>
