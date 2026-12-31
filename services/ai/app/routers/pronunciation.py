@@ -38,10 +38,24 @@ def _plain(text: str) -> list[str]:
 
 
 def _read_times(reference: str, words: list) -> dict[int, tuple[float, float]]:
-    """Read aloud: (start, end) of the reference words Whisper also heard, by their position in the text."""
+    """Read aloud: (start, end) of each reference word in the recording, by its position in the text.
+
+    A word Whisper heard differently ("version" heard as "Barshan") gets the time of what was heard in its place,
+    so the learner can still listen to it. A word with nothing heard in its place gets no time.
+    """
     heard = [(part, (w.start, w.end)) for w in words for part in _plain(w.word)]
     matcher = SequenceMatcher(a=_plain(reference), b=[part for part, _ in heard], autojunk=False)
-    return {block.a + i: heard[block.b + i][1] for block in matcher.get_matching_blocks() for i in range(block.size)}
+    times: dict[int, tuple[float, float]] = {}
+    for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+        if tag == "equal" or (tag == "replace" and a2 - a1 == b2 - b1):
+            times.update({a1 + i: heard[b1 + i][1] for i in range(a2 - a1)})
+        elif tag == "replace":
+            # Different number of words: share the time of what was heard evenly.
+            start, end = heard[b1][1][0], heard[b2 - 1][1][1]
+            step = (end - start) / (a2 - a1)
+            for i in range(a2 - a1):
+                times[a1 + i] = (round(start + i * step, 2), round(start + (i + 1) * step, 2))
+    return times
 
 
 @router.post("/pronunciation")

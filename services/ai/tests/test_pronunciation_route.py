@@ -56,3 +56,33 @@ def test_read_aloud_scores_the_given_text_with_times_from_the_recording(monkeypa
     assert response.status_code == 200
     assert response.json()["referenceText"] == "The cache."
     assert response.json()["words"][1]["start"] == 0.2
+
+
+def test_read_aloud_misheard_words_still_get_their_place_in_the_recording():
+    words = [
+        Word("You", 0.0, 0.3, 0.9),  # "We" heard as "You"
+        Word("will", 0.3, 0.5, 0.9),
+        Word("deploy", 0.5, 1.0, 0.9),
+        Word("the", 1.0, 1.1, 0.9),
+        Word("new", 1.1, 1.3, 0.9),
+        Word("Barshan", 1.3, 1.9, 0.9),  # "version"
+        Word("to", 1.9, 2.0, 0.9),
+        Word("the", 2.0, 2.1, 0.9),
+        Word("Sar", 2.1, 2.4, 0.9),  # "server" heard as two words
+        Word("bar", 2.4, 2.7, 0.9),
+        Word("tonight.", 2.7, 3.2, 0.9),
+    ]
+    times = pronunciation._read_times("We will deploy the new version to the server tonight.", words)
+
+    assert times[0] == (0.0, 0.3)
+    assert times[5] == (1.3, 1.9)
+    assert times[8] == (2.1, 2.7)
+    assert times[9] == (2.7, 3.2)
+
+
+def test_read_aloud_word_with_nothing_heard_gets_no_time():
+    words = [Word("Please", 0.0, 0.4, 0.9), Word("review", 0.4, 0.9, 0.9), Word("it.", 0.9, 1.1, 0.9)]
+    times = pronunciation._read_times("Please review my branch it.", words)
+
+    assert 2 not in times and 3 not in times
+    assert times[4] == (0.9, 1.1)
