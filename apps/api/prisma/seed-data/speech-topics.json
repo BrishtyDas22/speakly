@@ -910,5 +910,197 @@
       "Talk about how you would like your ideal day to be."
     ],
     "position": 75
+  },
+  {
+    "id": "fluency-opinion",
+    "title": "Sharing your opinion",
+    "description": "Say what you think and keep going with reasons.",
+    "imageKeywords": "megaphone,crowd",
+    "questions": [
+      "Say what you think about working from home, with reasons.",
+      "Explain whether phones help or harm students, and why.",
+      "Give your view on city life and support it with examples."
+    ],
+    "position": 76
+  },
+  {
+    "id": "fluency-compare",
+    "title": "Comparing two choices",
+    "description": "Weigh two options aloud without long pauses.",
+    "imageKeywords": "scale,choice",
+    "questions": [
+      "Compare studying alone with studying in a group.",
+      "Compare travelling by train with travelling by bus.",
+      "Compare a big company with a small one as a place to work."
+    ],
+    "position": 77
+  },
+  {
+    "id": "fluency-solve",
+    "title": "Solving a problem aloud",
+    "description": "Think and speak at the same time.",
+    "imageKeywords": "puzzle,idea",
+    "questions": [
+      "Your laptop stops working before a deadline. Say what you would do.",
+      "A friend keeps arriving late. Explain how you would handle it.",
+      "Your street floods every rainy season. Suggest some answers."
+    ],
+    "position": 78
+  },
+  {
+    "id": "fluency-place",
+    "title": "Describing a place",
+    "description": "Paint a picture with a steady flow of words.",
+    "imageKeywords": "window,view",
+    "questions": [
+      "Describe the room where you feel most relaxed.",
+      "Take a visitor on a spoken tour of your area.",
+      "Describe a place you would love to see one day."
+    ],
+    "position": 79
+  },
+  {
+    "id": "fluency-learning",
+    "title": "Your learning journey",
+    "description": "Tell how you got better at something.",
+    "imageKeywords": "ladder,book",
+    "questions": [
+      "Tell how you started learning English.",
+      "Describe something that was hard at first and is easy now.",
+      "Explain how you plan to keep improving."
+    ],
+    "position": 80
+  },
+  {
+    "id": "fluency-persuade",
+    "title": "Convincing someone",
+    "description": "Make your case smoothly.",
+    "imageKeywords": "speech,hands",
+    "questions": [
+      "Convince a friend to start reading every day.",
+      "Persuade your family to visit a place you like.",
+      "Encourage a classmate who wants to give up."
+    ],
+    "position": 81
+  },
+  {
+    "id": "fluency-in-charge",
+    "title": "If you were in charge",
+    "description": "Speak freely about your ideas.",
+    "imageKeywords": "crown,city",
+    "questions": [
+      "Say what you would change if you led your town for a year.",
+      "Describe the school you would build.",
+      "Explain how you would make your office a happier place."
+    ],
+    "position": 82
+  },
+  {
+    "id": "fluency-apology",
+    "title": "Explaining and apologising",
+    "description": "Stay fluent in an awkward moment.",
+    "imageKeywords": "flower,note",
+    "questions": [
+      "Apologise to a friend for missing an important day and explain why.",
+      "Tell a teacher why your work is late and what you will do.",
+      "Explain to a neighbour that something of theirs got damaged."
+    ],
+    "position": 83
+  },
+  {
+    "id": "pron-silent-letters",
+    "title": "Silent letters",
+    "description": "Know which letters to leave out: know, listen, island.",
+    "imageKeywords": "lock,keyhole",
+    "questions": [
+      "Talk about an island you know and listen to yourself as you speak.",
+      "Describe what you know about knives, knees and knitting.",
+      "Explain who should answer a doubt about a bill or debt."
+    ],
+    "position": 84
+  },
+  {
+    "id": "pron-clusters",
+    "title": "Consonant clusters",
+    "description": "Say str, spl and sks without adding a vowel.",
+    "imageKeywords": "knot,rope",
+    "questions": [
+      "Describe a street, a school and a station near you.",
+      "Talk about tasks you finished and texts you sent.",
+      "Explain a strict rule that surprised you."
+    ],
+    "position": 85
+  },
+  {
+    "id": "pron-schwa",
+    "title": "The weak vowel sound",
+    "description": "Keep unstressed syllables short, as in about and support.",
+    "imageKeywords": "cloud,feather",
+    "questions": [
+      "Talk about a normal afternoon at a family dinner.",
+      "Describe the support a person gave you about a problem.",
+      "Explain the difference between a photograph and a photographer."
+    ],
+    "position": 86
+  },
+  {
+    "id": "pron-diphthongs",
+    "title": "Gliding vowels",
+    "description": "Move smoothly in words like time, home and boy.",
+    "imageKeywords": "swing,park",
+    "questions": [
+      "Describe how you like to spend time outside.",
+      "Talk about a day you enjoyed near your home.",
+      "Say how you would explain your way to a boy who is lost."
+    ],
+    "position": 87
+  },
+  {
+    "id": "pron-h-sound",
+    "title": "The H sound",
+    "description": "Breathe out at the start of he, house and happy.",
+    "imageKeywords": "breeze,field",
+    "questions": [
+      "Describe a house you have visited and how you felt there.",
+      "Talk about a hobby that makes you happy.",
+      "Explain how you help someone who has had a hard day."
+    ],
+    "position": 88
+  },
+  {
+    "id": "pron-final-consonants",
+    "title": "Finishing your words",
+    "description": "Say the last sound of each word.",
+    "imageKeywords": "ribbon,race",
+    "questions": [
+      "Describe what you ate last night and what you liked best.",
+      "Talk about a gift you got and kept.",
+      "Explain what you did first, next and last today."
+    ],
+    "position": 89
+  },
+  {
+    "id": "pron-ng",
+    "title": "NG and N sounds",
+    "description": "Tell sin from sing without adding a hard g.",
+    "imageKeywords": "bell,tower",
+    "questions": [
+      "Describe what people are doing around you this morning.",
+      "Talk about singing, dancing and other things you enjoy watching.",
+      "Explain what you are planning for the coming spring."
+    ],
+    "position": 90
+  },
+  {
+    "id": "pron-p-b-f",
+    "title": "P, B and F sounds",
+    "description": "Keep pin, bin and fin apart.",
+    "imageKeywords": "bubble,soap",
+    "questions": [
+      "Describe the food you buy at a public market.",
+      "Talk about a favourite film and the people in it.",
+      "Explain how you prepare before a big presentation."
+    ],
+    "position": 91
   }
 ]

@@ -18,9 +18,9 @@ describe("job roles", () => {
     }
   });
 
-  it("gives every role 20 grammar and 20 vocabulary topics, with no question twice", () => {
+  it("gives every role 20 topics on each tab, with no question twice", () => {
     for (const role of JOB_ROLES) {
-      for (const category of ["grammar", "vocabulary"] as const) {
+      for (const category of ["fluency", "grammar", "vocabulary", "pronunciation"] as const) {
         const topics = topicsForRole(role.id).filter((t) => t.category === category);
         const questions = topics.flatMap((t) => t.questions);
         expect(topics, role.id).toHaveLength(20);

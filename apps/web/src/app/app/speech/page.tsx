@@ -125,7 +125,7 @@ export default function SpeechAnalyzerPage() {
           : {
               ...(await speechApi.topic(pickedId)),
               roleId,
-              readAloud: !!roleId && shownTab === "pronunciation",
+              readAloud: pickedId.startsWith("role-") && shownTab === "pronunciation",
             };
       setActive(t);
       setPhase("topic");
