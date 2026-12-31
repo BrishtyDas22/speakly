@@ -498,7 +498,7 @@ function TopicPicker({
       {loading && !needsRole && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-40 rounded-2xl" />
+            <Skeleton key={i} className="h-56 rounded-2xl" />
           ))}
         </div>
       )}
@@ -514,20 +514,25 @@ function TopicPicker({
           <button
             key={t.id}
             onClick={() => onPick(t.id)}
-            className="group card animate-rise flex gap-4 p-4 text-left transition duration-300 hover:-translate-y-1 hover:border-brand-400 hover:bg-brand-50/60 hover:shadow-lift"
+            className="group card animate-rise @container p-4 text-left transition duration-300 hover:-translate-y-1 hover:border-brand-400 hover:bg-brand-50/60 hover:shadow-lift"
             style={{ animationDelay: `${Math.min(i, 12) * 45}ms` }}
           >
-            <TopicImage id={t.id} index={i} alt={t.topic} className="h-28 w-32 shrink-0 sm:w-36" />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <h3 className="text-[15px] font-semibold text-ink">{t.topic}</h3>
-              <p className="mt-1 line-clamp-3 text-[13px] leading-snug text-ink-soft">{t.description}</p>
-              <div className="mt-auto flex items-center justify-between pt-2">
-                <span className="text-[11px] text-ink-faint">
-                  {t.count} {roleId && t.category === "pronunciation" ? "sentences to read" : "questions"}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-600">
-                  Get started <LuArrowRight className="size-3.5 transition group-hover:translate-x-1" />
-                </span>
+            {/* Narrow card: picture on top. Wide card: picture beside the text. */}
+            <div className="flex h-full flex-col gap-3 @md:flex-row @md:gap-4">
+              <TopicImage id={t.id} index={i} alt={t.topic} className="h-28 w-full shrink-0 @md:w-36" />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <h3 className="text-[15px] leading-snug font-semibold text-ink">{t.topic}</h3>
+                <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-soft @md:line-clamp-3">
+                  {t.description}
+                </p>
+                <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+                  <span className="text-[11px] whitespace-nowrap text-ink-faint">
+                    {t.count} {roleId && t.category === "pronunciation" ? "sentences to read" : "questions"}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-brand-600">
+                    Get started <LuArrowRight className="size-3.5 transition group-hover:translate-x-1" />
+                  </span>
+                </div>
               </div>
             </div>
           </button>
