@@ -11,10 +11,25 @@ describe("job roles", () => {
     expect(ids.sort()).toEqual(JOB_ROLES.map((r) => r.id).sort());
   });
 
-  it("gives every role fluency and pronunciation topics", () => {
+  it("gives every role fluency, grammar and pronunciation topics", () => {
     for (const role of JOB_ROLES) {
       const categories = new Set(topicsForRole(role.id).map((t) => t.category));
-      expect([...categories].sort()).toEqual(["fluency", "pronunciation"]);
+      expect([...categories].sort()).toEqual(["fluency", "grammar", "pronunciation"]);
+    }
+  });
+
+  it("gives every role 20 grammar topics", () => {
+    for (const role of JOB_ROLES) {
+      expect(topicsForRole(role.id).filter((t) => t.category === "grammar")).toHaveLength(20);
+    }
+  });
+
+  it("asks no grammar question twice in one role group", () => {
+    for (const role of JOB_ROLES) {
+      const questions = topicsForRole(role.id)
+        .filter((t) => t.category === "grammar")
+        .flatMap((t) => t.questions);
+      expect(new Set(questions).size, role.id).toBe(questions.length);
     }
   });
 

@@ -1,8 +1,11 @@
 /*
  * Speech Analyzer topics for job roles ("My role"). Global topics stay in content.ts.
- * Fluency topics are open questions. Pronunciation topics are sentences to read aloud.
+ * Fluency and grammar topics are open questions. Pronunciation topics are sentences to read aloud.
+ * Grammar questions are in role-grammar-content.ts.
  */
 import { jobRole, type RoleGroup } from "../job-roles";
+import { SPEECH_TOPICS } from "./content";
+import { GRAMMAR_POINTS, ROLE_GRAMMAR_QUESTIONS } from "./role-grammar-content";
 
 export interface RoleTopic {
   id: string;
@@ -10,10 +13,10 @@ export interface RoleTopic {
   description: string;
   /** keywords for the placeholder photo */
   image: string;
-  category: "fluency" | "pronunciation";
+  category: "fluency" | "grammar" | "pronunciation";
   /** "all": every role sees it. */
   group: RoleGroup | "all";
-  /** Fluency: the questions. Pronunciation: the sentences to read aloud. */
+  /** Fluency and grammar: the questions. Pronunciation: the sentences to read aloud. */
   questions: string[];
 }
 
@@ -35,7 +38,7 @@ const readAloud = (
   questions: string[],
 ): RoleTopic => ({ id: `role-${id}`, topic, description, image, category: "pronunciation", group, questions });
 
-export const ROLE_TOPICS: RoleTopic[] = [
+const SPOKEN_TOPICS: RoleTopic[] = [
   // Everyone
   fluency("all", "introduction", "Introducing yourself at work", "Say who you are and what you do.", "office,hello", [
     "Introduce yourself to a new colleague and describe what you do.",
@@ -180,9 +183,27 @@ export const ROLE_TOPICS: RoleTopic[] = [
   ]),
 ];
 
+const GRAMMAR_TOPICS: RoleTopic[] = Object.entries(ROLE_GRAMMAR_QUESTIONS).flatMap(([group, questions]) =>
+  GRAMMAR_POINTS.map(([id, topic, description, image], i) => ({
+    id: `role-grammar-${group}-${id}`,
+    topic,
+    description,
+    image,
+    category: "grammar" as const,
+    group: group as RoleGroup,
+    questions: questions[i],
+  })),
+);
+
+export const ROLE_TOPICS: RoleTopic[] = [...SPOKEN_TOPICS, ...GRAMMAR_TOPICS];
+
 /** The topics one role sees: the ones for everyone and the ones of its group. */
 export function topicsForRole(roleId: string): RoleTopic[] {
   const group = jobRole(roleId)?.group;
   // The role's own topics first.
-  return [...ROLE_TOPICS.filter((t) => t.group === group), ...ROLE_TOPICS.filter((t) => t.group === "all")];
+  // A role without a group has no work of its own to ask about, so it practises the global grammar topics.
+  const general: RoleTopic[] = group
+    ? []
+    : SPEECH_TOPICS.filter((t) => t.category === "grammar").map((t) => ({ ...t, category: "grammar", group: "all" }));
+  return [...ROLE_TOPICS.filter((t) => t.group === group), ...ROLE_TOPICS.filter((t) => t.group === "all"), ...general];
 }

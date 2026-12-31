@@ -6,6 +6,9 @@ faster-whisper==1.2.1
 av==18.1.1
 torch==2.16.0
 transformers==5.27.1
+# the grammar model's tokenizer
+sentencepiece==0.2.3
+protobuf==7.37.0
 phonemizer==3.3.0
 # Role Play engine: calls the Gemini / Groq HTTP APIs, reads .env
 httpx==0.28.1

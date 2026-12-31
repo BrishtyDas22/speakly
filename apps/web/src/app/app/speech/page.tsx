@@ -54,8 +54,10 @@ function readWorld(): World | null {
   const saved = window.localStorage.getItem(WORLD_KEY);
   return saved === "role" || saved === "global" ? saved : null;
 }
-/** Only these tabs have feedback that can be judged against a role. */
-const ROLE_TABS: SpeechCategory[] = ["fluency", "pronunciation"];
+/** The tabs that have topics for job roles. */
+const ROLE_TABS: SpeechCategory[] = ["fluency", "grammar", "pronunciation"];
+/** Practice on these tabs is one take. */
+const ONE_TAKE_TABS: SpeechCategory[] = ["fluency", "pronunciation"];
 
 type Phase = "pick" | "loading" | "topic" | "analyzing" | "failed" | "loadError";
 
@@ -266,7 +268,7 @@ export default function SpeechAnalyzerPage() {
         <SessionRecorder
           value={recording}
           // Fluency and pronunciation practice is one take.
-          canRerecord={fromCourse || !ROLE_TABS.includes(shownTab) || nothingHeard}
+          canRerecord={fromCourse || !ONE_TAKE_TABS.includes(shownTab) || nothingHeard}
           onChange={(r) => {
             changeRecording(r);
             // A new recording: the old failure no longer applies.

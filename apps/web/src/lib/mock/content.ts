@@ -57,8 +57,7 @@ export const SPEECH_CATEGORIES: SpeechCategoryInfo[] = [
 ];
 
 export const SPEECH_TOPICS: SpeechTopic[] = [
-  // GRAMMAR (12 broad topics)
-  // GRAMMAR (12 broad topics)
+  // GRAMMAR
   {
     id: "grammar-tenses",
     topic: "Tenses",
@@ -1024,6 +1023,135 @@ export const SPEECH_TOPICS: SpeechTopic[] = [
       "The children love chips, cheese sandwiches and fresh sweets from the shop.",
       "First I show each piece, then she watches a short match and tries it herself.",
     ],
+  },
+  // More grammar topics. Kept at the end, so the positions of the topics already seeded do not move.
+  {
+    id: "grammar-there-is",
+    topic: "There is and there are",
+    description: "Say what exists and where it is.",
+    image: "room,window",
+    category: "grammar",
+    questions: [
+      "Describe your room: what there is on the walls, on the table and near the window.",
+      "Explain what there is to see and do in your area.",
+      "Talk about the problems there are on your way to work or school.",
+    ],
+    answers: [
+      "There is a clock on the wall and there are books on the table.",
+      "There are two parks near my home.",
+      "There is a lot of traffic.",
+    ],
+  },
+  {
+    id: "grammar-instructions",
+    topic: "Instructions",
+    description: "Tell someone what to do, step by step.",
+    image: "recipe,list",
+    category: "grammar",
+    questions: [
+      "Tell a visitor how to get from the nearest bus stop to your home.",
+      "Explain to a child how to make a cup of tea.",
+      "Give a friend advice on preparing for an exam, step by step.",
+    ],
+    answers: ["Walk straight and turn left.", "Boil the water first, then add the tea.", "Make a plan and sleep well."],
+  },
+  {
+    id: "grammar-negatives",
+    topic: "Negative sentences",
+    description: "Say no, not, never and nothing correctly.",
+    image: "stop,barrier",
+    category: "grammar",
+    questions: [
+      "Talk about foods you never eat and things you do not like doing.",
+      "Describe a day when nothing went as you had planned.",
+      "Explain what you cannot do yet but hope to learn.",
+    ],
+    answers: [
+      "I never eat fish and I don't like waiting.",
+      "Nothing worked and nobody answered.",
+      "I can't drive yet.",
+    ],
+  },
+  {
+    id: "grammar-plurals",
+    topic: "Plurals and countable nouns",
+    description: "Count things correctly: many, much, a few, a little.",
+    image: "boxes,market",
+    category: "grammar",
+    questions: [
+      "Describe what you have in your room and how many of each thing there are.",
+      "Explain what you need to buy to cook a meal for ten people.",
+      "Talk about the information and advice you needed before a big decision.",
+    ],
+    answers: [
+      "I have two chairs and many books.",
+      "We need a lot of rice and ten eggs.",
+      "I asked for some advice and collected information.",
+    ],
+  },
+  {
+    id: "grammar-pronouns",
+    topic: "Pronouns",
+    description: "Use he, she, they, his, hers and myself without confusion.",
+    image: "friends,group",
+    category: "grammar",
+    questions: [
+      "Describe two of your friends and compare their habits with yours.",
+      "Tell a story about something you and your family did by yourselves.",
+      "Explain whose turn it usually is to do each job at your home.",
+    ],
+    answers: [
+      "He likes his phone and she likes hers.",
+      "We painted the house ourselves.",
+      "Cooking is mine and cleaning is theirs.",
+    ],
+  },
+  {
+    id: "grammar-adjectives",
+    topic: "Adjectives and adverbs",
+    description: "Say how things are and how things are done.",
+    image: "palette,brush",
+    category: "grammar",
+    questions: [
+      "Describe a person you admire and the way they speak and work.",
+      "Explain how someone drives, cooks or plays when they do it very well.",
+      "Talk about a film that was boring and how you felt while watching it.",
+    ],
+    answers: [
+      "She is calm and speaks clearly.",
+      "He drives carefully and cooks really well.",
+      "The film was boring and I felt bored.",
+    ],
+  },
+  {
+    id: "grammar-linking",
+    topic: "Linking words",
+    description: "Join ideas with because, although, so, however and while.",
+    image: "bridge,river",
+    category: "grammar",
+    questions: [
+      "Explain the good and bad sides of living alone.",
+      "Describe a time when you did something although it was difficult.",
+      "Talk about why you chose your studies or your job and what came of it.",
+    ],
+    answers: [
+      "It is quiet. However, it can be lonely.",
+      "Although I was tired, I finished it.",
+      "I chose it because I like it, so I am happy.",
+    ],
+  },
+  {
+    id: "grammar-wishes",
+    topic: "Wishes and regrets",
+    description: "Say what you wish were different and what you should have done.",
+    image: "star,sky",
+    category: "grammar",
+    questions: [
+      "Talk about three things you wish were different in your daily life.",
+      "Describe something you regret and what you should have done.",
+      "Explain what you would do if you had one extra free day every week.",
+    ],
+    answers: ["I wish I had more time.", "I should have studied harder.", "If I had a free day, I would travel."],
   },
 ];
 

@@ -51,6 +51,16 @@ export class SpeechAnalyzerController {
     return this.service.analyze(audio);
   }
 
+  /** What was said, mistakes included, and each grammar mistake in it. Nothing is saved. */
+  @Post("grammar")
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: MAX_AUDIO_BYTES, files: 1 } }))
+  grammar(@UploadedFile() audio?: UploadedAudio) {
+    if (!audio) throw bad("NO_AUDIO", "No audio was sent.");
+    if (!AUDIO_TYPE.test(audio.mimetype)) throw bad("BAD_AUDIO", "The file is not an audio recording.");
+    return this.service.grammar(audio);
+  }
+
   @Post("pronunciation")
   @HttpCode(200)
   @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: MAX_AUDIO_BYTES, files: 1 } }))
