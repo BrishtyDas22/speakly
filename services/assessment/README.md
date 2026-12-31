@@ -39,6 +39,18 @@ The trained models are checked before loading: each file's SHA-256 must match `s
 refused. This covers the pronunciation (`.joblib`), politeness and voice tone models; the last two are loaded only as
 `safetensors`. After retraining, replace those lines with the new hashes and commit them.
 
+## Docker
+
+The service is off in Docker by default. To run it, from the repo root:
+
+1. Unzip `trained-models.zip` inside `services/assessment`.
+2. Download the public models (about 3 GB):
+   `docker compose --profile assessment run --rm assessment python -m tools.download_models`
+3. Start everything: `docker compose --profile assessment up -d --build`
+
+On Linux, `services/assessment/outputs` must be writable by user id 1000. The first assessment and the other
+features that use `ASSESSMENT_URL` reach it at `127.0.0.1:8770`, so leave that setting unset.
+
 ## Who trains the models
 
 The trained models are trained by `py-cxcer`. The zip (`trained-models.zip`) is currently kept on their laptop:
