@@ -31,6 +31,8 @@ services:
   ai:
     build: ./services/ai
     container_name: speakly-ai
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # to reach a program on the server PC itself
     restart: unless-stopped
     ports:
       - "127.0.0.1:${AI_PORT:-8000}:8000"
@@ -41,6 +43,15 @@ services:
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
       LANGUAGETOOL_URL: http://languagetool:8010 # grammar check; start it with --profile languagetool
       PRONUNCIATION_ENABLED: "true" # loads the model at startup
+      APP_ENV: ${APP_ENV:-development}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LLM_PROVIDER_ORDER: ${LLM_PROVIDER_ORDER:-gemini,groq}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-8}
+      FREELLM_ENVS: ${FREELLM_ENVS:-development}
+      FREELLM_API_KEY: ${FREELLM_API_KEY:-}
+      FREELLM_BASE_URL: ${FREELLM_BASE_URL:-}
+      FREELLM_MODEL: ${FREELLM_MODEL:-}
     volumes:
       - ai_models:/models
     healthcheck:
@@ -79,6 +90,8 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: speakly-api
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # to reach a program on the server PC itself
     restart: unless-stopped
     ports:
       - "127.0.0.1:${API_PORT:-4000}:4000"
@@ -94,6 +107,13 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-3000}}
       EMAIL_API_KEY: ${EMAIL_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # Course AI. FreeLLMAPI is for a test server only: docs/llm-gateway.md.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_PROVIDER_ORDER: ${LLM_PROVIDER_ORDER:-gemini}
+      FREELLM_ENVS: ${FREELLM_ENVS:-development}
+      FREELLM_API_KEY: ${FREELLM_API_KEY:-}
+      FREELLM_BASE_URL: ${FREELLM_BASE_URL:-}
+      FREELLM_MODEL: ${FREELLM_MODEL:-}
       TRUST_PROXY_HOPS: 1
       AI_SERVICE_URL: http://ai:8000
       FASTAPI_URL: http://ai:8000
