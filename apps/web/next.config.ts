@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
       { source: "/api/auth/:path*", destination: `${auth}/auth/:path*` },
       // Speech Analyzer: analysis, coaching, saved reports and sessions.
       { source: "/api/speech/:path*", destination: `${auth}/speech/:path*` },
+      // First assessment (login needed).
+      { source: "/api/assessment/:path*", destination: `${auth}/assessment/:path*` },
       // Courses: admin routes and the learner's own routes (both need a login).
       { source: "/api/admin/courses/:path*", destination: `${auth}/admin/courses/:path*` },
       { source: "/api/users/:userId/courses/:path*", destination: `${auth}/users/:userId/courses/:path*` },

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "./api";
+import { LATER_KEY } from "./first-assessment-api";
 import { adoptUser } from "./mock/db";
 import type { User } from "./types";
 
@@ -74,6 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
   const logout = useCallback(async () => {
     await api("/auth/logout", { method: "POST" });
+    sessionStorage.removeItem(LATER_KEY); // the next login is asked for the first assessment again
     setUser(null);
   }, []);
 

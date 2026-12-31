@@ -1,7 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { LuBookOpen, LuLayoutDashboard, LuMessagesSquare, LuMic, LuUser } from "react-icons/lu";
 import { AppShell, type NavItem } from "@/components/app-shell";
+import { ASSESSMENT_PATH, AssessmentGate } from "@/components/assessment-gate";
 import { RoleGuard } from "@/components/role-guard";
 
 const NAV: NavItem[] = [
@@ -13,11 +15,19 @@ const NAV: NavItem[] = [
 ];
 
 export default function UserLayout({ children }: { children: React.ReactNode }) {
+  // The first assessment is shown without the menu, so there is nowhere else to go.
+  const assessing = usePathname() === ASSESSMENT_PATH;
   return (
     <RoleGuard role="user">
-      <AppShell nav={NAV} area="user">
-        {children}
-      </AppShell>
+      <AssessmentGate>
+        {assessing ? (
+          children
+        ) : (
+          <AppShell nav={NAV} area="user">
+            {children}
+          </AppShell>
+        )}
+      </AssessmentGate>
     </RoleGuard>
   );
 }
