@@ -85,7 +85,7 @@ Settings for `docker compose`, in the server's `.env` (never commit it):
 ```
 APP_ENV=staging
 FREELLM_ENVS=development,staging
-LLM_PROVIDER_ORDER=gemini,freellm
+LLM_PROVIDER_ORDER=gemini,groq,freellm
 FREELLM_API_KEY=...
 FREELLM_BASE_URL=http://host.docker.internal:31415/v1
 LLM_TIMEOUT_SECONDS=15
