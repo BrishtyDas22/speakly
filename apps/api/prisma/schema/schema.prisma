@@ -100,6 +100,7 @@ model User {
   courseAssignments CourseUserAssignment[]
   coursesCreated    Course[]               @relation("CourseCreatedBy")
   videoProgress     LessonVideoProgress[]
+  firstAssessment   FirstAssessment?
   authSessions      AuthSession[]
   authAccounts      AuthAccount[]
 
@@ -701,4 +702,19 @@ model RoleplayTopicHistory {
 
   @@index([userId, cycle])
   @@index([topicId])
+}
+
+/// The assessment every new learner takes once. The audio is never stored.
+model FirstAssessment {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  /// One entry per question: the analysed answer, or null
+  answers     Json
+  /// Level, scores and reasons, filled when completedAt is set
+  result      Json?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
