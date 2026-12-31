@@ -16,6 +16,12 @@ FILLER_PROMPT = (
 
 FILLER_HOTWORDS = "umm uh er hmm"
 
+# For the grammar check: text with mistakes in it, so Whisper writes the learner's mistakes instead of fixing them.
+LEARNER_PROMPT = (
+    "Umm, so, uh, yesterday she walk to market and buy two apple. He have many informations. "
+    "They was, er, waiting since two hour. I am interested for this, and, uh, he can sings."
+)
+
 
 @dataclass
 class Word:
@@ -48,18 +54,18 @@ def _supports_hotwords(model: WhisperModel) -> bool:
     return "hotwords" in signature(model.transcribe).parameters
 
 
-def transcribe(wav: Path, vad_filter: bool = False) -> Transcript:
+def transcribe(wav: Path, vad_filter: bool = False, keep_mistakes: bool = False) -> Transcript:
     """Return the text, word timestamps and length of an English recording."""
     model = get_model()
     options: dict = {
         "language": "en",
         "beam_size": 5,
         "word_timestamps": True,
-        "initial_prompt": FILLER_PROMPT,
+        "initial_prompt": LEARNER_PROMPT if keep_mistakes else FILLER_PROMPT,
         "condition_on_previous_text": False,
         "vad_filter": vad_filter,
     }
-    if _supports_hotwords(model):
+    if not keep_mistakes and _supports_hotwords(model):
         options["hotwords"] = FILLER_HOTWORDS
 
     segments, info = model.transcribe(str(wav), **options)

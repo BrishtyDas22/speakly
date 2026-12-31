@@ -30,6 +30,7 @@ import { AudioPlayer, type AudioPlayerHandle } from "./audio-player";
 import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
 import { ScoreBar } from "./score-bar";
+import { GrammarReport } from "./grammar-report";
 import { TimedTranscript } from "./timed-transcript";
 import { Button, Chip } from "./ui/primitives";
 import { XpCounter } from "./xp-counter";
@@ -162,7 +163,9 @@ export function FeedbackReport({
       )}
 
       {/* 5. Question-wise detail */}
-      {hasTranscript ? (
+      {report.grammar ? (
+        <GrammarReport grammar={report.grammar} audio={report.audio} practise={!readOnly} />
+      ) : hasTranscript ? (
         <TranscriptReport
           questions={report.questions}
           heading={readAloud ? "Sentences you read" : "Questions"}
@@ -229,6 +232,7 @@ export function FeedbackReport({
 
       {/* 6. Feedback (single recording) or tips (Role Play) */}
       {!hasTranscript &&
+        !report.grammar &&
         (report.fixes && report.feedback && report.feedback.length > 0 ? (
           <FeedbackSection points={report.feedback} />
         ) : (

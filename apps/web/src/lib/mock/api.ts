@@ -6,6 +6,7 @@
  *   - add `?mockError=1` to any URL to make every API call fail (tests error states)
  *   - "Reset demo data" in the sidebar footer restores the seed
  */
+import type { GrammarCheck } from "../grammar-check";
 import { ieltsToCefr, roundBand } from "../level";
 import type {
   Cefr,
@@ -256,6 +257,13 @@ type PronunciationReply = { transcript?: TranscriptData; pronunciation?: Report[
   unknown
 >;
 
+/** The grammar check of one recording: what was said, mistakes included, and each mistake. */
+export async function checkGrammarAudio(
+  recording: Recording,
+): Promise<{ transcript: TranscriptData; grammar: GrammarCheck }> {
+  return postAudio("/api/speech/grammar", recording);
+}
+
 export const speechApi = {
   /** Analyse a failed session again with the recording the API already has (no new upload). */
   retry: async (input: { sessionId: string; recording: Recording }) => keepRealReport(await retryToApi(input)),
@@ -307,7 +315,9 @@ export const speechApi = {
     readAloud?: boolean;
   }) => {
     // With NEXT_PUBLIC_SPEECH_API=real the session API analyses the topic and saves the report itself.
-    const speechTopicId = input.courseId ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
+    // Grammar has its own check, and role topics are not in the API.
+    const elsewhere = input.courseId || input.roleId || input.category === "grammar";
+    const speechTopicId = elsewhere ? undefined : SPEECH_TOPICS.find((t) => t.topic === input.topic)?.id;
     if (SPEECH_REAL && speechTopicId) {
       return keepRealReport(await submitToApi({ speechTopicId, recording: input.recording }));
     }
@@ -336,7 +346,8 @@ export const speechApi = {
       courseId: input.courseId,
       topicId: input.topicId,
       category: input.category,
-      roleTarget: roleTargetOf(input.roleId),
+      // A role target is about fluency and pronunciation, not grammar.
+      roleTarget: input.category === "grammar" ? undefined : roleTargetOf(input.roleId),
     };
 
     if (usePronunciation) {
@@ -365,6 +376,26 @@ export const speechApi = {
         feedback: null,
       };
       return keep(report);
+    }
+
+    if (input.category === "grammar") {
+      const { transcript, grammar } = await checkGrammarAudio(input.recording);
+      if (!transcript.words?.length) {
+        throw new Error("We couldn't hear any speech in your recording. Please try again.");
+      }
+      const duration = transcript.duration ?? input.recording.durationSec;
+      return keep({
+        ...base,
+        durationSec: duration,
+        audio: { url: input.recording.url, durationSec: duration },
+        level: null,
+        tips: [],
+        grammar,
+        toeflDetail: null,
+        cefrDetail: null,
+        fixes: null,
+        feedback: null,
+      });
     }
 
     const transcript = await transcribeRecording(input.recording);

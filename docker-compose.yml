@@ -39,6 +39,7 @@ services:
       AI_CORS_ORIGINS: ${AI_CORS_ORIGINS:-http://localhost:3000}
       LLM_BASE_URL: http://ollama:11434/v1
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LANGUAGETOOL_URL: http://languagetool:8010 # grammar check; start it with --profile languagetool
       PRONUNCIATION_ENABLED: "true" # loads the model at startup
     volumes:
       - ai_models:/models

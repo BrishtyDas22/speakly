@@ -23,7 +23,7 @@ export class SpeechAnalyzerService {
   private readonly log = new Logger("SpeechAnalyzerService");
 
   /** Sends the recording to the AI service and returns its JSON: { transcript, fluency }. */
-  async analyze(audio: UploadedAudio): Promise<unknown> {
+  async analyze(audio: UploadedAudio, path = "/speech/fluency"): Promise<unknown> {
     const baseUrl = (process.env.FASTAPI_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
     const timeoutMs = Number(process.env.FASTAPI_TIMEOUT_MS ?? 120_000);
 
@@ -36,7 +36,7 @@ export class SpeechAnalyzerService {
 
     let res: Response;
     try {
-      res = await fetch(`${baseUrl}/speech/fluency`, {
+      res = await fetch(`${baseUrl}${path}`, {
         method: "POST",
         body: form,
         signal: AbortSignal.timeout(timeoutMs),
@@ -56,6 +56,11 @@ export class SpeechAnalyzerService {
     if (res.status === 400 && typeof detail === "string") throw fail(HttpStatus.BAD_REQUEST, "BAD_AUDIO", detail);
     this.log.error(`AI service answered ${res.status}: ${JSON.stringify(body)}`);
     throw fail(HttpStatus.BAD_GATEWAY, "AI_FAILED", "The AI service could not analyse the recording.");
+  }
+
+  /** Sends the recording to the AI service's grammar check: { transcript, grammar }. */
+  grammar(audio: UploadedAudio): Promise<unknown> {
+    return this.analyze(audio, "/speech/grammar");
   }
 
   /** Sends the recording to the pronunciation AI service and returns its JSON. */

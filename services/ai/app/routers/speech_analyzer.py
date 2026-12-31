@@ -23,7 +23,9 @@ from app.core.fluency import (
 from app.core.fluency_band import fluency_band
 from app.core.fluency_evidence import build_details
 from app.core.fluency_feedback import build_feedback
+from app.core.grammar import GrammarUnavailable
 from app.core.transcribe import Transcript, transcribe
+from app.speech_analyzer.grammar_check import check_answer
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,26 @@ def transcribe_audio(file: UploadFile, vad_filter: bool = False) -> Transcript:
         except AudioConversionError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         return transcribe(wav, vad_filter=vad_filter)
+
+
+@router.post("/speech/grammar")
+def check_grammar_of_audio(file: UploadFile) -> dict:
+    """Return what was said, mistakes included, and each grammar mistake in it. Nothing is kept."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "upload"
+        with source.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        try:
+            wav = to_wav_16k_mono(source, Path(folder) / "audio.wav")
+        except AudioConversionError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        transcript = transcribe(wav, keep_mistakes=True)
+    try:
+        grammar = check_answer(transcript.text)
+    except GrammarUnavailable as error:
+        logger.exception("Grammar check is not available")
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return {"transcript": asdict(transcript), "grammar": grammar}
 
 
 @router.post("/speech/wav")
