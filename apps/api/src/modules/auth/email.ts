@@ -1,5 +1,6 @@
-// The app's emails, sent through Resend's web API.
+// The app's emails, sent through a Gmail account or through Resend's web API.
 import { Logger } from "@nestjs/common";
+import { createTransport } from "nodemailer";
 
 export interface Email {
   to: string;
@@ -12,14 +13,33 @@ export type SendEmail = (mail: Email) => Promise<unknown>;
 /** Injection token for the function that sends emails (tests pass their own). */
 export const SEND_EMAIL = "SEND_EMAIL";
 
-/** Without a key, development prints the email in the API terminal. Anywhere else that is an error. */
+const env = (name: string) => {
+  const v = process.env[name]?.trim();
+  return v?.startsWith("REPLACE_ME") ? "" : v;
+};
+
+/**
+ * Gmail if an account is set (no domain needed), else Resend. With neither, development prints the email in the
+ * API terminal. Anywhere else that is an error.
+ */
 export async function sendEmail(mail: Email) {
-  const [key, from] = [process.env.EMAIL_API_KEY, process.env.EMAIL_FROM].map((v) =>
-    v?.startsWith("REPLACE_ME") ? "" : v?.trim(),
-  );
+  const [user, pass] = [env("GMAIL_USER"), env("GMAIL_APP_PASSWORD")?.replace(/\s/g, "")]; // Google shows it in groups
+  if (user && pass) {
+    // The timeouts are short because signup waits for the welcome email.
+    const gmail = createTransport({
+      service: "gmail",
+      auth: { user, pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 10_000,
+    });
+    return void (await gmail.sendMail({ from: `Speakly <${user}>`, ...mail }));
+  }
+  const [key, from] = [env("EMAIL_API_KEY"), env("EMAIL_FROM")];
   if (!key || !from) {
-    if (process.env.APP_ENV !== "development") throw new Error("EMAIL_API_KEY and EMAIL_FROM are not set.");
-    new Logger("Email").log(`Not sent (no EMAIL_API_KEY)\nTo: ${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}`);
+    if (process.env.APP_ENV !== "development")
+      throw new Error("No email sender: set GMAIL_USER and GMAIL_APP_PASSWORD, or EMAIL_API_KEY and EMAIL_FROM.");
+    new Logger("Email").log(`Not sent (no email sender set)\nTo: ${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}`);
     return;
   }
   const res = await fetch("https://api.resend.com/emails", {

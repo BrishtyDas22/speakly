@@ -57,7 +57,7 @@ ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:reset-password   # also sign
 
 ## Environment
 
-`BETTER_AUTH_SECRET`, `MANAGER_EMAIL`, `APP_ENV`, `EMAIL_API_KEY`, `EMAIL_FROM`, `WEB_ORIGIN`, `TRUST_PROXY_HOPS`: see `.env.example`. The API does not start without `BETTER_AUTH_SECRET`, nor with a secret starting with `change-me` unless `APP_ENV=development`. Sessions last 7 days and are renewed while in use: the new cookie is passed on by `@RequireRole` and `GET /auth/me`.
+`BETTER_AUTH_SECRET`, `MANAGER_EMAIL`, `APP_ENV`, `EMAIL_API_KEY`, `EMAIL_FROM`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `WEB_ORIGIN`, `TRUST_PROXY_HOPS`, `TUNNEL_METRICS_URL`: see `.env.example`. The API does not start without `BETTER_AUTH_SECRET`, nor with a secret starting with `change-me` unless `APP_ENV=development`. Sessions last 7 days and are renewed while in use: the new cookie is passed on by `@RequireRole` and `GET /auth/me`.
 
 ## Tests
 

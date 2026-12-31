@@ -114,6 +114,11 @@ services:
       FREELLM_API_KEY: ${FREELLM_API_KEY:-}
       FREELLM_BASE_URL: ${FREELLM_BASE_URL:-}
       FREELLM_MODEL: ${FREELLM_MODEL:-}
+      # A Gmail account sends the emails instead of Resend when there is no domain.
+      GMAIL_USER: ${GMAIL_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      # http://cloudflared:2000 with the tunnel profile: the API then takes WEB_ORIGIN from the tunnel.
+      TUNNEL_METRICS_URL: ${TUNNEL_METRICS_URL:-}
       TRUST_PROXY_HOPS: 1
       AI_SERVICE_URL: http://ai:8000
       FASTAPI_URL: http://ai:8000
@@ -168,6 +173,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  # A free public https address without a domain: docker compose --profile tunnel up -d
+  # The address changes when this container restarts. It must not depend on web: the API waits for it.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    container_name: speakly-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "--url", "http://web:3000"]
 
 volumes:
   pgdata:
