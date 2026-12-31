@@ -39,7 +39,7 @@ Errors: `{ "error": { "code", "message", "field"? } }`.
 | 409    | `account_exists`, `invite_required`, `user_exists`, `wrong_status` (admin routes)  |
 | 429    | `too_many_attempts`                                                                |
 
-Rules: password 8 to 128 characters, name 1 to 120. Login: 5 tries per 15 minutes per email + IP together, 30 per IP, 20 per email (so a stranger cannot lock the real owner out). Signup: 5 per 15 minutes per email + IP, 30 per IP, 20 per email. Reset: 3 per hour per email, 10 per hour per IP. Reset links are stored hashed. Reset links last 1 hour, invitations 7 days, each works once. A reset ends all sessions.
+Rules: password 8 to 128 characters, name 1 to 120. Login: 5 tries per 15 minutes per email + IP together, 30 per IP, 20 per email. A refused try is not counted by the limits after the one that refused it, so one IP adds at most 5 to an email's 20 (four or more IPs can still use it up). Signup: 5 per 15 minutes per email + IP, 30 per IP, 20 per email. Reset: 3 per hour per email, 10 per hour per IP. Reset links are stored hashed. Reset links last 1 hour, invitations 7 days, each works once. A reset ends all sessions and cancels the other reset links.
 
 ## The client IP
 
@@ -50,7 +50,7 @@ The limits use the header `x-client-ip`. `requestHeaders()` always sets it from 
 ```bash
 pnpm --filter @speakly/api build
 MANAGER_EMAIL=... ADMIN_NAME=... ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:create
-ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:reset-password   # also signs the admin out everywhere
+ADMIN_PASSWORD=... pnpm --filter @speakly/api admin:reset-password   # also signs the admin out everywhere and cancels reset links
 ```
 
 `admin:create` refuses to run twice. Signup with `MANAGER_EMAIL` is always refused.

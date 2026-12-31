@@ -21,6 +21,7 @@ async function main(prisma: PrismaService): Promise<string | null> {
           data: { id: randomUUID(), userId: admin.id, providerId: "credential", accountId: admin.id, password: hash },
         }),
     prisma.authSession.deleteMany({ where: { userId: admin.id } }),
+    prisma.authVerification.deleteMany({ where: { value: admin.id } }), // reset links sent earlier
   ]);
   return null;
 }

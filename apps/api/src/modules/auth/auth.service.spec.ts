@@ -319,6 +319,22 @@ suite("auth", () => {
     await login(mail("target")); // the owner, from another IP, still gets in
   });
 
+  it("requests refused by the per-IP lock do not count against the email", async () => {
+    await newLearner("hammered");
+    const ip = from();
+    for (let i = 0; i < 5; i++)
+      await rejectsWith(
+        service.login({ email: mail("hammered"), password: "wrong-pass" }, ip, "user"),
+        "bad_credentials",
+      );
+    for (let i = 0; i < 20; i++)
+      await rejectsWith(
+        service.login({ email: mail("hammered"), password: "wrong-pass" }, ip, "user"),
+        "too_many_attempts",
+      );
+    await expect(login(mail("hammered"))).resolves.toBeDefined();
+  });
+
   it("blocks the 21st try on one email from many IPs", async () => {
     await newLearner("spread");
     for (let i = 0; i < 20; i++) await loginCode(mail("spread"), "wrong-password");
@@ -412,6 +428,14 @@ suite("auth", () => {
     await rejectsWith(service.checkReset(token), "link_invalid");
   });
 
+  it("reset link: a successful reset cancels the older links", async () => {
+    await newLearner("two-links");
+    const older = await resetToken(mail("two-links"));
+    const newer = await resetToken(mail("two-links"));
+    await service.resetPassword(newer, NEW_PASSWORD);
+    await rejectsWith(service.resetPassword(older, "another-password"), "link_invalid");
+  });
+
   it("reset link: expires after 1 hour, and made-up tokens are refused", async () => {
     const r = await newLearner("late");
     const token = await resetToken(mail("late"));
@@ -428,6 +452,13 @@ suite("auth", () => {
     const ip = from();
     for (let i = 0; i < 10; i++) await service.requestReset(mail(`reset-ip${i}`), ip);
     await rejectsWith(service.requestReset(mail("reset-ip10"), ip), "too_many_attempts");
+  });
+
+  it("a reset request refused by the per-IP lock does not count against the email", async () => {
+    const ip = from();
+    for (let i = 0; i < 10; i++) await service.requestReset(mail(`reset-burn${i}`), ip);
+    for (let i = 0; i < 3; i++) await rejectsWith(service.requestReset(mail("reset-victim"), ip), "too_many_attempts");
+    await expect(service.requestReset(mail("reset-victim"), from())).resolves.toBeUndefined();
   });
 
   it("reset link: the database holds a hash, not the token", async () => {

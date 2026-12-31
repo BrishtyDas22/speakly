@@ -10,7 +10,10 @@ export type Check = readonly [key: string, limit: number];
 export const purgeExpired = (prisma: PrismaService) =>
   prisma.authRateLimit.deleteMany({ where: { resetAt: { lt: new Date() } } });
 
-/** Count one attempt against every counter. False when any counter is over its limit. */
+/**
+ * Count one attempt against each counter in turn. False at the first one over its limit, and the rest are not
+ * counted: put the narrowest first, or a refused caller still uses up the wider ones (someone else's email).
+ */
 export async function allowAttempt(prisma: PrismaService, checks: Check[], minutes = 15): Promise<boolean> {
   let allowed = true;
   for (const [key, limit] of checks) {
@@ -21,7 +24,10 @@ export async function allowAttempt(prisma: PrismaService, checks: Check[], minut
         "count" = CASE WHEN r."resetAt" <= now() THEN 1 ELSE r."count" + 1 END,
         "resetAt" = CASE WHEN r."resetAt" <= now() THEN excluded."resetAt" ELSE r."resetAt" END
       RETURNING "count"`;
-    if (row.count > limit) allowed = false;
+    if (row.count > limit) {
+      allowed = false;
+      break;
+    }
   }
   if (Math.random() < 0.02) await purgeExpired(prisma); // shortcut: no schedule, one call in 50 cleans up, add a cron if the table gets large
   return allowed;

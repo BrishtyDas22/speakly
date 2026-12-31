@@ -24,6 +24,10 @@ export function createAuth(prisma: PrismaService, opts: { secret: string; webOri
       maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
+      // Better Auth deletes only the link that was used: cancel this user's other reset links too.
+      onPasswordReset: async ({ user }) => {
+        await prisma.authVerification.deleteMany({ where: { value: user.id } });
+      },
       // Our own page, not Better Auth's `url`, which needs the HTTP route we don't mount.
       // Not awaited: waiting would make the answer slower when the account exists.
       sendResetPassword: ({ user, token }) => {
