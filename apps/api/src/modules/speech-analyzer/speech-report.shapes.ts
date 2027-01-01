@@ -23,12 +23,21 @@ export interface NewReport {
   coaching: object | null;
   pronunciation: object | null;
   timedWords: object | null;
+  grammar: object | null;
+  vocabulary: object | null;
   roleTarget: object | null;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.trim() !== "" && v.length <= max;
 const objectOrNull = (v: unknown) => (isObject(v) ? v : null);
+
+/** A grammar or vocabulary result: the web reads its text, its word count and this list. */
+function checkOrNull(v: unknown, list: "sentences" | "items") {
+  return isObject(v) && typeof v.text === "string" && typeof v.wordCount === "number" && Array.isArray(v[list])
+    ? v
+    : null;
+}
 
 /** Only the four known fields, each of the right type. */
 function roleTargetOrNull(v: unknown) {
@@ -72,6 +81,8 @@ export function newReport(json: unknown): NewReport {
     coaching: objectOrNull(body.coaching),
     pronunciation: objectOrNull(body.pronunciation),
     timedWords: Array.isArray(timedWords) ? timedWords : null,
+    grammar: checkOrNull(body.grammar, "sentences"),
+    vocabulary: checkOrNull(body.vocabulary, "items"),
     roleTarget: roleTargetOrNull(body.roleTarget),
   };
 }
@@ -92,6 +103,8 @@ export interface ReportRow {
   coaching: unknown;
   pronunciation: unknown;
   timedWords: unknown;
+  grammar?: unknown;
+  vocabulary?: unknown;
   roleTarget?: unknown;
   questions: { position: number; question: string; answered: boolean }[];
 }
@@ -120,6 +133,8 @@ export function toWebReport(row: ReportRow) {
     coaching: row.coaching ?? undefined,
     pronunciation: row.pronunciation ?? null,
     timedWords: row.timedWords ?? null,
+    grammar: row.grammar ?? undefined,
+    vocabulary: row.vocabulary ?? undefined,
     roleTarget: row.roleTarget ?? undefined,
     audio: row.audioDurationSec
       ? {

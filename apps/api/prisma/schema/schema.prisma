@@ -394,6 +394,9 @@ model Report {
   feedback    Json? // FeedbackPoint[]
   /// Speech Analyzer: the transcript with the time of each word, TimedWord[]
   timedWords  Json?
+  /// Speech Analyzer: the grammar and vocabulary results, GrammarCheck and VocabularyCheck; the score is read from them
+  grammar     Json?
+  vocabulary  Json?
   /// Speech Analyzer: scores of the speech assessment service, { status, report? }; null when it is off
   assessment  Json?
   tips        String[]

@@ -80,4 +80,10 @@ describe("overall speech score", () => {
     expect(speechScores(three).overall).toBeNull();
     expect(reportScore(three[1])?.skill).toBe("pronunciation");
   });
+  it("keeps the other skills when one gets a new score", () => {
+    const pronunciation = report({ pronunciation: { score: 80 } as Report["pronunciation"] });
+    const scores = speechScores([report({ grammar: grammar(4) }), pronunciation, report({ grammar: grammar(0) })]);
+    expect(scores.latest).toEqual({ grammar: 70, pronunciation: 80 });
+    expect(scores.last).toBe(70);
+  });
 });

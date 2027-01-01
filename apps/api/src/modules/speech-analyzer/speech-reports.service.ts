@@ -23,7 +23,8 @@ export class SpeechReportsService {
     const report = newReport(json);
     const fileName = audio ? `${report.id}.${audio.mimetype.includes("mp4") ? "mp4" : "webm"}` : null;
     const jsonValue = (v: object | null) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
-    const { questions, fluency, coaching, pronunciation, timedWords, roleTarget, ...fields } = report;
+    const { questions, fluency, coaching, pronunciation, timedWords, grammar, vocabulary, roleTarget, ...fields } =
+      report;
 
     if (await this.prisma.report.findUnique({ where: { id: report.id }, select: { id: true } })) {
       throw badReport("This report is already saved.");
@@ -44,6 +45,8 @@ export class SpeechReportsService {
           coaching: jsonValue(coaching),
           pronunciation: jsonValue(pronunciation),
           timedWords: jsonValue(timedWords),
+          grammar: jsonValue(grammar),
+          vocabulary: jsonValue(vocabulary),
           roleTarget: jsonValue(roleTarget),
           questions: { create: questions },
         },

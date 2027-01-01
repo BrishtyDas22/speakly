@@ -155,11 +155,13 @@ export function reportScore(report: Report): (Scored & { skill: SpeechSkill }) |
 /** The latest score of each skill (reports oldest first). `overall` needs all four. */
 export function speechScores(reports: Report[]) {
   const latest: Partial<Record<SpeechSkill, number>> = {};
+  /** The score of the last activity that got one. */
+  let last: number | null = null;
   for (const report of reports) {
     const scored = reportScore(report);
-    if (scored) latest[scored.skill] = scored.score;
+    if (scored) latest[scored.skill] = last = scored.score;
   }
   const all = SPEECH_SKILLS.map((s) => latest[s]).filter((s) => s !== undefined);
   const overall = all.length === SPEECH_SKILLS.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : null;
-  return { latest, overall };
+  return { latest, last, overall };
 }

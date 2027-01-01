@@ -31,6 +31,7 @@ import { jobRole } from "@/lib/job-roles";
 import { courseApi, COURSES_API_REAL } from "@/lib/courses-api";
 import { speechApi } from "@/lib/mock/api";
 import { SPEECH_CATEGORIES } from "@/lib/mock/content";
+import { MIN_WORDS } from "@/lib/scoring";
 import { SpeechSessionFailed } from "@/lib/speech-api";
 import type { Recording, SpeechCategory } from "@/lib/types";
 
@@ -259,7 +260,9 @@ export default function SpeechAnalyzerPage() {
           <LuInfo className="mt-px size-3.5 shrink-0" />
           {active.readAloud
             ? "Read all the sentences in one recording, at your normal speed."
-            : "Answer all the questions in one recording, in order. About 10–20 seconds per question is enough."}
+            : shownTab === "pronunciation"
+              ? "Answer all the questions in one recording, in order. About 10–20 seconds per question is enough."
+              : `Answer all the questions in one recording, in order. Say at least ${MIN_WORDS} words (about 15 seconds per question) to get a score.`}
         </div>
       </section>
 

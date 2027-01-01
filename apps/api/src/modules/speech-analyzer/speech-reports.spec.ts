@@ -70,3 +70,11 @@ describe("SpeechReportsService.list", () => {
     expect(list.map((r) => r.id)).toEqual(["r_topic01"]);
   });
 });
+
+it("keeps a grammar or vocabulary result only when it has the fields the web reads", () => {
+  const body = { id: "r_abcd1", topic: "Topic", questions: [{ question: "Why?" }] };
+  const grammar = { text: "I goes.", wordCount: 2, sentences: [] };
+  const kept = newReport(JSON.stringify({ ...body, grammar, vocabulary: { text: "x" } }));
+  expect(kept.grammar).toEqual(grammar);
+  expect(kept.vocabulary).toBeNull();
+});
