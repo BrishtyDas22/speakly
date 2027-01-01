@@ -13,6 +13,7 @@ import {
 } from "react-icons/lu";
 import { RadarChart } from "@/components/charts";
 import { LevelBadge } from "@/components/level-badge";
+import { ScaleLine } from "@/components/score-card";
 import { ChatActivityRow } from "@/components/chat-activity-row";
 import { SessionRow } from "@/components/session-row";
 import { ButtonLink, ProgressBar, Words } from "@/components/ui/primitives";
@@ -21,6 +22,7 @@ import { XpCounter } from "@/components/xp-counter";
 import { useCurrentUser } from "@/lib/auth";
 import { useQuery } from "@/lib/hooks";
 import { cefrMeaning, nextLevelProgress, SKILL_LABELS, SKILL_ORDER } from "@/lib/level";
+import { SPEECH_SKILLS } from "@/lib/scoring";
 import { userApi } from "@/lib/mock/api";
 
 function greeting() {
@@ -165,6 +167,28 @@ export default function DashboardPage() {
           text="Practise a real-life conversation"
         />
         <QuickStart href="/app/courses" icon={LuBookOpen} title="My Courses" text="Lessons assigned by your admin" />
+      </section>
+
+      <section className="card p-5">
+        <h2 className="text-[15px] font-semibold">Speech Analyzer score</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {SPEECH_SKILLS.map((skill) => (
+            <div key={skill} className="rounded-xl border border-line p-3">
+              <p className="text-xs text-ink-faint">{SKILL_LABELS[skill]}</p>
+              <p className="text-lg font-semibold tabular-nums">{data.speech.latest[skill] ?? "—"}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3">
+          {data.speech.overall === null ? (
+            <p className="text-[13px] text-ink-soft">Get a score in all four to see your overall score.</p>
+          ) : (
+            <>
+              <p className="text-base font-semibold">Overall: {data.speech.overall}/100</p>
+              <ScaleLine score={data.speech.overall} />
+            </>
+          )}
+        </div>
       </section>
 
       {/* Recent activity + skill snapshot */}

@@ -8,7 +8,7 @@ export interface Recording {
 
 interface Heard {
   transcript: { text: string; duration: number; words: { word: string; start: number; end: number }[] };
-  fluency: { wpm: number; pauses: { total: number }; fillers: { total: number } };
+  fluency: { wpm: number; pauses: { long_total: number }; fillers: { total: number } };
 }
 
 interface Turn {
@@ -55,7 +55,7 @@ export class AssessmentSpeechClient {
       duration,
       speakingSeconds: Math.max(0.5, timed[words - 1].end - timed[0].start),
       wpm: Math.round(heard.fluency.wpm),
-      pauses: heard.fluency.pauses.total,
+      pauses: heard.fluency.pauses.long_total,
       fillers: heard.fluency.fillers.total,
       mistakes: changed.reduce((n, s) => n + s.edits.length, 0),
       corrections: changed.map((s) => ({ said: s.said, better: s.corrected })),

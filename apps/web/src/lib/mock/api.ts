@@ -32,6 +32,7 @@ import {
 } from "./content";
 import { ROLE_TOPICS, topicsForRole } from "./role-content";
 import { roleTargetOf } from "../job-roles";
+import { reportScore, scaleOf, speechScores } from "../scoring";
 import { saveReport, syncReports } from "../report-sync";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
@@ -139,6 +140,8 @@ function currentBand(userId: string) {
 export interface DashboardData {
   xp: number;
   latest: Report | null;
+  /** Latest score of each Speech Analyzer skill; `overall` needs all four. */
+  speech: ReturnType<typeof speechScores>;
   recent: Report[];
   /** Real Role Play sessions (only with NEXT_PUBLIC_ROLEPLAY_API=real); they open the Role Play tab. */
   recentChats: RoleplayChat[];
@@ -153,13 +156,14 @@ export const userApi = {
         // In real mode a Role Play report is never made up (see roleplayApi.end), and one made earlier is hidden here.
         const all = reportsOf(userId).filter((r) => !isMadeUpRoleplay(r));
         const recentChats = realChatsOf(userId).slice(0, 5);
-        const s = all.filter((r) => r.ielts !== null);
+        const s = all.filter((r) => r.level !== null);
         const open = getDb()
           .chats.filter((c) => c.userId === userId && c.answeredCount < c.questions.length)
           .sort((a, b) => Number(a.ended) - Number(b.ended) || b.createdAt.localeCompare(a.createdAt));
         return {
           xp: xpOf(userId),
           latest: s[s.length - 1] ?? null,
+          speech: speechScores(all),
           recent: [...all].reverse().slice(0, 5),
           recentChats,
           incompleteChat: open[0] ?? null,
@@ -375,7 +379,7 @@ export const speechApi = {
         ...base,
         durationSec: duration,
         audio: { url: input.recording.url, durationSec: duration },
-        level: (r.cefr ?? r.band ?? null) as Cefr | null,
+        level: null,
         tips: r.tips ?? [],
         pronunciation: result,
         timedWords: words,
@@ -384,7 +388,7 @@ export const speechApi = {
         fixes: null,
         feedback: null,
       };
-      return keep(report);
+      return keep(withLevel(report));
     }
 
     if (input.category === "grammar") {
@@ -393,18 +397,20 @@ export const speechApi = {
         throw new Error("We couldn't hear any speech in your recording. Please try again.");
       }
       const duration = transcript.duration ?? input.recording.durationSec;
-      return keep({
-        ...base,
-        durationSec: duration,
-        audio: { url: input.recording.url, durationSec: duration },
-        level: null,
-        tips: [],
-        grammar,
-        toeflDetail: null,
-        cefrDetail: null,
-        fixes: null,
-        feedback: null,
-      });
+      return keep(
+        withLevel({
+          ...base,
+          durationSec: duration,
+          audio: { url: input.recording.url, durationSec: duration },
+          level: null,
+          tips: [],
+          grammar,
+          toeflDetail: null,
+          cefrDetail: null,
+          fixes: null,
+          feedback: null,
+        }),
+      );
     }
 
     if (input.category === "vocabulary") {
@@ -413,18 +419,20 @@ export const speechApi = {
         throw new Error("We couldn't hear any speech in your recording. Please try again.");
       }
       const duration = transcript.duration ?? input.recording.durationSec;
-      return keep({
-        ...base,
-        durationSec: duration,
-        audio: { url: input.recording.url, durationSec: duration },
-        level: null,
-        tips: [],
-        vocabulary,
-        toeflDetail: null,
-        cefrDetail: null,
-        fixes: null,
-        feedback: null,
-      });
+      return keep(
+        withLevel({
+          ...base,
+          durationSec: duration,
+          audio: { url: input.recording.url, durationSec: duration },
+          level: null,
+          tips: [],
+          vocabulary,
+          toeflDetail: null,
+          cefrDetail: null,
+          fixes: null,
+          feedback: null,
+        }),
+      );
     }
 
     const transcript = await transcribeRecording(input.recording);
@@ -441,9 +449,15 @@ export const speechApi = {
       fixes: null,
       feedback: null,
     };
-    return keep(report);
+    return keep(withLevel(report));
   },
 };
+
+/** The level of a real report comes from its score, on the one scale. */
+function withLevel(report: Report): Report {
+  const scored = reportScore(report);
+  return { ...report, level: scored ? scaleOf(scored.score).cefr : null };
+}
 
 /** Saves a new report to the database and keeps a copy in the browser. */
 async function keep(report: Report): Promise<Report> {

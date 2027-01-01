@@ -2,7 +2,7 @@ import type { AssessmentTurn } from "./assessment/assessment.types";
 import { wordCount } from "./flow";
 
 /** Points lost for each mistake per 100 words. */
-const POINTS_PER_MISTAKE = 5;
+const POINTS_PER_MISTAKE = 10;
 /** Below this relevance an answer earns only part of its grammar marks, down to none when fully off topic. */
 const ON_TOPIC = 50;
 /** An answer shorter than this earns only part of its grammar marks: there was little to get wrong. */

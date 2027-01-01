@@ -32,7 +32,7 @@ describe("first assessment scoring", () => {
   });
 
   it("maps the overall score to a level", () => {
-    expect([levelOf(29), levelOf(30), levelOf(50), levelOf(68), levelOf(82)]).toEqual(["A1", "A2", "B1", "B2", "B2+"]);
+    expect([29, 30, 45, 60, 75, 90].map(levelOf)).toEqual(["A1", "A2", "B1", "B2", "C1", "C2"]);
   });
 
   it("rates rarer words higher and ignores words it does not know", () => {

@@ -136,7 +136,6 @@ export function PronunciationCard({
   audioUrl?: string | null;
   practise?: boolean;
 }) {
-  const cefr = result.cefr ?? result.band ?? null;
   const words = result.words ?? [];
   const [selected, setSelected] = useState<number | null>(null);
   const chosen = selected === null ? undefined : words[selected];
@@ -157,7 +156,6 @@ export function PronunciationCard({
           <p className="text-xs text-ink-faint">Estimate, not an official score</p>
           <div className="mt-1">
             <p className="text-3xl font-bold text-brand-600">{result.score}%</p>
-            {cefr && <p className="text-sm text-ink-faint">CEFR: {cefr}</p>}
           </div>
         </div>
         {result.summary && <p className="max-w-md text-sm text-ink-soft">{result.summary}</p>}

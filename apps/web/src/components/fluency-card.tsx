@@ -11,11 +11,9 @@ import {
   LuTarget,
   LuTimer,
 } from "react-icons/lu";
-import type { Cefr, FluencyCoaching, FluencyDetails, FluencyMeasures } from "@/lib/types";
+import type { FluencyCoaching, FluencyDetails, FluencyMeasures } from "@/lib/types";
 import { diffWords } from "@/lib/word-diff";
-import { LevelBadge } from "./level-badge";
 import { MarkedWords } from "./marked-words";
-import { ScoreRing } from "./score-bar";
 
 /** Seconds -> m:ss, e.g. 56 -> "0:56", 67 -> "1:07". */
 function formatTime(seconds: number): string {
@@ -23,10 +21,6 @@ function formatTime(seconds: number): string {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-function formatBand(value: number): string {
-  return value.toFixed(1);
 }
 
 export function FluencyCard({
@@ -39,17 +33,12 @@ export function FluencyCard({
   coachStatus?: React.ReactNode;
 }) {
   const details = fluency.details;
-  const band = fluency.band;
   const feedback = fluency.feedback;
-  const tooShort = band.too_short;
 
-  // CEFR and range come from the server. Old reports without feedback fall back to band +/- 0.5.
-  const cefr = feedback?.cefr ?? null;
-  const range: [number, number] | null = feedback?.band_range
-    ? feedback.band_range
-    : tooShort
-      ? null
-      : [Math.max(0, band.band - 0.5), Math.min(9, band.band + 0.5)];
+  const tooShort = fluency.band.too_short;
+
+  // The server's summary starts with its own level; the score card above gives the only level.
+  const summary = feedback?.summary?.replace(/^Your fluency(?: band)? is around (?:[A-C][12]|\d\.\d)\.\s*/, "");
 
   const strengths = feedback?.strengths ?? [];
   const weaknesses = feedback?.weaknesses ?? [];
@@ -95,32 +84,14 @@ export function FluencyCard({
   return (
     <div className="card animate-rise overflow-hidden">
       <header className="flex flex-col items-start gap-5 border-b border-line bg-brand-50 p-6 sm:flex-row sm:items-center">
-        {!tooShort && (
-          <ScoreRing
-            value={band.band}
-            max={9}
-            size={96}
-            stroke={8}
-            label={<span className="text-2xl text-brand-700">{formatBand(band.band)}</span>}
-          />
-        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-semibold">Fluency level (CEFR-aligned)</h2>
-            {!tooShort && cefr && <LevelBadge level={cefr as Cefr} size="sm" />}
+            <h2 className="text-[15px] font-semibold">How you spoke</h2>
           </div>
-          {tooShort ? (
-            <p className="mt-1 text-xs text-sun-700">Your answer is too short to score. Say at least 30 words.</p>
-          ) : (
-            <>
-              {range && (
-                <p className="text-xs text-ink-faint">
-                  Band {formatBand(range[0])}-{formatBand(range[1])}
-                </p>
-              )}
-              {feedback?.summary && <p className="mt-2 max-w-xl text-sm text-ink-soft">{feedback.summary}</p>}
-            </>
+          {tooShort && (
+            <p className="mt-1 text-xs text-sun-700">Your answer is too short for coaching. Say at least 30 words.</p>
           )}
+          {summary && <p className="mt-2 max-w-xl text-sm text-ink-soft">{summary}</p>}
         </div>
       </header>
 
