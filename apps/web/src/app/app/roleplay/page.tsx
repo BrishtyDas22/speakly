@@ -745,11 +745,11 @@ function StartScreen({
     }
   };
 
-  /** Create my own: the topic is spoken, never typed. */
+  /** Create my own: a spoken topic fills the text box (it can also be typed). */
   const sayTopic = (rec: Recording) => {
     const said = rec.transcript?.trim() ?? "";
     if (!said) {
-      setError("I couldn't hear that. Please tap the mic and say it again.");
+      setError("I couldn't hear that. Please say it again, or type it in the box.");
       return;
     }
     setError(null);
@@ -857,27 +857,25 @@ function StartScreen({
             </span>
             <div>
               <h3 className="font-display text-base font-semibold">Create my own</h3>
-              <p className="text-[13px] text-ink-soft">Say the situation you want to practise</p>
+              <p className="text-[13px] text-ink-soft">Type or say the situation you want to practise</p>
             </div>
           </div>
-          {/* Spoken, not typed: the browser's live transcript becomes the topic. */}
-          <div className="min-h-[5.5rem] rounded-xl border border-ink/10 bg-canvas/50 p-3.5 text-sm">
-            {text ? (
-              <>
-                <span className="block text-xs font-semibold text-ink-faint">You said</span>
-                <span className="mt-1 block">{text}</span>
-              </>
-            ) : (
-              <span className="text-ink-faint">e.g. &ldquo;Job interview for a software engineer&rdquo;</span>
-            )}
-          </div>
+          {/* Typed or spoken: what the mic hears fills the box, and it can still be edited. */}
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            aria-label="The situation you want to practise"
+            placeholder="e.g. Job interview for a software engineer"
+            className="w-full resize-none rounded-xl border border-ink/10 bg-canvas/50 p-3.5 text-sm placeholder:text-ink-faint focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100 focus:outline-none"
+          />
           <div className="mt-4">
             <RecorderBar
               disabled={busy !== null}
               onSend={sayTopic}
               voicePhase="idle"
               startSignal={0}
-              idleLabel={text ? "Tap the mic to say it again" : "Tap the mic and say the situation"}
+              idleLabel={text ? "Tap the mic to say it again" : "Type it above, or tap the mic and say it"}
               typingHelper={false}
             />
           </div>
