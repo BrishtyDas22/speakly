@@ -61,7 +61,7 @@ export function FeedbackReport({
   const readAloud = report.category === "pronunciation" && !!report.roleTarget;
   const hasScores = report.ielts !== null && report.criteria && report.skills;
   const isRolePlay = report.type === "roleplay";
-  const scored = report.type === "speech" ? reportScore(report) : null;
+  const scored = report.type === "roleplay" ? null : reportScore(report);
   /** Real transcript: the report shows only what we actually know. */
   const hasTranscript = !!report.timedWords && report.timedWords.length > 0;
 

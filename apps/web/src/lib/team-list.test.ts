@@ -1,5 +1,6 @@
 // Team figures, search and sort (SRS FR-8.2..8.6, DD-8..DD-11, TS-29, TS-30).
 import { describe, expect, it } from "vitest";
+import { ieltsToCefr } from "./level";
 import { searchAndSortTeams, teamCards } from "./team-list";
 import type { UserListRow, UserStatus } from "./user-list";
 
@@ -11,26 +12,27 @@ const member = (teamId: string, status: UserStatus, ielts: number | null, xp: nu
   avatarColor: "#000",
   status,
   team: { id: teamId, name: teamId },
-  level: ielts === null ? null : { cefr: "B1", ielts },
-  improvement: null,
+  previousLevel: null,
+  level: ielts === null ? null : ieltsToCefr(ielts),
+  joinedAt: "2026-01-01T00:00:00.000Z",
   activities: 0,
   xp,
   lastActive: null,
 });
 
 describe("teamCards", () => {
-  it("counts Active members only, leaves unscored ones out of the average and rounds to 0.5", () => {
+  it("counts Active members only, leaves unscored ones out of the average level", () => {
     const [t] = teamCards(
       [team("a")],
       [
         member("a", "active", 6, 10),
-        member("a", "active", 6.5, 20), // mean 6.25 rounds up
+        member("a", "active", 6.5, 20), // both B2
         member("a", "active", null, 5), // not counted as 5.0
         member("a", "deactivated", 9, 999),
         member("a", "invited", null, null),
       ],
     );
-    expect(t).toMatchObject({ active: 3, inactive: 2, avg: { ielts: 6.5, cefr: "B2" }, xp: 35 });
+    expect(t).toMatchObject({ active: 3, inactive: 2, avg: "B2", xp: 35 });
     expect(t.members).toHaveLength(5);
   });
 

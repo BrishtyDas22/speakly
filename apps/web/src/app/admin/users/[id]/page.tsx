@@ -54,7 +54,6 @@ export default function AdminUserDetailPage() {
   const { user, reports, courses, roleplay } = data.detail;
   const name = user.name ?? user.email;
   const scored = reports.filter((r) => r.ielts !== null);
-  const latest = scored.at(-1);
   // A report may carry a score without the breakdown, so each chart uses only those that have it.
   const charted = split ? scored.filter((r) => r.criteria) : scored;
   const withSkills = reports.filter((r) => r.skills);
@@ -96,8 +95,9 @@ export default function AdminUserDetailPage() {
           <Button size="sm" variant="secondary" onClick={() => changeTeam.open(user)}>
             Change team
           </Button>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <MiniStat label="Current" value={<LevelBadge level={latest?.level ?? null} size="md" />} />
+          <div className="grid grid-cols-4 gap-2 text-center">
+            <MiniStat label="Previous" value={<LevelBadge level={user.previousLevel} size="md" />} />
+            <MiniStat label="Current" value={<LevelBadge level={user.level} size="md" />} />
             <MiniStat label="Sessions" value={reports.length + roleplay.length} />
             <MiniStat
               label="XP"

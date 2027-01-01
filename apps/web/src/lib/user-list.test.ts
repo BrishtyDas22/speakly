@@ -8,8 +8,9 @@ const row = (over: Partial<UserListRow> & { id: string }): UserListRow => ({
   avatarColor: "#000",
   status: "active",
   team: null,
+  previousLevel: null,
   level: null,
-  improvement: null,
+  joinedAt: "2026-01-01T00:00:00.000Z",
   activities: 0,
   xp: 0,
   lastActive: null,
@@ -45,13 +46,13 @@ describe("filterAndSort", () => {
   it("puts empty values last in both directions (A-4)", () => {
     const rows = [
       row({ id: "empty" }),
-      row({ id: "b", team: { id: "2", name: "Blue" }, improvement: -1 }),
-      row({ id: "r", team: red, improvement: 0 }),
+      row({ id: "b", team: { id: "2", name: "Blue" }, previousLevel: "A2" }),
+      row({ id: "r", team: red, previousLevel: "B1" }),
     ];
     expect(ids(filterAndSort(rows, ALL, { key: "team", dir: 1 }))).toEqual(["b", "r", "empty"]);
     expect(ids(filterAndSort(rows, ALL, { key: "team", dir: -1 }))).toEqual(["r", "b", "empty"]);
-    expect(ids(filterAndSort(rows, ALL, { key: "improvement", dir: 1 }))).toEqual(["b", "r", "empty"]);
-    expect(ids(filterAndSort(rows, ALL, { key: "improvement", dir: -1 }))).toEqual(["r", "b", "empty"]);
+    expect(ids(filterAndSort(rows, ALL, { key: "previousLevel", dir: 1 }))).toEqual(["b", "r", "empty"]);
+    expect(ids(filterAndSort(rows, ALL, { key: "previousLevel", dir: -1 }))).toEqual(["r", "b", "empty"]);
   });
 
   it("sorts the User column by email when there is no name", () => {

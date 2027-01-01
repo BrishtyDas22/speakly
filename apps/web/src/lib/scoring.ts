@@ -17,6 +17,7 @@ const SCALE: { min: number; cefr: Cefr; ielts: string; toefl: string }[] = [
   { min: 0, cefr: "A1", ielts: "3 or below", toefl: "1–1.5" },
 ];
 
+export const scaleOfLevel = (level: Cefr) => SCALE.find((s) => s.cefr === level)!;
 export const scaleOf = (score: number) => SCALE.find((s) => score >= s.min) ?? SCALE[SCALE.length - 1];
 
 /** Fewer words than this say too little about a level. */
@@ -152,14 +153,53 @@ export function reportScore(report: Report): (Scored & { skill: SpeechSkill }) |
   return null;
 }
 
-/** The latest score of each skill (reports oldest first). `overall` needs all four. */
-export function speechScores(reports: Report[]) {
+/** What the learner has been scored on outside the saved reports (GET /speech/reports/other-feedback). */
+export interface OtherFeedback {
+  /** The first assessment's score. */
+  assessment: number | null;
+  roleplay: { date: string; overall: number | null; grammar: number | null; pronunciation: number | null }[];
+}
+
+interface Feedback {
+  date: string;
+  level: Cefr | null;
+  skills: Partial<Record<SpeechSkill, number>>;
+}
+
+/**
+ * The latest score of each skill, and the level of the latest feedback of any kind: a report, a course topic or a
+ * Role Play, and with none of those the first assessment. The admin's "Current level" follows the same rule.
+ * `overall` needs all four skills.
+ */
+export function speechScores(reports: Report[], other: OtherFeedback | null = null) {
+  const feedback: Feedback[] = [
+    ...reports.map((report) => {
+      const scored = reportScore(report);
+      return {
+        date: report.date,
+        // The saved level first, which is what the admin reads.
+        level: report.level ?? (scored ? scaleOf(scored.score).cefr : null),
+        skills: scored ? { [scored.skill]: scored.score } : {},
+      };
+    }),
+    ...(other?.roleplay ?? []).map((r) => ({
+      date: r.date,
+      level: r.overall === null ? null : scaleOf(r.overall).cefr,
+      skills: {
+        ...(r.grammar !== null && { grammar: Math.round(r.grammar) }),
+        ...(r.pronunciation !== null && { pronunciation: Math.round(r.pronunciation) }),
+      },
+    })),
+  ].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+
   const latest: Partial<Record<SpeechSkill, number>> = {};
-  for (const report of reports) {
-    const scored = reportScore(report);
-    if (scored) latest[scored.skill] = scored.score;
+  const assessment = other?.assessment ?? null;
+  let level: Cefr | null = assessment === null ? null : scaleOf(assessment).cefr;
+  for (const f of feedback) {
+    Object.assign(latest, f.skills);
+    level = f.level ?? level;
   }
   const all = SPEECH_SKILLS.map((s) => latest[s]).filter((s) => s !== undefined);
   const overall = all.length === SPEECH_SKILLS.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : null;
-  return { latest, overall };
+  return { latest, level, overall };
 }

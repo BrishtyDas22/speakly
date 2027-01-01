@@ -35,8 +35,9 @@ const PAGE_SIZE = 20;
 const COLUMNS: { key: SortKey; label: string; className?: string }[] = [
   { key: "name", label: "User" },
   { key: "team", label: "Team" },
+  { key: "joinedAt", label: "Joining date" },
+  { key: "previousLevel", label: "Previous level" },
   { key: "level", label: "Current level" },
-  { key: "improvement", label: "Improvement" },
   { key: "activities", label: "Activities", className: "text-right" },
   { key: "xp", label: "Total XP", className: "text-right" },
   { key: "lastActive", label: "Last active" },
@@ -210,19 +211,11 @@ export default function AdminUsersPage() {
                             <span className="whitespace-nowrap text-ink-faint">No team</span>
                           )}
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.joinedAt)}</td>
                         <td className="px-4 py-3">
-                          {r.level ? (
-                            <span className="inline-flex items-center gap-2">
-                              <LevelBadge level={r.level.cefr} size="xs" />
-                              <span className="font-semibold tabular-nums">{r.level.ielts.toFixed(1)}</span>
-                            </span>
-                          ) : (
-                            <Dash />
-                          )}
+                          {r.previousLevel ? <LevelBadge level={r.previousLevel} size="xs" /> : <Dash />}
                         </td>
-                        <td className="px-4 py-3">
-                          <Improvement value={r.improvement} />
-                        </td>
+                        <td className="px-4 py-3">{r.level ? <LevelBadge level={r.level} size="xs" /> : <Dash />}</td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums">{r.activities ?? <Dash />}</td>
                         <td className="px-4 py-3 text-right font-semibold text-ink tabular-nums">
                           {r.xp?.toLocaleString() ?? <Dash />}
@@ -293,22 +286,4 @@ export default function AdminUsersPage() {
 
 function Dash() {
   return <span className="text-ink-faint">—</span>;
-}
-
-function Improvement({ value }: { value: number | null }) {
-  if (value === null) return <Dash />;
-  if (value === 0) return <span className="font-semibold text-ink-faint">±0.0</span>;
-  const up = value > 0;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold tabular-nums",
-        up ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
-      )}
-    >
-      {up ? <LuArrowUp className="size-3.5" /> : <LuArrowDown className="size-3.5" />}
-      {up ? "+" : ""}
-      {value.toFixed(1)}
-    </span>
-  );
 }

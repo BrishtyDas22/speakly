@@ -49,6 +49,17 @@ describe("speech reports", () => {
   });
 });
 
+it("keeps the course topic of a course report", () => {
+  const course = { ...body, type: "course", courseId: "c1", topicId: "t1", category: undefined };
+  expect(newReport(JSON.stringify(course))).toMatchObject({
+    type: "course",
+    courseId: "c1",
+    lessonTopicId: "t1",
+    category: "fluency",
+  });
+  expect(() => newReport(JSON.stringify({ ...course, topicId: undefined }))).toThrow();
+});
+
 describe("SpeechReportsService.list", () => {
   it("leaves out reports made by the session API", async () => {
     const row = (id: string, category: string | null) => ({
@@ -69,4 +80,12 @@ describe("SpeechReportsService.list", () => {
 
     expect(list.map((r) => r.id)).toEqual(["r_topic01"]);
   });
+});
+
+it("keeps a grammar or vocabulary result only when it has the fields the web reads", () => {
+  const body = { id: "r_abcd1", topic: "Topic", questions: [{ question: "Why?" }] };
+  const grammar = { text: "I goes.", wordCount: 2, sentences: [] };
+  const kept = newReport(JSON.stringify({ ...body, grammar, vocabulary: { text: "x" } }));
+  expect(kept.grammar).toEqual(grammar);
+  expect(kept.vocabulary).toBeNull();
 });

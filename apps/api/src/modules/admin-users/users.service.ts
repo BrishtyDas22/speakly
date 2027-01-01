@@ -25,7 +25,10 @@ export class UsersService {
           avatarColor: true,
           status: true,
           invitedAt: true,
+          createdAt: true,
           team: { select: REF },
+          firstAssessment: { select: { result: true, completedAt: true } },
+          roleplaySessions: { where: { turnsCompleted: { gt: 0 } }, select: { createdAt: true, report: true } },
           // shortcut: loads every report, move the sums into SQL once there are tens of thousands.
           reports: { select: { createdAt: true, xp: true, ielts: true, level: true }, orderBy: { createdAt: "asc" } },
         },
@@ -50,6 +53,8 @@ export class UsersService {
         teamId: true,
         team: { select: REF },
         reports: { include: { questions: QUESTIONS }, orderBy: { createdAt: "asc" } },
+        firstAssessment: { select: { result: true, completedAt: true } },
+        roleplaySessions: { where: { turnsCompleted: { gt: 0 } }, select: { createdAt: true, report: true } },
       },
     });
     if (!user) throw userNotFound();
@@ -69,7 +74,7 @@ export class UsersService {
     const practised = new Set(user.reports.map((r) => r.lessonTopicId));
     const roleplay = await this.roleplaySessions(id);
     return {
-      user: { ...toUserRow(user), joinedAt: user.createdAt.toISOString() },
+      user: toUserRow(user),
       teams,
       reports: user.reports.map(toReport), // oldest first
       roleplay, // newest first

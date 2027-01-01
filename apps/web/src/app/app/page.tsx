@@ -21,8 +21,8 @@ import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/states";
 import { XpCounter } from "@/components/xp-counter";
 import { useCurrentUser } from "@/lib/auth";
 import { useQuery } from "@/lib/hooks";
-import { cefrMeaning, nextLevelProgress, SKILL_LABELS, SKILL_ORDER } from "@/lib/level";
-import { SPEECH_SKILLS } from "@/lib/scoring";
+import { cefrMeaning, nextLevelProgress, SKILL_LABELS } from "@/lib/level";
+import { scaleOfLevel, SPEECH_SKILLS } from "@/lib/scoring";
 import { userApi } from "@/lib/mock/api";
 
 function greeting() {
@@ -37,7 +37,10 @@ export default function DashboardPage() {
   if (loading) return <PageSkeleton />;
   if (error || !data) return <ErrorState message={error ?? "No data"} onRetry={reload} />;
 
-  const { latest } = data;
+  const { latest, speech } = data;
+  // Level, IELTS and TOEFL follow the latest feedback of any kind.
+  const level = speech.level ?? latest?.level ?? null;
+  const scale = speech.level ? scaleOfLevel(speech.level) : null;
   const progress = latest?.ielts != null ? nextLevelProgress(latest.ielts) : null;
   // Role Play chats and other sessions in one list, newest first.
   const activity = [
@@ -66,12 +69,12 @@ export default function DashboardPage() {
         <section className="card animate-rise relative isolate overflow-hidden p-5">
           <span className="animate-morph pointer-events-none absolute -top-10 -right-10 -z-10 size-32 bg-brand-100/70" />
           <CardLabel icon={LuTarget}>Current level</CardLabel>
-          {latest?.level ? (
+          {level ? (
             <>
               <div className="mt-3 flex items-center gap-3">
-                <LevelBadge level={latest.level} size="lg" />
+                <LevelBadge level={level} size="lg" />
                 <div>
-                  <div className="text-base font-semibold">{cefrMeaning(latest.level)}</div>
+                  <div className="text-base font-semibold">{cefrMeaning(level)}</div>
                   <div className="text-xs text-ink-faint">From your latest session</div>
                 </div>
               </div>
@@ -111,7 +114,7 @@ export default function DashboardPage() {
             <div>
               <div className="text-xs text-ink-faint">IELTS</div>
               <div className="text-2xl font-semibold tabular-nums">
-                {latest?.ielts != null ? <XpCounter value={latest.ielts} decimals={1} /> : "—"}
+                {scale?.ielts ?? (latest?.ielts != null ? <XpCounter value={latest.ielts} decimals={1} /> : "—")}
               </div>
             </div>
             <div className="pl-4">
@@ -119,7 +122,7 @@ export default function DashboardPage() {
                 TOEFL <span className="text-ink-faint/80">(1–6)</span>
               </div>
               <div className="text-2xl font-semibold tabular-nums">
-                {latest?.toefl != null ? <XpCounter value={latest.toefl} decimals={1} /> : "—"}
+                {scale?.toefl ?? (latest?.toefl != null ? <XpCounter value={latest.toefl} decimals={1} /> : "—")}
               </div>
             </div>
           </div>
@@ -223,18 +226,18 @@ export default function DashboardPage() {
         </section>
         <section className="card p-5 lg:col-span-2">
           <h2 className="text-[15px] font-semibold">Skill snapshot</h2>
-          <p className="text-xs text-ink-faint">From your latest session</p>
-          {latest?.skills ? (
+          <p className="text-xs text-ink-faint">The latest score of each skill</p>
+          {SPEECH_SKILLS.every((k) => speech.latest[k] !== undefined) ? (
             <RadarChart
               className="mt-2"
-              axes={SKILL_ORDER.map((k) => SKILL_LABELS[k])}
-              series={[{ label: "Latest", color: "#087c91", values: SKILL_ORDER.map((k) => latest.skills![k].score) }]}
+              axes={SPEECH_SKILLS.map((k) => SKILL_LABELS[k])}
+              series={[{ label: "Latest", color: "#087c91", values: SPEECH_SKILLS.map((k) => speech.latest[k]!) }]}
             />
           ) : (
             <EmptyState
               icon={LuTarget}
               title="Nothing to show yet"
-              description="Your 8 skill scores appear after your first session."
+              description="The chart appears once all four skills have a score."
               className="py-8"
             />
           )}

@@ -47,7 +47,7 @@ export function getUserRoleplayResult(userId: string, sessionId: string) {
 
 export function getUserDetailAction(id: string) {
   return find<{
-    user: UserListRow & { joinedAt: string };
+    user: UserListRow;
     teams: { id: string; name: string }[];
     reports: Report[]; // oldest first
     roleplay: RoleplaySessionRow[]; // newest first
