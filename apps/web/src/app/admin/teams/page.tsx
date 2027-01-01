@@ -165,8 +165,7 @@ export default function TeamsPage() {
                   <div className="text-right">
                     <div className="text-[11px] font-semibold tracking-wide text-ink-faint uppercase">Avg level</div>
                     <span className="inline-flex items-center gap-1.5">
-                      <LevelBadge level={t.avg?.cefr ?? null} size="sm" />
-                      {t.avg && <span className="text-sm font-semibold tabular-nums">{t.avg.ielts.toFixed(1)}</span>}
+                      <LevelBadge level={t.avg} size="sm" />
                     </span>
                   </div>
                 </div>
@@ -204,7 +203,7 @@ export default function TeamsPage() {
                 <div className="min-w-0">
                   <h2 className="truncate font-display text-lg font-semibold">{selected.name}</h2>
                   <p className="text-sm text-ink-soft">
-                    {members(selected.active)} · avg IELTS {selected.avg?.ielts.toFixed(1) ?? "—"}
+                    {members(selected.active)} · avg level {selected.avg ?? "—"}
                   </p>
                 </div>
                 <div className="flex gap-1">

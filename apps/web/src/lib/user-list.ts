@@ -22,8 +22,9 @@ export interface UserListRow {
   avatarColor: string;
   status: UserStatus;
   team: { id: string; name: string } | null;
-  level: { cefr: Cefr; ielts: number } | null;
-  improvement: number | null;
+  previousLevel: Cefr | null;
+  level: Cefr | null;
+  joinedAt: string; // ISO date
   activities: number | null;
   xp: number | null;
   lastActive: string | null; // ISO date
@@ -36,7 +37,7 @@ export interface UserFilters {
   status: "all" | UserStatus;
 }
 
-export type SortKey = "name" | "team" | "level" | "improvement" | "activities" | "xp" | "lastActive";
+export type SortKey = "name" | "team" | "previousLevel" | "level" | "joinedAt" | "activities" | "xp" | "lastActive";
 export interface Sort {
   key: SortKey;
   dir: 1 | -1;
@@ -46,8 +47,9 @@ export const DEFAULT_SORT: Sort = { key: "xp", dir: -1 };
 const VALUE: Record<SortKey, (r: UserListRow) => string | number | null> = {
   name: (r) => r.name ?? r.email,
   team: (r) => r.team?.name ?? null,
-  level: (r) => r.level?.ielts ?? null,
-  improvement: (r) => r.improvement,
+  previousLevel: (r) => r.previousLevel, // CEFR names sort in level order
+  level: (r) => r.level,
+  joinedAt: (r) => r.joinedAt,
   activities: (r) => r.activities,
   xp: (r) => r.xp,
   lastActive: (r) => r.lastActive,
