@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from "@nestjs/common";
-import type { Prisma } from "../../generated/prisma/client";
+import type { Prisma, RoleplayTopicSeed } from "../../generated/prisma/client";
 import { AssessmentQueue } from "./assessment/assessment.queue";
 import { AudioService, type UploadedAudio } from "./audio.service";
 import { EngineClient, EngineUnavailableError } from "./engine.client";
@@ -46,6 +46,9 @@ const GOODBYE = "Thank you for practising with me! Let me put your feedback toge
 export interface StartBody {
   mode: "surprise" | "custom";
   topic?: string;
+  /** Surprise Me: the offer (POST /roleplay/topic-offers) and the topic the learner chose from it. */
+  offerId?: string;
+  topicId?: string;
 }
 
 export interface CheckpointBody {
@@ -101,7 +104,20 @@ export class RoleplayService {
       );
     }
 
-    const picked = body.mode === "surprise" ? await this.topics.pickFor(userId) : null;
+    const fromOffer = body.mode === "surprise" && (body.offerId || body.topicId);
+    let picked: { seed: RoleplayTopicSeed; cycle: number } | null = null;
+    if (fromOffer) {
+      picked = this.topics.offerChoice(userId, String(body.offerId ?? ""), String(body.topicId ?? ""));
+      if (!picked) {
+        throw new RoleplayException(
+          "INVALID_REQUEST",
+          "This topic choice has expired. Please pick a topic again.",
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    } else if (body.mode === "surprise") {
+      picked = await this.topics.pickFor(userId);
+    }
     let result: EngineStartResult;
     try {
       result = await this.engine.start({
@@ -196,6 +212,7 @@ export class RoleplayService {
       }
       return session;
     });
+    if (fromOffer && body.offerId) this.topics.closeOffer(body.offerId);
     this.log.log(
       `session ${created.id} started (${body.mode}${picked ? `, topic ${picked.seed.id}, cycle ${picked.cycle}` : ""})`,
     );

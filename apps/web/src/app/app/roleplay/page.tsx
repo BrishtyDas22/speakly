@@ -37,7 +37,8 @@ import { cn } from "@/lib/cn";
 import { useMounted, useQuery, useSearchParam } from "@/lib/hooks";
 import { formatClock, formatShortDate } from "@/lib/level";
 import { roleplayApi, userApi } from "@/lib/mock/api";
-import { ROLEPLAY_REAL } from "@/lib/roleplay-api";
+import { ROLEPLAY_REAL, type StartInput, type TopicOffer } from "@/lib/roleplay-api";
+import { classifyOfferReply, offerText } from "@/lib/topic-offer";
 import type { ChatMessage, Recording, Report, RoleplayChat } from "@/lib/types";
 import {
   isCurrentVoiceRun,
@@ -52,6 +53,17 @@ import {
 
 const HIDE_TEXT_KEY = "speakly.roleplay.hideText";
 type VoicePhase = "idle" | "speaking" | "waiting";
+
+/** The page's voice, lent to the Surprise Me topic offer: speak, then beep and record. */
+interface OfferVoice {
+  ttsOk: boolean;
+  voicePhase: VoicePhase;
+  startSignal: number;
+  /** Call in the click handler: unlocks sound and asks for the microphone once. */
+  prime: () => void;
+  say: (text: string) => void;
+  stop: () => void;
+}
 
 const EXAMPLES = [
   { label: "Job interview", text: "Job interview for a software engineer", icon: LuBriefcase },
@@ -228,7 +240,7 @@ export default function RolePlayPage() {
     window.history.replaceState(null, "", roleplayUrl(id, mode));
   };
 
-  const start = async (input: { kind: "custom"; text: string } | { kind: "surprise" }) => {
+  const start = async (input: StartInput) => {
     void primeVoice(); // this click unlocks sound and asks for the microphone once
     const c = await roleplayApi.create(user.id, input);
     chats.reload();
@@ -437,6 +449,7 @@ export default function RolePlayPage() {
         }
       >
         <StartScreen
+          key={shownMode ?? "home"}
           mode={shownMode}
           counts={{
             custom: chats.data?.filter((c) => modeOf(c) === "custom").length ?? 0,
@@ -444,6 +457,15 @@ export default function RolePlayPage() {
           }}
           onPick={(mode) => open(null, mode)}
           onStart={start}
+          onOffer={roleplayApi.topicOffer}
+          voice={{
+            ttsOk,
+            voicePhase,
+            startSignal,
+            prime: () => void primeVoice(),
+            say: (text) => void runVoice(text, true),
+            stop: stopVoice,
+          }}
         />
       </ChatLayout>
     );
@@ -691,18 +713,28 @@ function StartScreen({
   counts,
   onPick,
   onStart,
+  onOffer,
+  voice,
 }: {
   /** null = the two cards; otherwise that section's start card. */
   mode: Mode | null;
   counts: Record<Mode, number>;
   onPick: (mode: Mode) => void;
-  onStart: (i: { kind: "custom"; text: string } | { kind: "surprise" }) => Promise<void>;
+  onStart: (i: StartInput) => Promise<void>;
+  onOffer: () => Promise<TopicOffer>;
+  voice: OfferVoice;
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"custom" | "surprise" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Surprise Me: the AI suggests a topic first; the learner starts it or switches (the offer holds 1 + 5 topics).
+  const [offer, setOffer] = useState<TopicOffer | null>(null);
+  const [offerAt, setOfferAt] = useState(0);
+  const [offerNote, setOfferNote] = useState<string | null>(null);
+  const topic = offer?.topics[offerAt];
+  const switchesLeft = offer ? offer.topics.length - 1 - offerAt : 0;
 
-  const go = async (input: { kind: "custom"; text: string } | { kind: "surprise" }) => {
+  const go = async (input: StartInput) => {
     setBusy(input.kind);
     setError(null);
     try {
@@ -711,6 +743,65 @@ function StartScreen({
       setError(e instanceof Error ? e.message : "Couldn't start the chat.");
       setBusy(null);
     }
+  };
+
+  /** Create my own: a spoken topic fills the text box (it can also be typed). */
+  const sayTopic = (rec: Recording) => {
+    const said = rec.transcript?.trim() ?? "";
+    if (!said) {
+      setError("I couldn't hear that. Please say it again, or type it in the box.");
+      return;
+    }
+    setError(null);
+    setText(said);
+  };
+
+  const openOffer = async () => {
+    voice.prime();
+    setBusy("surprise");
+    setError(null);
+    const o = await onOffer().catch(() => null);
+    // No offer (backend down or no topics): start straight away as before.
+    if (!o || o.topics.length === 0) return go({ kind: "surprise" });
+    setBusy(null);
+    setOffer(o);
+    setOfferAt(0);
+    setOfferNote(null);
+    voice.say(offerText(o.topics[0], true));
+  };
+
+  const acceptOffer = () => {
+    if (!offer || !topic) return;
+    voice.stop();
+    void go({ kind: "surprise", offerId: offer.offerId, topicId: topic.id });
+  };
+
+  const nextTopic = () => {
+    if (!offer || switchesLeft <= 0) return;
+    setOfferAt(offerAt + 1);
+    setOfferNote(null);
+    setError(null);
+    voice.say(offerText(offer.topics[offerAt + 1], false));
+  };
+
+  const closeOffer = () => {
+    voice.stop();
+    setOffer(null);
+    setOfferNote(null);
+    setError(null);
+  };
+
+  /** A spoken answer to the offer: "yes" starts, "another topic" switches, anything else asks again. */
+  const answerOffer = (rec: Recording) => {
+    const reply = classifyOfferReply(rec.transcript ?? "");
+    if (reply === "yes") return acceptOffer();
+    if (reply === "another" && switchesLeft > 0) return nextTopic();
+    const note =
+      reply === "another"
+        ? "That was the last topic I can offer. Shall we talk about this one?"
+        : 'Sorry, I didn\'t catch that. Say "yes" to start, or "another topic" to switch.';
+    setOfferNote(note);
+    voice.say(note);
   };
 
   return (
@@ -766,16 +857,28 @@ function StartScreen({
             </span>
             <div>
               <h3 className="font-display text-base font-semibold">Create my own</h3>
-              <p className="text-[13px] text-ink-soft">Describe the situation you want to practise</p>
+              <p className="text-[13px] text-ink-soft">Type or say the situation you want to practise</p>
             </div>
           </div>
+          {/* Typed or spoken: what the mic hears fills the box, and it can still be edited. */}
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={3}
+            aria-label="The situation you want to practise"
             placeholder="e.g. Job interview for a software engineer"
             className="w-full resize-none rounded-xl border border-ink/10 bg-canvas/50 p-3.5 text-sm placeholder:text-ink-faint focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100 focus:outline-none"
           />
+          <div className="mt-4">
+            <RecorderBar
+              disabled={busy !== null}
+              onSend={sayTopic}
+              voicePhase="idle"
+              startSignal={0}
+              idleLabel={text ? "Tap the mic to say it again" : "Type it above, or tap the mic and say it"}
+              typingHelper={false}
+            />
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {EXAMPLES.map((ex) => (
               <button
@@ -802,9 +905,46 @@ function StartScreen({
           </Button>
         </div>
       )}
-      {mode === "surprise" && (
+      {mode === "surprise" && offer && topic && (
+        <div className="card animate-rise mx-auto flex w-full max-w-2xl flex-col gap-4 p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-700">
+              <LuDices className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[15px] leading-relaxed">{offerText(topic, offerAt === 0)}</p>
+              {topic.situation && <p className="mt-1 text-[13px] text-ink-soft">{topic.situation}</p>}
+              {offerNote && <p className="mt-2 text-[13px] font-semibold text-amber-700">{offerNote}</p>}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" onClick={closeOffer} disabled={busy !== null}>
+              <LuArrowLeft className="size-4" /> Back
+            </Button>
+            <span className="flex-1" />
+            {switchesLeft > 0 && (
+              <Button variant="secondary" onClick={nextTopic} disabled={busy !== null}>
+                <LuRotateCcw className="size-4" /> Another topic ({switchesLeft} left)
+              </Button>
+            )}
+            <Button onClick={acceptOffer} loading={busy === "surprise"} disabled={busy !== null}>
+              Yes, let&apos;s start <LuArrowRight className="size-4" />
+            </Button>
+          </div>
+          <div className="border-t border-line pt-4">
+            <RecorderBar
+              disabled={busy !== null}
+              onSend={answerOffer}
+              voicePhase={voice.voicePhase}
+              startSignal={voice.startSignal}
+              onReplay={voice.ttsOk ? () => voice.say(offerNote ?? offerText(topic, offerAt === 0)) : undefined}
+            />
+          </div>
+        </div>
+      )}
+      {mode === "surprise" && !offer && (
         <button
-          onClick={() => go({ kind: "surprise" })}
+          onClick={openOffer}
           disabled={busy !== null}
           className="card card-hover group animate-rise mx-auto flex w-full max-w-2xl flex-col items-center p-8 text-center disabled:opacity-70"
         >
@@ -812,7 +952,7 @@ function StartScreen({
             {busy === "surprise" ? <Spinner className="size-6" /> : <LuDices className="size-6" />}
           </span>
           <h3 className="mt-4 text-lg font-semibold">Surprise me</h3>
-          <p className="mt-1 text-[13px] text-ink-soft">One click — AI picks a random scenario.</p>
+          <p className="mt-1 text-[13px] text-ink-soft">AI suggests a topic. Say yes, or switch up to 5 times.</p>
           <span className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition group-hover:bg-brand-700">
             Start a surprise chat <LuArrowRight className="size-4" />
           </span>
@@ -829,6 +969,8 @@ function RecorderBar({
   voicePhase,
   startSignal,
   onReplay,
+  idleLabel = "Tap the mic to answer",
+  typingHelper = true,
 }: {
   disabled: boolean;
   onSend: (r: Recording) => void;
@@ -838,6 +980,10 @@ function RecorderBar({
   startSignal: number;
   /** Absent when the browser cannot speak. */
   onReplay?: () => void;
+  /** The hint under the mic while nothing is happening. */
+  idleLabel?: string;
+  /** The dev-only "type an answer instead" box; off where only speaking is allowed. */
+  typingHelper?: boolean;
 }) {
   const r = useRecorder(onSend, { transcribe: true });
   const seenSignal = useRef(startSignal);
@@ -897,7 +1043,7 @@ function RecorderBar({
         )}
         {r.status === "requesting" ? <Spinner className="size-6" /> : <LuMic className="relative size-7" />}
       </button>
-      {process.env.NODE_ENV !== "production" && (
+      {typingHelper && process.env.NODE_ENV !== "production" && (
         <details className="mt-1 w-full max-w-md text-xs text-ink-faint">
           <summary className="cursor-pointer text-center">Testing: type an answer instead</summary>
           <div className="mt-2 flex gap-2">
@@ -937,7 +1083,7 @@ function RecorderBar({
         ) : r.status === "requesting" ? (
           "Waiting for microphone permission…"
         ) : (
-          "Tap the mic to answer"
+          idleLabel
         )}
       </span>
       {onReplay && !disabled && (

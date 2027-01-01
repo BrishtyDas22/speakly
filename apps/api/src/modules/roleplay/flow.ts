@@ -230,3 +230,34 @@ export function chooseTopic<T extends { id: string }>(
   }
   return { seed: candidates[Math.floor(random() * candidates.length)], cycle: nextCycle };
 }
+
+/**
+ * Several different Surprise Me topics at once, for the topic offer (the first one plus the ones a learner
+ * can switch to). Topics not yet used in `cycle` come first; when they run out, the rest come from the next
+ * cycle. Returns fewer than `count` only when there are fewer active topics.
+ */
+export function chooseTopics<T extends { id: string }>(
+  active: readonly T[],
+  usedInCycle: ReadonlySet<string>,
+  cycle: number,
+  count: number,
+  random: () => number = Math.random,
+): TopicChoice<T>[] {
+  if (active.length === 0) throw new Error("no active topics");
+  const shuffle = (list: T[]): T[] => {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+  const unused = shuffle(active.filter((s) => !usedInCycle.has(s.id)));
+  const choices: TopicChoice<T>[] = unused.slice(0, count).map((seed) => ({ seed, cycle }));
+  if (choices.length < count) {
+    const taken = new Set(choices.map((c) => c.seed.id));
+    const rest = shuffle(active.filter((s) => !taken.has(s.id)));
+    for (const seed of rest.slice(0, count - choices.length)) choices.push({ seed, cycle: cycle + 1 });
+  }
+  return choices;
+}
