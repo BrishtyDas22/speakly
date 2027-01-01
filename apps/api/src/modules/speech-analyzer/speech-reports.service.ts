@@ -11,6 +11,12 @@ const notFound = () =>
   new HttpException({ error: { code: "NOT_FOUND", message: "This report was not found." } }, HttpStatus.NOT_FOUND);
 
 /** Speech Analyzer reports in the database; the recordings are files outside it. */
+/** A number inside a JSON column, or null. */
+function numberIn(json: unknown, key: string): number | null {
+  const value = (json as Record<string, unknown> | null | undefined)?.[key];
+  return typeof value === "number" ? value : null;
+}
+
 @Injectable()
 export class SpeechReportsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -38,7 +44,6 @@ export class SpeechReportsService {
         data: {
           ...fields,
           userId,
-          type: "speech",
           audioUrl: fileName,
           audioDurationSec: report.durationSec || null,
           fluency: jsonValue(fluency),
@@ -65,12 +70,36 @@ export class SpeechReportsService {
    */
   async list(userId: string) {
     const rows = await this.prisma.report.findMany({
-      where: { userId, type: "speech", category: { not: null } },
+      where: { userId, type: { in: ["speech", "course"] }, category: { not: null } },
       orderBy: { createdAt: "desc" },
       take: 100,
       include: { questions: true },
     });
     return rows.map(toWebReport);
+  }
+
+  /** The learner's feedback that is not a saved report: the first assessment and the finished Role Plays. */
+  async otherFeedback(userId: string) {
+    const [assessment, sessions] = await Promise.all([
+      this.prisma.firstAssessment.findUnique({ where: { userId }, select: { result: true } }),
+      this.prisma.roleplaySession.findMany({
+        where: { userId, turnsCompleted: { gt: 0 } },
+        select: { createdAt: true, report: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+    return {
+      assessment: numberIn((assessment?.result as { summary?: unknown } | null)?.summary, "score"),
+      roleplay: sessions.map((s) => {
+        const report = s.report as { grammar?: unknown; pronunciation?: unknown } | null;
+        return {
+          date: s.createdAt.toISOString(),
+          overall: numberIn(report, "overall"),
+          grammar: numberIn(report?.grammar, "average"),
+          pronunciation: numberIn(report?.pronunciation, "average"),
+        };
+      }),
+    };
   }
 
   async saveCoaching(userId: string, id: string, coaching: unknown) {

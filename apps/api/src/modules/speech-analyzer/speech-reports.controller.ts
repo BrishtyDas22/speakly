@@ -41,6 +41,11 @@ export class SpeechReportsController {
     return this.reports.list(user.id);
   }
 
+  @Get("other-feedback")
+  otherFeedback(@CurrentUser() user: SessionUser) {
+    return this.reports.otherFeedback(user.id);
+  }
+
   @Patch(":id/coaching")
   saveCoaching(@CurrentUser() user: SessionUser, @Param("id") id: string, @Body("coaching") coaching: unknown) {
     return this.reports.saveCoaching(user.id, id, coaching);

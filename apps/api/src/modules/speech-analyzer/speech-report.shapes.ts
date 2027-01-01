@@ -12,6 +12,9 @@ export const badReport = (message: string) =>
 
 export interface NewReport {
   id: string;
+  type: "speech" | "course";
+  courseId: string | null;
+  lessonTopicId: string | null;
   topicTitle: string;
   createdAt: Date;
   durationSec: number;
@@ -65,13 +68,20 @@ export function newReport(json: unknown): NewReport {
   }
   const createdAt = new Date(typeof date === "string" ? date : "");
 
+  const course = body.type === "course";
+  if (course && !(text(body.courseId, 40) && text(body.topicId, 40))) throw badReport("The course topic is missing.");
+
   return {
     id,
+    type: course ? "course" : "speech",
+    courseId: course ? (body.courseId as string) : null,
+    lessonTopicId: course ? (body.topicId as string) : null,
     topicTitle: topic,
     createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
     durationSec: typeof durationSec === "number" && durationSec > 0 ? Math.round(durationSec) : 0,
     level: LEVELS.find((l) => l === level) ?? null,
-    category: typeof category === "string" && CATEGORIES.includes(category) ? category : null,
+    // A course topic is a fluency practice; the category also marks the report as one the web saved.
+    category: typeof category === "string" && CATEGORIES.includes(category) ? category : course ? "fluency" : null,
     tips: Array.isArray(tips) ? tips.filter((t) => text(t, 1000)).slice(0, 30) : [],
     questions: questions.map((q: unknown, position) => {
       if (!isObject(q) || !text(q.question, 500)) throw badReport("The questions are not valid.");
@@ -89,6 +99,9 @@ export function newReport(json: unknown): NewReport {
 
 export interface ReportRow {
   id: string;
+  type?: string;
+  courseId?: string | null;
+  lessonTopicId?: string | null;
   userId: string;
   topicTitle: string;
   createdAt: Date;
@@ -114,7 +127,9 @@ export function toWebReport(row: ReportRow) {
   return {
     id: row.id,
     userId: row.userId,
-    type: "speech" as const,
+    type: row.type === "course" ? ("course" as const) : ("speech" as const),
+    courseId: row.courseId ?? undefined,
+    topicId: row.lessonTopicId ?? undefined,
     topic: row.topicTitle,
     date: row.createdAt.toISOString(),
     durationSec: row.durationSec,

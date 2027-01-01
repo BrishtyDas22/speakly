@@ -49,6 +49,17 @@ describe("speech reports", () => {
   });
 });
 
+it("keeps the course topic of a course report", () => {
+  const course = { ...body, type: "course", courseId: "c1", topicId: "t1", category: undefined };
+  expect(newReport(JSON.stringify(course))).toMatchObject({
+    type: "course",
+    courseId: "c1",
+    lessonTopicId: "t1",
+    category: "fluency",
+  });
+  expect(() => newReport(JSON.stringify({ ...course, topicId: undefined }))).toThrow();
+});
+
 describe("SpeechReportsService.list", () => {
   it("leaves out reports made by the session API", async () => {
     const row = (id: string, category: string | null) => ({

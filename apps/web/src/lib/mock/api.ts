@@ -32,7 +32,8 @@ import {
 } from "./content";
 import { ROLE_TOPICS, topicsForRole } from "./role-content";
 import { roleTargetOf } from "../job-roles";
-import { reportScore, scaleOf, speechScores } from "../scoring";
+import { reportScore, scaleOf, speechScores, type OtherFeedback } from "../scoring";
+import { api } from "../api";
 import { saveReport, syncReports } from "../report-sync";
 import { getDb, saveDb } from "./db";
 import { makeReport, templateToText, uid } from "./generate";
@@ -151,7 +152,11 @@ export interface DashboardData {
 
 export const userApi = {
   dashboard: (userId: string) =>
-    syncReports(userId).then(() =>
+    Promise.all([
+      // Role Play and first assessment scores; without the server the saved reports still count.
+      api<OtherFeedback>("/speech/reports/other-feedback").catch(() => null),
+      syncReports(userId),
+    ]).then(([other]) =>
       call<DashboardData>(() => {
         // In real mode a Role Play report is never made up (see roleplayApi.end), and one made earlier is hidden here.
         const all = reportsOf(userId).filter((r) => !isMadeUpRoleplay(r));
@@ -163,7 +168,7 @@ export const userApi = {
         return {
           xp: xpOf(userId),
           latest: s[s.length - 1] ?? null,
-          speech: speechScores(all),
+          speech: speechScores(all, other),
           recent: [...all].reverse().slice(0, 5),
           recentChats,
           incompleteChat: open[0] ?? null,
@@ -461,8 +466,10 @@ function withLevel(report: Report): Report {
 
 /** Saves a new report to the database and keeps a copy in the browser. */
 async function keep(report: Report): Promise<Report> {
-  // Course topics are still demo data in the web, so their reports stay in the browser.
-  if (report.type === "speech" && !(await saveReport(report))) report.unsaved = true;
+  // Demo course topics are not in the database, so their reports stay in the browser.
+  const inDatabase =
+    report.type === "speech" || (report.type === "course" && process.env.NEXT_PUBLIC_COURSES_API === "real");
+  if (inDatabase && !(await saveReport(report))) report.unsaved = true;
   const db = getDb();
   db.reports.push(report);
   saveDb();

@@ -22,7 +22,7 @@ import { XpCounter } from "@/components/xp-counter";
 import { useCurrentUser } from "@/lib/auth";
 import { useQuery } from "@/lib/hooks";
 import { cefrMeaning, nextLevelProgress, SKILL_LABELS } from "@/lib/level";
-import { scaleOf, SPEECH_SKILLS } from "@/lib/scoring";
+import { scaleOfLevel, SPEECH_SKILLS } from "@/lib/scoring";
 import { userApi } from "@/lib/mock/api";
 
 function greeting() {
@@ -38,9 +38,9 @@ export default function DashboardPage() {
   if (error || !data) return <ErrorState message={error ?? "No data"} onRetry={reload} />;
 
   const { latest, speech } = data;
-  // Level, IELTS and TOEFL follow the last activity that got a score.
-  const scale = speech.last === null ? null : scaleOf(speech.last);
-  const level = scale?.cefr ?? latest?.level ?? null;
+  // Level, IELTS and TOEFL follow the latest feedback of any kind.
+  const level = speech.level ?? latest?.level ?? null;
+  const scale = speech.level ? scaleOfLevel(speech.level) : null;
   const progress = latest?.ielts != null ? nextLevelProgress(latest.ielts) : null;
   // Role Play chats and other sessions in one list, newest first.
   const activity = [

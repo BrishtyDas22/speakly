@@ -84,6 +84,14 @@ describe("overall speech score", () => {
     const pronunciation = report({ pronunciation: { score: 80 } as Report["pronunciation"] });
     const scores = speechScores([report({ grammar: grammar(4) }), pronunciation, report({ grammar: grammar(0) })]);
     expect(scores.latest).toEqual({ grammar: 70, pronunciation: 80 });
-    expect(scores.last).toBe(70);
+  });
+
+  it("takes Role Play into the skills and the level, and the assessment only when there is nothing else", () => {
+    const old = report({ date: "2026-01-01", level: "B2", grammar: grammar(0) });
+    const roleplay = [{ date: "2026-02-01", overall: 80, grammar: 50, pronunciation: null }];
+    const scores = speechScores([old], { assessment: 20, roleplay });
+    expect(scores.latest).toEqual({ grammar: 50 });
+    expect(scores.level).toBe("C1");
+    expect(speechScores([], { assessment: 20, roleplay: [] }).level).toBe("A1");
   });
 });
