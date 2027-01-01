@@ -47,6 +47,24 @@ interface AnswerResponse {
   };
 }
 
+/** A Surprise Me topic the AI suggests before the chat starts. */
+export interface OfferedTopic {
+  id: string;
+  title: string;
+  situation: string;
+  aiRole: string;
+  userRole: string;
+}
+
+/** The first topic to suggest plus the ones the learner can switch to (at most 5 switches). */
+export interface TopicOffer {
+  offerId: string;
+  topics: OfferedTopic[];
+}
+
+/** How a chat is started: a learner's own topic, or Surprise Me (with the topic picked from an offer, if any). */
+export type StartInput = { kind: "custom"; text: string } | { kind: "surprise"; offerId?: string; topicId?: string };
+
 type StartResponse =
   | { status: "ACCEPTED"; session: { id: string; topicTitle: string; question: QuestionView } }
   | { status: "NEEDS_CLARIFICATION"; message: string; suggestions: string[] }
@@ -159,14 +177,19 @@ const questionDebug = (q: QuestionView) =>
   (q.minSeconds ? ` · needs ${q.minSeconds}s + a reason` : "") +
   (q.attempt > 1 ? ` · nudge ${q.attempt - 1}/2` : "");
 
-export async function createRealChat(
-  userId: string,
-  input: { kind: "custom"; text: string } | { kind: "surprise" },
-): Promise<RoleplayChat> {
+export async function fetchRealTopicOffer(): Promise<TopicOffer> {
+  return api<TopicOffer>("topic-offers", { method: "POST" });
+}
+
+export async function createRealChat(userId: string, input: StartInput): Promise<RoleplayChat> {
   const r = await api<StartResponse>("sessions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mode: input.kind, topic: input.kind === "custom" ? input.text.trim() : undefined }),
+    body: JSON.stringify(
+      input.kind === "custom"
+        ? { mode: "custom", topic: input.text.trim() }
+        : { mode: "surprise", offerId: input.offerId, topicId: input.topicId },
+    ),
   });
   if (r.status === "NEEDS_CLARIFICATION") {
     const tips = r.suggestions?.length ? ` Try: ${r.suggestions.join(" · ")}` : "";

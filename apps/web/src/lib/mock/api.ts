@@ -39,11 +39,14 @@ import {
   answerRealChat,
   checkpointRealChat,
   createRealChat,
+  fetchRealTopicOffer,
   finishRealChat,
   ROLEPLAY_REAL,
   abandonRealChat,
   realChatModes,
   realSessionStatus,
+  type StartInput,
+  type TopicOffer,
 } from "../roleplay-api";
 import { reconcile } from "../chat-state";
 import { retryToApi, SPEECH_REAL, submitToApi } from "../speech-api";
@@ -525,6 +528,9 @@ async function fillChatModes(userId: string): Promise<void> {
   }
 }
 
+/** The demo's Surprise Me topics; a topic id is "mock-<index>" into this list. */
+const mockSurprisePool = () => [...SURPRISE_SCENARIOS, ...ROLEPLAY_SCENARIOS];
+
 export const roleplayApi = {
   list: async (userId: string) => {
     if (ROLEPLAY_REAL) await fillChatModes(userId);
@@ -545,15 +551,34 @@ export const roleplayApi = {
     if (ROLEPLAY_REAL) await syncWithServer(chatId);
     return getDb().chats.find((x) => x.id === chatId) ?? chat;
   },
+  /** Surprise Me: the topic the AI suggests first and the ones the learner can switch to. */
+  topicOffer: (): Promise<TopicOffer> =>
+    ROLEPLAY_REAL
+      ? fetchRealTopicOffer()
+      : call(() => {
+          const pool = mockSurprisePool();
+          const order = pool.map((_, i) => i).sort(() => Math.random() - 0.5);
+          return {
+            offerId: "mock",
+            topics: order.slice(0, 6).map((i) => ({
+              id: `mock-${i}`,
+              title: pool[i].scenario,
+              situation: pool[i].questions[0],
+              aiRole: "",
+              userRole: "",
+            })),
+          };
+        }, 400),
   // With NEXT_PUBLIC_ROLEPLAY_API=real, Role Play talks to the NestJS backend (lib/roleplay-api.ts); otherwise the demo mock runs.
-  create: (userId: string, input: { kind: "custom"; text: string } | { kind: "surprise" }) =>
+  create: (userId: string, input: StartInput) =>
     ROLEPLAY_REAL
       ? createRealChat(userId, input)
       : call(() => {
           let s: Scenario;
           if (input.kind === "surprise") {
-            const pool = [...SURPRISE_SCENARIOS, ...ROLEPLAY_SCENARIOS];
-            s = pool[Math.floor(Math.random() * pool.length)];
+            const pool = mockSurprisePool();
+            const picked = input.topicId?.startsWith("mock-") ? pool[Number(input.topicId.slice(5))] : undefined;
+            s = picked ?? pool[Math.floor(Math.random() * pool.length)];
           } else {
             const text = input.text.trim();
             const lower = text.toLowerCase();

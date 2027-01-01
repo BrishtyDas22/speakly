@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HttpStatus, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import type { RoleplayTopicSeed } from "../../generated/prisma/client";
-import { chooseTopic } from "./flow";
+import { chooseTopic, chooseTopics, type TopicChoice } from "./flow";
 import { PrismaService } from "./prisma.service";
 import { RoleplayException } from "./roleplay.errors";
 
@@ -17,12 +18,25 @@ interface TopicRow {
   difficulty: "A2" | "B1" | "B2" | "C1" | "C2" | "A1";
 }
 
+/** A Surprise Me offer: the first topic plus this many a learner can switch to. */
+export const TOPIC_SWITCHES = 5;
+/** How long an offer stays usable. */
+const OFFER_TTL_MS = 30 * 60 * 1000;
+
+interface TopicOffer {
+  userId: string;
+  choices: TopicChoice<RoleplayTopicSeed>[];
+  expiresAt: number;
+}
+
 /** apps/api/prisma/seed-data/roleplay-topics.json; the same path works from src/ and from dist/. */
 const TOPICS_FILE = join(__dirname, "..", "..", "..", "prisma", "seed-data", "roleplay-topics.json");
 
 @Injectable()
 export class TopicService implements OnModuleInit {
   private readonly log = new Logger("TopicService");
+  /** Open Surprise Me offers, kept in memory only: a restart just means the learner picks again. */
+  private readonly offers = new Map<string, TopicOffer>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -68,6 +82,42 @@ export class TopicService implements OnModuleInit {
    * The caller records the choice (RoleplayTopicHistory) in the same transaction that creates the session.
    */
   async pickFor(userId: string): Promise<{ seed: RoleplayTopicSeed; cycle: number }> {
+    const { active, used, cycle } = await this.cycleFor(userId);
+    return chooseTopic(active, used, cycle);
+  }
+
+  /**
+   * A Surprise Me offer: the topic to suggest first and the ones the learner can switch to. Nothing is
+   * written to the history here; only the topic the learner starts with is recorded (by `start`), so a
+   * skipped topic can come back later.
+   */
+  async createOffer(userId: string): Promise<{ offerId: string; topics: RoleplayTopicSeed[] }> {
+    const { active, used, cycle } = await this.cycleFor(userId);
+    const choices = chooseTopics(active, used, cycle, TOPIC_SWITCHES + 1);
+    this.dropExpired();
+    const offerId = randomUUID();
+    this.offers.set(offerId, { userId, choices, expiresAt: Date.now() + OFFER_TTL_MS });
+    return { offerId, topics: choices.map((c) => c.seed) };
+  }
+
+  /** The offered topic a learner picked, or null when the offer is unknown, expired, someone else's or lacks it. */
+  offerChoice(userId: string, offerId: string, topicId: string): TopicChoice<RoleplayTopicSeed> | null {
+    this.dropExpired();
+    const offer = this.offers.get(offerId);
+    if (!offer || offer.userId !== userId) return null;
+    return offer.choices.find((c) => c.seed.id === topicId) ?? null;
+  }
+
+  /** An offer is used once: `start` closes it after the session is created. */
+  closeOffer(offerId: string): void {
+    this.offers.delete(offerId);
+  }
+
+  private dropExpired(now = Date.now()): void {
+    for (const [id, offer] of this.offers) if (offer.expiresAt <= now) this.offers.delete(id);
+  }
+
+  private async cycleFor(userId: string) {
     const active = await this.prisma.roleplayTopicSeed.findMany({ where: { active: true } });
     if (active.length === 0) {
       throw new RoleplayException("NO_TOPICS", "No topics are available right now.", HttpStatus.SERVICE_UNAVAILABLE);
@@ -82,6 +132,6 @@ export class TopicService implements OnModuleInit {
       where: { userId, cycle },
       select: { topicId: true },
     });
-    return chooseTopic(active, new Set(used.map((u) => u.topicId)), cycle);
+    return { active, used: new Set(used.map((u) => u.topicId)), cycle };
   }
 }

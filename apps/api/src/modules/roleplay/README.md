@@ -51,6 +51,8 @@ pnpm --filter @speakly/web dev
 curl -c cookies.txt -H Content-Type:application/json -X POST localhost:4000/auth/login -d '{"email":"<email>","password":"<password>"}'
 H='-b cookies.txt -H Origin:http://localhost:3000 -H Content-Type:application/json'
 curl $H -X POST localhost:4000/roleplay/sessions -d '{"mode":"surprise"}'          # or {"mode":"custom","topic":"ordering coffee"}
+curl $H -X POST localhost:4000/roleplay/topic-offers                               # Surprise Me offer: {offerId, topics: 1 to suggest + 5 to switch to}
+curl $H -X POST localhost:4000/roleplay/sessions -d '{"mode":"surprise","offerId":"<offerId>","topicId":"<topic id>"}'  # start the chosen one
 curl $H -X POST localhost:4000/roleplay/sessions/<id>/answers -d '{"position":1,"attempt":1,"transcript":"...","durationMs":8000}'
 curl $H localhost:4000/roleplay/sessions/<id>/result                               # PENDING -> READY / PARTIAL
 ```

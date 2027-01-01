@@ -20,6 +20,7 @@ import { CurrentUser, RequireRole } from "../auth/require-role";
 import { roleplayConfig } from "./roleplay.config";
 import { RoleplayErrorFilter, RoleplayException } from "./roleplay.errors";
 import { RoleplayService, type CheckpointBody, type StartBody } from "./roleplay.service";
+import { TopicService } from "./topic.service";
 import { WordService } from "./word.service";
 import { RetryService } from "./retry.service";
 import type { CurrentUserInfo } from "./roleplay.types";
@@ -40,6 +41,7 @@ export class RoleplayController {
     private readonly service: RoleplayService,
     private readonly words: WordService,
     private readonly retries: RetryService,
+    private readonly topics: TopicService,
   ) {}
 
   @Get("sessions/:id/retries")
@@ -76,6 +78,24 @@ export class RoleplayController {
   @HttpCode(200)
   word(@CurrentUser() user: CurrentUserInfo, @Param("word") word: string) {
     return this.words.lookUp(user.id, word);
+  }
+
+  /** Surprise Me: the topic to suggest first and the ones the learner can switch to. */
+  @Post("topic-offers")
+  @HttpCode(201)
+  async topicOffer(@CurrentUser() user: CurrentUserInfo) {
+    const { offerId, topics } = await this.topics.createOffer(user.id);
+    return {
+      offerId,
+      topics: topics.map((t) => ({
+        id: t.id,
+        title: t.title,
+        situation: t.situation,
+        aiRole: t.aiRole,
+        userRole: t.userRole,
+        listener: t.listener,
+      })),
+    };
   }
 
   @Post("sessions")

@@ -1,6 +1,7 @@
 import {
   asksToEnd,
   chooseTopic,
+  chooseTopics,
   classifyCheckpoint,
   isEndNo,
   isEndYes,
@@ -70,6 +71,24 @@ describe("chooseTopic", () => {
   });
   it("starts a new cycle when every topic was used", () => {
     expect(chooseTopic(topics, new Set(["a", "b", "c"]), 1).cycle).toBe(2);
+  });
+});
+
+describe("chooseTopics", () => {
+  const topics = ["a", "b", "c", "d"].map((id) => ({ id }));
+  it("gives different topics, unused ones first", () => {
+    const chosen = chooseTopics(topics, new Set(["a"]), 1, 3);
+    expect(chosen.map((c) => c.seed.id).sort()).toEqual(["b", "c", "d"]);
+    expect(chosen.every((c) => c.cycle === 1)).toBe(true);
+  });
+  it("fills from the next cycle when the unused ones run out", () => {
+    const chosen = chooseTopics(topics, new Set(["a", "b", "c"]), 2, 3);
+    expect(chosen[0]).toEqual({ seed: { id: "d" }, cycle: 2 });
+    expect(new Set(chosen.map((c) => c.seed.id)).size).toBe(3);
+    expect(chosen.slice(1).every((c) => c.cycle === 3)).toBe(true);
+  });
+  it("never gives more topics than there are", () => {
+    expect(chooseTopics(topics, new Set(), 1, 6)).toHaveLength(4);
   });
 });
 
