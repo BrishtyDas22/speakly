@@ -8,8 +8,8 @@ const words = (n: number) => Array(n).fill("word").join(" ");
 
 describe("grammarMark", () => {
   it("takes off points by how often mistakes happen", () => {
-    expect(grammarMark(turn(words(100), 2, 100))?.score).toBe(90);
-    expect(grammarMark(turn(words(20), 1, 100))?.score).toBe(75);
+    expect(grammarMark(turn(words(100), 2, 100))?.score).toBe(80);
+    expect(grammarMark(turn(words(20), 1, 100))?.score).toBe(50);
   });
 
   it("gives little for a short or off-topic answer without mistakes", () => {

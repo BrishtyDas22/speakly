@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { LuArrowRight, LuMic, LuSquare } from "react-icons/lu";
 import { Logo } from "@/components/app-shell";
 import { LevelBadge } from "@/components/level-badge";
+import { ScaleLine } from "@/components/score-card";
 import { MicHelp, RecDot, useRecorder, Waveform } from "@/components/mic-recorder";
 import { Button, ButtonLink, ProgressBar, Spinner } from "@/components/ui/primitives";
 import { useAuth, useCurrentUser } from "@/lib/auth";
 import { AssessmentError, assessmentApi, LATER_KEY, type AssessmentState } from "@/lib/first-assessment-api";
 import { formatClock } from "@/lib/level";
-import type { Cefr } from "@/lib/types";
+import { scaleOf } from "@/lib/scoring";
 
 export default function FirstAssessmentPage() {
   const user = useCurrentUser();
@@ -134,10 +135,10 @@ export default function FirstAssessmentPage() {
           <div className="card p-6 text-center">
             <h1 className="font-display text-xl font-semibold">Your result</h1>
             <div className="mt-4 flex items-center justify-center gap-4">
-              <LevelBadge level={state.result.summary.level.replace("+", "") as Cefr} size="lg" />
+              <LevelBadge level={scaleOf(state.result.summary.score).cefr} size="lg" />
               <div className="text-left">
                 <div className="text-2xl font-semibold tabular-nums">{state.result.summary.score} / 100</div>
-                <div className="text-sm text-ink-soft">Level {state.result.summary.level}</div>
+                <ScaleLine score={state.result.summary.score} />
               </div>
             </div>
             {!state.result.summary.sure && (

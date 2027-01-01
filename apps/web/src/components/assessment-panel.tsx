@@ -26,6 +26,7 @@ import { linkingSkill } from "./linking-words-card";
 import { fillerSkill } from "./filler-card";
 import { speak } from "./report-sections";
 import { ScoreRing } from "./score-bar";
+import { ScaleLine } from "./score-card";
 import { levelOf, SkillCards, type Skill } from "./skill-cards";
 import { Chip } from "./ui/primitives";
 import { VocabularyWords } from "./vocabulary-words";
@@ -343,6 +344,7 @@ export function AssessmentPanel({
             <div className="flex items-center justify-center gap-1.5 text-xs text-ink-faint sm:justify-start">
               <LuGauge className="size-3.5" /> Overall score
             </div>
+            {overall && <ScaleLine score={r.overall as number} />}
             <h2 className="mt-1 text-xl font-semibold text-ink">
               {!overall
                 ? "Your results"

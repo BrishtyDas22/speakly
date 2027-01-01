@@ -24,12 +24,14 @@ import {
   SKILL_LABELS,
   SKILL_ORDER,
 } from "@/lib/level";
+import { MIN_WORDS, reportScore } from "@/lib/scoring";
 import type { Fixes, QuestionResult, Report, TimedWord, Token } from "@/lib/types";
 import { FluencyReport } from "./fluency-coaching";
 import { AudioPlayer, type AudioPlayerHandle } from "./audio-player";
 import { DownloadAudio, fileSlug } from "./download-audio";
 import { FeedbackSection, FixList, ScoreTabs, speak } from "./report-sections";
 import { LevelBadge } from "./level-badge";
+import { ScoreCard } from "./score-card";
 import { ScoreBar } from "./score-bar";
 import { GrammarReport } from "./grammar-report";
 import { VocabularyReport } from "./vocabulary-report";
@@ -59,6 +61,7 @@ export function FeedbackReport({
   const readAloud = report.category === "pronunciation" && !!report.roleTarget;
   const hasScores = report.ielts !== null && report.criteria && report.skills;
   const isRolePlay = report.type === "roleplay";
+  const scored = report.type === "speech" ? reportScore(report) : null;
   /** Real transcript: the report shows only what we actually know. */
   const hasTranscript = !!report.timedWords && report.timedWords.length > 0;
 
@@ -162,6 +165,18 @@ export function FeedbackReport({
             </div>
           </section>
         </>
+      )}
+
+      {scored ? (
+        <ScoreCard title={SKILL_LABELS[scored.skill]} score={scored.score} why={scored.why} />
+      ) : (
+        (report.grammar || report.vocabulary || report.fluency) && (
+          <p className="card p-4 text-[13px] text-ink-soft">
+            {report.vocabulary && !report.vocabulary.aiChecked
+              ? "No score this time: the AI model could not be reached."
+              : `No score: say at least ${MIN_WORDS} words to get one.`}
+          </p>
+        )
       )}
 
       {/* 5. Question-wise detail */}

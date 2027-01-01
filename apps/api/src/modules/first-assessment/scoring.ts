@@ -1,4 +1,4 @@
-// First assessment: four short spoken answers become a rough English level (A1 to B2+) and three area scores.
+// First assessment: four short spoken answers become a rough English level (A1 to C2) and three area scores.
 // Ported from the BS23 Speaks project with the same numbers. The bands are a first guess, not a tested standard.
 import { COMMON_WORDS } from "./words";
 
@@ -30,7 +30,7 @@ export interface Answer {
 }
 
 export interface Summary {
-  level: "A1" | "A2" | "B1" | "B2" | "B2+";
+  level: Cefr;
   score: number;
   fluency: number;
   grammar: number;
@@ -63,8 +63,9 @@ export const fluencyOf = (wpm: number, pausesPerMinute: number, fillersPerMinute
 export const grammarOf = (mistakes: number, words: number) =>
   words < 1 ? 0 : Math.round(clamp(100 - (mistakes / words) * 100 * (100 / 12)));
 
-export const levelOf = (score: number): Summary["level"] =>
-  score < 30 ? "A1" : score < 50 ? "A2" : score < 68 ? "B1" : score < 82 ? "B2" : "B2+";
+// The cut-offs of the one Speakly scale (apps/web/src/lib/scoring.ts).
+export const levelOf = (score: number): Cefr =>
+  score < 30 ? "A1" : score < 45 ? "A2" : score < 60 ? "B1" : score < 75 ? "B2" : score < 90 ? "C1" : "C2";
 
 const RANK = new Map(COMMON_WORDS.map((w, i) => [w, i + 1]));
 const HESITATIONS = new Set(["um", "uh", "er", "erm", "ah", "hmm", "mm", "uhm", "umm"]);
